@@ -1,0 +1,139 @@
+/* Visual overhaul: type, palettes, per-speech colors, cards, touch layout. */
+body {
+	--font-family: 'Inter Variable', 'Merriweather Sans', system-ui, sans-serif;
+	--border-radius: 10px;
+	color-scheme: light;
+	-webkit-text-size-adjust: 100%;
+	--speech-sat: 72%;
+	--brand: hsl(var(--accent-hue) 68% 38%);
+	--brand-strong: hsl(var(--accent-hue) 72% 30%);
+}
+body:not(.custom) {
+	--background-back: hsl(var(--accent-hue) 18% 93%);
+	--text: hsl(225 18% 18%);
+	--text-weak: hsl(225 10% 55%);
+}
+body.dark {
+	color-scheme: dark;
+	--brand: hsl(var(--accent-hue) 58% 40%);
+	--brand-strong: hsl(var(--accent-hue) 62% 48%);
+}
+body.dark:not(.custom) {
+	--background-back: hsl(228 22% 7%);
+	--background: hsl(228 18% 11%);
+	--background-indent: hsl(228 15% 18%);
+	--background-active: hsl(228 14% 25%);
+	--background-secondary: hsl(228 17% 13%);
+	--background-secondary-indent: hsl(228 15% 20%);
+	--background-secondary-active: hsl(228 14% 27%);
+	--background-accent-indent: hsl(var(--accent-hue) 30% 20%);
+	--background-accent-active: hsl(var(--accent-hue) 36% 27%);
+	--background-accent-secondary-indent: hsl(var(--accent-secondary-hue) 30% 20%);
+	--background-accent-secondary-active: hsl(var(--accent-secondary-hue) 36% 27%);
+	--text: hsl(220 22% 90%);
+	--text-weak: hsl(220 10% 58%);
+	--text-accent: hsl(var(--accent-hue) 85% 76%);
+	--text-accent-secondary: hsl(var(--accent-secondary-hue) 85% 76%);
+	--scrollbar-background: transparent;
+	--scrollbar-thumb: hsl(228 12% 32%);
+}
+
+/* Speech columns: the header carries the color, the column a faint wash. */
+.speech-header {
+	box-shadow: inset 0 3px 0 hsl(var(--speech-hue) var(--speech-sat) 48%);
+	font-weight: 700;
+	letter-spacing: 0.03em;
+}
+.speech-header .top > .text {
+	color: hsl(var(--speech-hue) 70% 32%);
+}
+.speech-column {
+	background-image: linear-gradient(
+		hsl(var(--speech-hue) var(--speech-sat) 50% / 0.045),
+		hsl(var(--speech-hue) var(--speech-sat) 50% / 0.015)
+	);
+}
+body.dark .speech-header .top > .text {
+	color: hsl(var(--speech-hue) 85% 76%);
+}
+
+/* Argument boxes read as tagged cards. */
+.box:not(.empty) > .content:not(.root) {
+	background-color: hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09);
+	box-shadow: inset 3px 0 0 hsl(var(--speech-hue) var(--speech-sat) 50%);
+}
+.box.childFocus:not(.empty) > .content:not(.root),
+.box.activeMouse:not(.empty) > .content:not(.root):hover {
+	background-color: hsl(var(--speech-hue) var(--speech-sat) 50% / 0.16);
+}
+.box.focus:not(.empty) > .content:not(.root) {
+	background-color: hsl(var(--speech-hue) var(--speech-sat) 50% / 0.22);
+}
+body.dark .box:not(.empty) > .content:not(.root) {
+	background-color: hsl(var(--speech-hue) var(--speech-sat) 58% / 0.14);
+}
+body.dark .box.focus:not(.empty) > .content:not(.root) {
+	background-color: hsl(var(--speech-hue) var(--speech-sat) 58% / 0.28);
+}
+.box > .content:not(.root) > .barcontainer > .text {
+	padding-left: calc(var(--padding) + 3px);
+	line-height: 1.45;
+}
+.prep-button.marked {
+	font-weight: 800;
+	font-size: 0.75rem;
+	border-radius: 999px !important;
+	color: white !important;
+	border: 0 !important;
+}
+.prep-button[data-prep='extend'] {
+	background: hsl(150 70% 30%) !important;
+}
+.prep-button[data-prep='read'] {
+	background: hsl(218 80% 48%) !important;
+}
+.prep-button[data-prep='drop'] {
+	background: hsl(352 70% 45%) !important;
+}
+
+/* Phones */
+@media (max-width: 700px) {
+	body {
+		--main-margin: 6px;
+		--gap: 6px !important;
+		--button-size: 22px !important;
+		--column-width: 168px !important;
+		--main-height: calc(100dvh - 12px);
+		--view-height: calc(100dvh - 252px - env(safe-area-inset-bottom));
+	}
+	body.app textarea,
+	body.app input,
+	body.app select {
+		font-size: 16px;
+	}
+}
+@media (pointer: coarse) {
+	.prep-button {
+		width: 34px !important;
+		height: 34px !important;
+	}
+	.box .text.hasPrep {
+		padding-right: 40px;
+	}
+	.prep-menu button {
+		min-height: 48px;
+	}
+}
+
+/* Card text stays neutral; the speech color is carried by the edge and tint. */
+body:not(.custom) .box:not(.empty) > .content:not(.root) {
+	color: var(--text);
+}
+.box > .content:not(.root) > .barcontainer > .text.hasPrep {
+	padding-right: 32px !important;
+}
+@media (pointer: coarse) {
+	.box > .content:not(.root) > .barcontainer > .text.hasPrep {
+		padding-right: 42px !important;
+	}
+}

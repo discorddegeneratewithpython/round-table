@@ -468,8 +468,8 @@ export const settings: Settings = new Settings({
 	columnWidth: {
 		name: 'Column width',
 		type: 'slider',
-		value: 150,
-		auto: 150,
+		value: 172,
+		auto: 172,
 		detail: {
 			min: 50,
 			max: 300,
@@ -539,8 +539,8 @@ export const settings: Settings = new Settings({
 	fontWeight: {
 		name: 'Font weight',
 		type: 'slider',
-		value: 300,
-		auto: 300,
+		value: 400,
+		auto: 400,
 		detail: {
 			min: 100,
 			max: 900,
@@ -564,7 +564,7 @@ export const settings: Settings = new Settings({
 		value: 0,
 		auto: 0,
 		detail: {
-			options: ['Merriweather Sans', 'Helvetica', 'Georgia', 'Courier New'],
+			options: ['Inter Variable', 'Helvetica', 'Georgia', 'Courier New'],
 			customOption: true,
 			customOptionValue: ''
 		},

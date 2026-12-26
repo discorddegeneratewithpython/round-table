@@ -9,6 +9,9 @@
 	import { addNewEmpty } from '$lib/models/nodeDecorateAction';
 	import { settings } from '$lib/models/settings';
 
+	import { glide } from '$lib/models/glide';
+	import { speechHue } from '$lib/models/speechColor';
+
 	export let flowId: FlowId;
 	let node: Node<Flow>;
 	$: {
@@ -46,13 +49,15 @@
 			class="content"
 			class:customScrollbar={settings.data.customScrollbar.value}
 			on:scroll={fixScroll}
+			use:glide
 		>
 			<Box id={flowId} />
 		</div>
 		<div class="headers">
 			{#each flow.columns as column, index}
 				<div
-					class={`header palette-${!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'}`}
+					style={`--speech-hue:${speechHue(index)}`}
+					class={`header speech-header palette-${!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'}`}
 				>
 					<Header {column} on:focusFlow addEmpty={() => addEmpty(index)} />
 				</div>
@@ -61,7 +66,8 @@
 		<div class="columns">
 			{#each flow.columns as col, index}
 				<div
-					class={`column palette-${!!(index % 2) == flow.invert ? 'plain' : 'plain-secondary'}`}
+					style={`--speech-hue:${speechHue(index)}`}
+					class={`column speech-column palette-${!!(index % 2) == flow.invert ? 'plain' : 'plain-secondary'}`}
 				/>
 			{/each}
 		</div>

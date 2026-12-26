@@ -24,6 +24,7 @@
 	import { settings } from '$lib/models/settings';
 	import SideDoc from '$lib/components/SideDoc.svelte';
 	import RoundDesk from '$lib/components/RoundDesk.svelte';
+	import VibePicker from '$lib/components/VibePicker.svelte';
 	import { history } from '$lib/models/history';
 	import { focusId, lastFocusIds, selectedFlowId } from '$lib/models/focus';
 	import { isChangelogVersionCurrent } from '$lib/models/version';
@@ -357,7 +358,10 @@
 					]}
 				/>
 			</div>
-			<button class="round-desk" type="button" on:click={() => roundDesk.open()}>Round Desk</button>
+			<div class="tools">
+				<button class="round-desk" type="button" on:click={() => roundDesk.open()}>Round Desk</button>
+				<VibePicker />
+			</div>
 			<div class="tabs" class:customScrollbar={settings.data.customScrollbar.value}>
 				<div class="tabScroll">
 					<SortableList list={$nodes.root.children} on:sort={handleSort} let:index>
@@ -407,7 +411,8 @@
 <RoundDesk bind:this={roundDesk} />
 
 <style>
-	.round-desk { background:#6236b6; color:white; border:1px solid transparent; border-radius:8px; font-weight:700; padding:8px 4px; margin:1px 0 8px; cursor:pointer; }
+	.tools { display:flex; flex-wrap:wrap; gap:6px; margin:1px 0 8px; }
+	.round-desk { flex:1 1 100%; min-height:40px; background:var(--brand); color:white; border:1px solid transparent; border-radius:var(--border-radius); font-weight:700; padding:8px 10px; cursor:pointer; }
 	.round-desk:hover, .round-desk:focus-visible { outline:2px solid var(--text-accent); outline-offset:2px; }
 	:global(body.app) {
 		overflow-x: auto;
@@ -493,6 +498,53 @@
 		width: calc(100vw - var(--sidebar-width) - var(--gap) * 3);
 		height: var(--main-height);
 		grid-area: prelude;
+	}
+	@media (max-width: 700px) {
+		.grid,
+		.grid:has(.side-doc) {
+			grid-template-areas: 'sidebar' 'title' 'box-control' 'flow';
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto auto auto auto;
+			align-content: start;
+			height: auto;
+		}
+		.grid.showPrelude {
+			grid-template-areas: 'sidebar' 'prelude';
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.grid:has(.side-doc) {
+			grid-template-areas: 'sidebar' 'title' 'box-control' 'flow' 'side-doc';
+		}
+		.sidebar {
+			height: auto;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: 4px 8px;
+			align-items: center;
+		}
+		.header { padding: 0; min-width: 0; }
+		.tools { grid-column: 2; grid-row: 1; margin: 0; flex-wrap: nowrap; }
+		.tabs { grid-column: 1 / -1; height: auto; overflow-x: auto; overflow-y: hidden; }
+		.tabScroll { display: flex; align-items: center; gap: 8px; padding: 0; width: max-content; }
+		.tabScroll :global(ul) { display: flex; gap: 6px; height: auto !important; }
+		.tabScroll :global(.addTab), .tabScroll :global(.buttons) { display: flex; flex-direction: row; flex-wrap: nowrap; }
+		.timer { grid-column: 1 / -1; }
+		.round-desk {
+			flex: none;
+			position: fixed;
+			z-index: 800;
+			left: 12px;
+			right: 12px;
+			bottom: calc(10px + env(safe-area-inset-bottom));
+			min-height: 54px;
+			font-size: 1.05rem;
+			box-shadow: 0 8px 24px hsl(228 40% 5% / 0.35);
+		}
+		.box-control { min-width: 0; overflow-x: auto; overflow-y: hidden; }
+		.box-control :global(.top) { width: max-content; }
+		.title, .flow { min-width: 0; }
+		.prelude { width: 100%; height: calc(100dvh - 190px); overflow: auto; }
+		.side-doc { width: 100%; height: 40dvh; }
 	}
 	.side-doc {
 		position: relative;

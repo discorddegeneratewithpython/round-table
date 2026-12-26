@@ -1,0 +1,40 @@
+// Glides argument boxes from their old spot to their new one when the layout
+// shifts. Positions come from offsetTop, which ignores running transforms.
+import { settings } from './settings';
+
+export function glide(container: HTMLElement) {
+	const last = new WeakMap<HTMLElement, number>();
+	const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+	function top(el: HTMLElement) {
+		let y = 0;
+		for (let e: HTMLElement | null = el; e && e !== container; e = e.offsetParent as HTMLElement | null)
+			y += e.offsetTop;
+		return y;
+	}
+	function measure() {
+		const duration = settings.data.transitionSpeed.value as number;
+		const moved: [HTMLElement, number][] = [];
+		for (const el of container.querySelectorAll<HTMLElement>('.box:not(.empty) > .content')) {
+			const now = top(el);
+			const before = last.get(el);
+			last.set(el, now);
+			if (before !== undefined && Math.abs(before - now) > 1) moved.push([el, before - now]);
+		}
+		if (!duration || reduce.matches) return;
+		for (const [el, delta] of moved)
+			el.animate([{ translate: `0 ${delta}px` }, { translate: '0 0' }], {
+				duration,
+				easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+			});
+	}
+	const observer = new MutationObserver(measure);
+	observer.observe(container, {
+		subtree: true,
+		childList: true,
+		attributes: true,
+		attributeFilter: ['style', 'class']
+	});
+	measure();
+	return { destroy: () => observer.disconnect() };
+}

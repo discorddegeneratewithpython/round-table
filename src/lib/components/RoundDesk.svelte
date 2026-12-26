@@ -260,13 +260,13 @@
 	button { color:var(--text); background:var(--background-indent); border:1px solid transparent; border-radius:8px; cursor:pointer; padding:6px 10px; line-height:1.5; }
 	button:hover:not(:disabled) { border-color:var(--text-accent); }
 	button:disabled { opacity:.45; cursor:not-allowed; }
-	button.active, button.primary { background:#6236b6; color:white; font-weight:700; }
+	button.active, button.primary { background:var(--brand); color:white; font-weight:700; }
 	button.quiet { background:transparent; border-color:var(--background-active); }
 	input:not([type=checkbox]), textarea { display:block; box-sizing:border-box; width:100%; padding:7px 9px; border:1px solid var(--background-active); border-radius:7px; color:var(--text); background:var(--background); margin:3px 0 7px; }
 	textarea { resize:vertical; }
 	label { display:block; font-size:.88rem; margin:6px 0; }
 	.check { display:flex; align-items:flex-start; gap:7px; }
-	.check input { flex:none; margin-top:4px; accent-color:#6236b6; }
+	.check input { flex:none; margin-top:4px; accent-color:var(--brand); }
 	.card { background:var(--background-secondary); border:1px solid var(--background-active); border-radius:11px; padding:10px 12px; margin:10px 0; }
 	.join, .row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 	.join label { flex:1 1 135px; }
@@ -284,5 +284,23 @@
 	.block { padding:6px; background:var(--background); border-radius:5px; }
 	summary { cursor:pointer; }
 	code { overflow-wrap:anywhere; }
-	@media (max-width:450px) { header, nav {padding-left:12px; padding-right:12px;} .body {padding-left:12px; padding-right:12px;} }
+	@media (max-width:700px) {
+		/* Bottom sheet with the tabs under the thumb. */
+		dialog { width:100vw; max-width:100vw; height:92dvh; max-height:92dvh; margin:auto 0 0; border-radius:20px 20px 0 0; border-bottom:0; }
+		dialog[open] { display:flex; flex-direction:column; animation:rise var(--transition-speed) ease-out; }
+		header { padding:12px 14px 8px; }
+		.body { order:2; flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:4px 14px 16px; }
+		nav { order:3; flex-wrap:nowrap; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); border-top:1px solid var(--background-active); border-bottom:0; }
+		nav button { flex:1; min-height:52px; font-size:.86rem; line-height:1.2; }
+		button { min-height:46px; padding:10px 14px; }
+		header button { min-height:44px; }
+		.primary { width:100%; }
+		input:not([type=checkbox]), textarea { font-size:16px; min-height:46px; }
+		input[type=checkbox] { width:22px; height:22px; }
+		.check { min-height:44px; align-items:center; }
+		summary { min-height:44px; display:flex; align-items:center; }
+		.join label { flex-basis:100%; }
+	}
+	@keyframes rise { from { transform:translateY(40px); opacity:0; } to { transform:none; opacity:1; } }
+	@media (prefers-reduced-motion: reduce) { dialog[open] { animation:none; } }
 </style>

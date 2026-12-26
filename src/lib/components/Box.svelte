@@ -34,6 +34,8 @@
 	import Tooltip from './Tooltip.svelte';
 	import Fold from './Fold.svelte';
 
+	import { speechHue } from '$lib/models/speechColor';
+
 	export let id: BoxId | FlowId;
 	export let parentIsEmpty = false;
 
@@ -585,6 +587,7 @@
 </script>
 
 <div
+	style={`--speech-hue:${speechHue(node.level - 1)}`}
 	class={`box top palette-${palette}`}
 	class:childless={node.children.length == 0}
 	class:empty={box?.empty}
@@ -647,7 +650,7 @@
 							readonly={box?.isExtension ?? false}
 						/>
 						{#if !box.isExtension && content?.trim()}
-							<button type="button" class="prep-button" class:marked={box.prep} aria-label="Speech prep options" title={box.prep ? `Speech prep: ${box.prep}` : 'Speech prep options'} on:click={openPrep}>{box.prep ? box.prep[0].toUpperCase() : '⋯'}</button>
+							<button type="button" class="prep-button" class:marked={box.prep} data-prep={box.prep} aria-label="Speech prep options" title={box.prep ? `Speech prep: ${box.prep}` : 'Speech prep options'} on:click={openPrep}>{box.prep ? box.prep[0].toUpperCase() : '⋯'}</button>
 						{/if}
 					{/if}
 				</div>

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import './global.css';
+	import '@fontsource-variable/inter';
+	import './overhaul.css';
 	import { settings } from '$lib/models/settings';
 	import { popups, closePopup, openPopup, type Popup as PopupType } from '$lib/models/popup';
 	import { screenTransition } from '$lib/models/transition';
