@@ -1,7 +1,9 @@
-// Read only by the SvelteKit adapter, so it writes its own worker to
-// .svelte-kit/cloudflare instead of overwriting worker/index.js.
+// Read only by the SvelteKit adapter. It writes its own worker to the `main`
+// path below, outside the public assets; worker/index.js wraps it.
 {
 	"name": "flower-round-desk",
+	"main": ".svelte-kit/cloudflare-worker/_worker.js",
 	"compatibility_date": "2026-06-01",
-	"compatibility_flags": ["nodejs_compat"]
+	"compatibility_flags": ["nodejs_compat"],
+	"assets": { "directory": ".svelte-kit/cloudflare", "binding": "ASSETS" }
 }

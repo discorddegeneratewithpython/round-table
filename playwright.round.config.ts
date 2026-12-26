@@ -6,7 +6,7 @@ export default defineConfig({
 	testMatch: '**/round-desk.spec.ts',
 	use: { browserName: 'chromium' },
 	webServer: {
-		command: 'npm run build && npx wrangler dev --port 8888',
+		command: 'npm run build && npx wrangler dev --port 8888 --persist-to /tmp/flower-wrangler',
 		url: 'http://localhost:8888',
 		timeout: 180_000
 	}
