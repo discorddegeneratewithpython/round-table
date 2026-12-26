@@ -60,6 +60,10 @@
 			name: 'accent-secondary-hue',
 			unit: ''
 		},
+		pastel: {
+			name: 'pastel',
+			unit: ''
+		},
 		transitionSpeed: {
 			name: 'transition-speed',
 			unit: 'ms'

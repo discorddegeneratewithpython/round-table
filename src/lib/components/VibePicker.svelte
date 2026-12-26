@@ -15,8 +15,10 @@
 	let dark = false;
 	let aff = settings.data.accentHue.value as number;
 	let neg = settings.data.accentSecondaryHue.value as number;
+	let pastel = settings.data.pastel.value as number;
 	onDestroy(
-		settings.subscribe(['accentHue', 'accentSecondaryHue'], () => {
+		settings.subscribe(['accentHue', 'accentSecondaryHue', 'pastel'], () => {
+			pastel = settings.data.pastel.value as number;
 			aff = settings.data.accentHue.value as number;
 			neg = settings.data.accentSecondaryHue.value as number;
 		})
@@ -32,6 +34,10 @@
 	}
 	function toggleDark() {
 		settings.setValue('colorTheme', document.body.classList.contains('dark') ? 1 : 2);
+		settings.saveToLocalStorage();
+	}
+	function setPastel(value: number) {
+		settings.setValue('pastel', value);
 		settings.saveToLocalStorage();
 	}
 	function pick(primary: number, secondary: number) {
@@ -60,7 +66,7 @@
 					>
 						<span
 							class="chip"
-							style={`background: linear-gradient(90deg, hsl(${pair.aff} 72% 45%) 50%, hsl(${pair.neg} 72% 50%) 50%)`}
+							style={`background: linear-gradient(90deg, hsl(${pair.aff} 72% ${45 + pastel * 0.33}%) 50%, hsl(${pair.neg} 72% ${50 + pastel * 0.28}%) 50%)`}
 						/>
 						{pair.name}
 					</button>
@@ -73,6 +79,10 @@
 			<label>
 				Neg color
 				<input type="range" min="0" max="360" value={neg} on:input={(e) => pick(aff, Number(e.currentTarget.value))} />
+			</label>
+			<label>
+				Pastel
+				<input type="range" min="0" max="100" value={pastel} on:input={(e) => setPastel(Number(e.currentTarget.value))} />
 			</label>
 		</div>
 	{/if}
@@ -100,7 +110,7 @@
 		width: 18px;
 		height: 18px;
 		border-radius: 50%;
-		background: linear-gradient(135deg, hsl(var(--accent-hue) 70% 48%) 50%, hsl(var(--accent-secondary-hue) 80% 55%) 50%);
+		background: linear-gradient(135deg, hsl(var(--accent-hue) 70% calc(48% + var(--pastel, 0) * 0.3%)) 50%, hsl(var(--accent-secondary-hue) 80% calc(55% + var(--pastel, 0) * 0.23%)) 50%);
 	}
 	.panel {
 		position: absolute;

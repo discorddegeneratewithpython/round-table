@@ -22,8 +22,9 @@ test('room exchanges docs, gates partner notes and respects prep markings', asyn
 		await expect(page.getByRole('button', { name: 'Leave round' })).toBeVisible();
 	}
 	await expect(opponent.getByRole('button', { name: 'Copy partner code' })).toHaveCount(0);
-	await opponent.getByLabel('Title').fill('Rebuttal');
-	await opponent.getByLabel('Choose .docx, .txt or .md').setInputFiles('test-files/round-sample.docx');
+	await opponent.getByLabel('Choose a speech file').setInputFiles('test-files/round-sample.docx');
+	await expect(opponent.getByText('round-sample.docx', { exact: true })).toBeVisible();
+	await opponent.getByRole('button', { name: 'or drop text' }).click();
 	await expect(opponent.getByLabel('Speech text')).toHaveValue('Transit: ridership rose.');
 	await opponent.getByLabel('Title').fill('Rebuttal');
 	await opponent.getByRole('button', { name: 'Share speech with room' }).click();
@@ -70,6 +71,15 @@ test('AI UI reviews and imports a synthetic provider response without a real API
 	await page.getByRole('button', { name: 'Round Desk' }).click();
 	await page.getByLabel('Display name').fill('Host');
 	await page.getByRole('button', { name: 'Create round' }).click();
+	const transfer = await page.evaluateHandle(() => {
+		const data = new DataTransfer();
+		data.items.add(new File(['Dragged speech'], 'dragged.txt', { type: 'text/plain' }));
+		return data;
+	});
+	await page.locator('.dropzone').dispatchEvent('drop', { dataTransfer: transfer });
+	await expect(page.getByLabel('Title')).toHaveValue('dragged.txt');
+	await page.getByRole('button', { name: 'or drop text' }).click();
+	await expect(page.getByLabel('Speech text')).toHaveValue('Dragged speech');
 	await page.getByLabel('Title').fill('Case');
 	await page.getByLabel('Speech text').fill('Synthetic speech');
 	await page.getByRole('button', { name: 'Share speech with room' }).click();

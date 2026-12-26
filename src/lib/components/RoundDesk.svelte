@@ -18,6 +18,8 @@
 	let seen = new Set<string>();
 	let activeDoc = '';
 	let dropName = '', dropText = '', roomError = '', roomStatus = '';
+	let dropMode: 'file' | 'text' = 'file';
+	let dragging = false, dropError = '';
 	let busy = false, polling = false, share = false, lastSnapshot = '';
 	let version = '';
 	let access = '', auto = false, aiStatus = '', aiBusy = false, aiAllowed = false;
@@ -99,19 +101,28 @@
 		finally { busy = false; }
 		code = ''; token = ''; version = ''; team = ''; docs = []; partners = []; share = false; auto = false;
 		lastSnapshot = ''; roomError = ''; joinCode = ''; joinTeam = ''; preflow = ''; preflowDoc = ''; activeDoc = '';
-		seen = new Set(); ownIds = new Set();
+		seen = new Set(); ownIds = new Set(); dropName = ''; dropText = ''; dropError = ''; dropMode = 'file';
 	}
 	async function loadFile(event: Event, kind: 'drop' | 'blocks') {
 		const input = event.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
-		if (!file) return;
+		if (file) await readFile(file, kind);
+		input.value = '';
+	}
+	function dropFile(event: DragEvent) {
+		dragging = false;
+		const file = event.dataTransfer?.files?.[0];
+		if (file) void readFile(file, 'drop');
+	}
+	async function readFile(file: File, kind: 'drop' | 'blocks') {
+		if (kind === 'drop') dropError = '';
 		try {
+			if (!/\.(docx|txt|md)$/i.test(file.name)) throw new Error('Use a .docx, .txt or .md file.');
 			const text = await documentText(file);
 			if (!text) throw new Error('No readable text in that file.');
-			if (kind === 'drop') { dropName = file.name; dropText = text; roomError = ''; }
+			if (kind === 'drop') { dropName = file.name.slice(0, 100); dropText = text; }
 			else { blocks = splitBlocks(text); blockName = file.name; selected = new Set(); prepError = ''; draft = ''; }
-		} catch (e) { if (kind === 'drop') roomError = (e as Error).message; else prepError = (e as Error).message; }
-		finally { input.value = ''; }
+		} catch (e) { if (kind === 'drop') dropError = (e as Error).message; else prepError = (e as Error).message; }
 	}
 	async function drop() {
 		busy = true; roomError = '';
@@ -188,13 +199,38 @@
 			<div class="card join"><label>Round code <input bind:value={joinCode} maxlength="28" /></label><label>Partner code <small>(team only)</small><input bind:value={joinTeam} maxlength="28" /></label><button disabled={busy || !name.trim() || !joinCode.trim()} on:click={() => join(false)}>Join round</button></div>
 		{:else}
 			<div class="card">
-				<div class="row"><strong>Round code</strong><code>{code}</code><button on:click={() => copy(code)}>Copy round code</button></div>
-				{#if team}<div class="row"><strong>Partner code</strong><code>{team}</code><button on:click={() => copy(team)}>Copy partner code</button></div><small>Keep the partner code within your team.</small>{/if}
-				<button class="quiet" disabled={busy} on:click={leave}>Leave round</button>
+				<div class="row codes"><strong>Round code</strong><code>{code}</code><button aria-label="Copy round code" on:click={() => copy(code)}>Copy</button></div>
+				{#if team}<div class="row codes"><strong>Partner code</strong><code>{team}</code><button aria-label="Copy partner code" on:click={() => copy(team)}>Copy</button></div><small>Keep the partner code within your team.</small>{/if}
 			</div>
 			<div class="card">
-				<h3>Drop a speech</h3><label>Choose .docx, .txt or .md <input type="file" accept=".docx,.txt,.md" on:change={(e) => loadFile(e, 'drop')} /></label><label>Title <input bind:value={dropName} maxlength="100" /></label><label>Speech text <textarea bind:value={dropText} rows="4" maxlength="24000" placeholder="Paste or upload a speech"></textarea></label>
-				<button class="primary" disabled={busy || !dropText.trim() || !dropName.trim() || dropText.length > 24000} on:click={drop}>Share speech with room</button>
+				<h3>Drop a speech</h3>
+				{#if dropMode === 'file'}
+					<label
+						class="dropzone"
+						class:dragging
+						class:loaded={dropText}
+						on:dragenter|preventDefault={() => (dragging = true)}
+						on:dragover|preventDefault={() => (dragging = true)}
+						on:dragleave={(e) => { if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) dragging = false; }}
+						on:drop|preventDefault={dropFile}
+					>
+						<input type="file" aria-label="Choose a speech file" accept=".docx,.txt,.md" on:change={(e) => loadFile(e, 'drop')} />
+						<svg viewBox="0 0 24 24" width="38" height="38" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+							{#if dropText}<path d="M20 6 9 17l-5-5" />{:else}<path d="M12 3v11m0 0-4-4m4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />{/if}
+						</svg>
+						{#if dragging}<strong>Let go to add it</strong>
+						{:else if dropText}<strong>{dropName || 'Speech text ready'}</strong><span>Drop or choose another file to replace it</span>
+						{:else}<strong>Drop your speech here</strong><span>or tap to choose a .docx, .txt or .md file</span>{/if}
+					</label>
+					<button type="button" class="swap" on:click={() => { dropMode = 'text'; dropError = ''; }}>or drop text</button>
+				{:else}
+					<label>Speech text <textarea bind:value={dropText} rows="6" maxlength="24000" placeholder="Paste or type your speech"></textarea></label>
+					<button type="button" class="swap" on:click={() => (dropMode = 'file')}>or drop a file</button>
+				{/if}
+				{#if dropMode === 'text' || dropText}<label>Title <input bind:value={dropName} maxlength="100" /></label>{/if}
+				{#if dropText.length > 24000}<p class="error" role="alert">That speech is too long to share ({dropText.length.toLocaleString()} of 24,000 characters).</p>{/if}
+				{#if dropError}<p class="error" role="alert">{dropError}</p>{/if}
+				{#if dropMode === 'text' || dropText}<button class="primary" disabled={busy || !dropText.trim() || !dropName.trim() || dropText.length > 24000} on:click={drop}>Share speech with room</button>{/if}
 			</div>
 			<h3>Room speeches <small>({docs.length})</small></h3>
 			{#if !docs.length}<p>No speeches have been dropped yet.</p>{/if}
@@ -203,6 +239,7 @@
 			{/each}
 			<label class="check"><input type="checkbox" bind:checked={auto} on:change={() => { if (auto) for (const doc of docs) seen.add(doc.id); }} disabled={!aiAllowed || !access} /> Auto-draft a pre-flow for new speeches other people drop</label>
 			{#if preflow}<div class="card"><h3>Review pre-flow: {preflowDoc}</h3><label>One argument per line <textarea rows="7" bind:value={preflow}></textarea></label><div class="row"><button class="primary" on:click={importFlow}>Import as new flow tab</button><button on:click={() => { preflow = ''; aiStatus = ''; }}>Dismiss draft</button></div></div>{/if}
+			<button class="quiet leave" disabled={busy} on:click={leave}>Leave round</button>
 		{/if}
 		{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
 		{#if roomStatus}<p role="status">{roomStatus}</p>{/if}
@@ -260,18 +297,27 @@
 	button { color:var(--text); background:var(--background-indent); border:1px solid transparent; border-radius:8px; cursor:pointer; padding:6px 10px; line-height:1.5; }
 	button:hover:not(:disabled) { border-color:var(--text-accent); }
 	button:disabled { opacity:.45; cursor:not-allowed; }
-	button.active, button.primary { background:var(--brand); color:white; font-weight:700; }
+	button.active, button.primary { background:var(--brand); color:var(--on-brand, white); font-weight:700; }
 	button.quiet { background:transparent; border-color:var(--background-active); }
 	input:not([type=checkbox]), textarea { display:block; box-sizing:border-box; width:100%; padding:7px 9px; border:1px solid var(--background-active); border-radius:7px; color:var(--text); background:var(--background); margin:3px 0 7px; }
 	textarea { resize:vertical; }
 	label { display:block; font-size:.88rem; margin:6px 0; }
 	.check { display:flex; align-items:flex-start; gap:7px; }
 	.check input { flex:none; margin-top:4px; accent-color:var(--brand); }
+	.dropzone { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:160px; margin:6px 0 0; padding:18px 14px; text-align:center; border:2px dashed var(--brand); border-radius:14px; background:var(--background); cursor:pointer; position:relative; overflow-wrap:anywhere; }
+	.dropzone svg { color:var(--text-accent); }
+	.dropzone strong { font-size:1.1rem; }
+	.dropzone span { font-size:.84rem; opacity:.75; }
+	.dropzone:hover, .dropzone.dragging { background:var(--background-accent-indent); }
+	.dropzone.dragging, .dropzone.loaded { border-style:solid; }
+	.dropzone:focus-within { outline:3px solid var(--text-accent); outline-offset:2px; }
+	.dropzone input[type=file] { position:absolute; width:1px; height:1px; min-height:0; margin:0; padding:0; opacity:0; border:0; }
+	.swap { display:block; margin:4px auto 6px; background:transparent; font-size:.8rem; text-decoration:underline; color:var(--text); opacity:.8; }
 	.card { background:var(--background-secondary); border:1px solid var(--background-active); border-radius:11px; padding:10px 12px; margin:10px 0; }
 	.join, .row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 	.join label { flex:1 1 135px; }
 	.row + .row { margin-top:6px; }
-	.card > button.quiet { display:block; margin-top:8px; }
+	.leave { display:block; margin-top:14px; }
 	h3 { margin:7px 0 4px; font-size:1rem; }
 	small, .muted { color:var(--text); opacity:.75; }
 	.error { color:#ad2043; font-weight:700; }
@@ -284,6 +330,10 @@
 	.block { padding:6px; background:var(--background); border-radius:5px; }
 	summary { cursor:pointer; }
 	code { overflow-wrap:anywhere; }
+	.codes { flex-wrap:nowrap; font-size:.86rem; }
+	.codes strong { flex:none; }
+	.codes code { flex:1; min-width:0; font-size:.8rem; }
+	.codes button { flex:none; }
 	@media (max-width:700px) {
 		/* Bottom sheet with the tabs under the thumb. */
 		dialog { width:100vw; max-width:100vw; height:92dvh; max-height:92dvh; margin:auto 0 0; border-radius:20px 20px 0 0; border-bottom:0; }
@@ -300,6 +350,8 @@
 		.check { min-height:44px; align-items:center; }
 		summary { min-height:44px; display:flex; align-items:center; }
 		.join label { flex-basis:100%; }
+		.dropzone { min-height:128px; padding:12px; }
+		.swap { min-height:44px; margin-bottom:0; }
 	}
 	@keyframes rise { from { transform:translateY(40px); opacity:0; } to { transform:none; opacity:1; } }
 	@media (prefers-reduced-motion: reduce) { dialog[open] { animation:none; } }

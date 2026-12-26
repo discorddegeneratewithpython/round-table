@@ -5,8 +5,10 @@ body {
 	color-scheme: light;
 	-webkit-text-size-adjust: 100%;
 	--speech-sat: 72%;
-	--brand: hsl(var(--accent-hue) 68% 38%);
-	--brand-strong: hsl(var(--accent-hue) 72% 30%);
+	--brand: hsl(var(--accent-hue) 68% calc(38% + var(--pastel, 0) * 0.4%));
+	/* White text on vivid fills, dark text once the fill turns pastel. */
+	--on-brand: hsl(228 30% clamp(12%, calc((25 - var(--pastel, 0)) * 20%), 100%));
+	--brand-strong: hsl(var(--accent-hue) 72% calc(30% + var(--pastel, 0) * 0.4%));
 }
 body:not(.custom) {
 	--background-back: hsl(var(--accent-hue) 18% 93%);
@@ -15,8 +17,8 @@ body:not(.custom) {
 }
 body.dark {
 	color-scheme: dark;
-	--brand: hsl(var(--accent-hue) 58% 40%);
-	--brand-strong: hsl(var(--accent-hue) 62% 48%);
+	--brand: hsl(var(--accent-hue) 58% calc(40% + var(--pastel, 0) * 0.36%));
+	--brand-strong: hsl(var(--accent-hue) 62% calc(48% + var(--pastel, 0) * 0.32%));
 }
 body.dark:not(.custom) {
 	--background-back: hsl(228 22% 7%);
@@ -40,40 +42,40 @@ body.dark:not(.custom) {
 
 /* Speech columns: the header carries the color, the column a faint wash. */
 .speech-header {
-	box-shadow: inset 0 3px 0 hsl(var(--speech-hue) var(--speech-sat) 48%);
+	box-shadow: inset 0 3px 0 hsl(var(--speech-hue) var(--speech-sat) calc(48% + var(--pastel, 0) * 0.3%));
 	font-weight: 700;
 	letter-spacing: 0.03em;
 }
 .speech-header .top > .text {
-	color: hsl(var(--speech-hue) 70% 32%);
+	color: hsl(var(--speech-hue) calc(70% - var(--pastel, 0) * 0.3%) 32%);
 }
 .speech-column {
 	background-image: linear-gradient(
-		hsl(var(--speech-hue) var(--speech-sat) 50% / 0.045),
-		hsl(var(--speech-hue) var(--speech-sat) 50% / 0.015)
+		hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.28%) / calc(0.045 + var(--pastel, 0) * 0.0016)),
+		hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.28%) / calc(0.015 + var(--pastel, 0) * 0.0008))
 	);
 }
 body.dark .speech-header .top > .text {
-	color: hsl(var(--speech-hue) 85% 76%);
+	color: hsl(var(--speech-hue) 85% calc(76% + var(--pastel, 0) * 0.08%));
 }
 
 /* Argument boxes read as tagged cards. */
 .box:not(.empty) > .content:not(.root) {
-	background-color: hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09);
-	box-shadow: inset 3px 0 0 hsl(var(--speech-hue) var(--speech-sat) 50%);
+	background-color: hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.28%) / calc(0.09 + var(--pastel, 0) * 0.0033));
+	box-shadow: inset 3px 0 0 hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.28%));
 }
 .box.childFocus:not(.empty) > .content:not(.root),
 .box.activeMouse:not(.empty) > .content:not(.root):hover {
-	background-color: hsl(var(--speech-hue) var(--speech-sat) 50% / 0.16);
+	background-color: hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.28%) / calc(0.16 + var(--pastel, 0) * 0.0038));
 }
 .box.focus:not(.empty) > .content:not(.root) {
-	background-color: hsl(var(--speech-hue) var(--speech-sat) 50% / 0.22);
+	background-color: hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.28%) / calc(0.22 + var(--pastel, 0) * 0.0042));
 }
 body.dark .box:not(.empty) > .content:not(.root) {
-	background-color: hsl(var(--speech-hue) var(--speech-sat) 58% / 0.14);
+	background-color: hsl(var(--speech-hue) var(--speech-sat) calc(58% + var(--pastel, 0) * 0.22%) / 0.14);
 }
 body.dark .box.focus:not(.empty) > .content:not(.root) {
-	background-color: hsl(var(--speech-hue) var(--speech-sat) 58% / 0.28);
+	background-color: hsl(var(--speech-hue) var(--speech-sat) calc(58% + var(--pastel, 0) * 0.22%) / 0.28);
 }
 .box > .content:not(.root) > .barcontainer > .text {
 	padding-left: calc(var(--padding) + 3px);

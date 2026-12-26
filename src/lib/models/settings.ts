@@ -492,6 +492,21 @@ export const settings: Settings = new Settings({
 			return settings.data.colorTheme.value != 3;
 		}
 	},
+	pastel: {
+		name: 'Pastel colors',
+		type: 'slider',
+		value: 0,
+		auto: 0,
+		detail: {
+			min: 0,
+			max: 100,
+			step: 1
+		},
+		info: 'Slide right for softer aff and neg colors',
+		visibilityCondition: () => {
+			return settings.data.colorTheme.value != 3;
+		}
+	},
 	accentSecondaryHue: {
 		name: 'Secondary color hue',
 		type: 'slider',
@@ -731,7 +746,7 @@ export const settingsGroups: SettingsGroup[] = [
 	},
 	{
 		name: 'Colors',
-		settings: ['colorTheme', 'accentHue', 'accentSecondaryHue']
+		settings: ['colorTheme', 'accentHue', 'accentSecondaryHue', 'pastel']
 	},
 	{
 		name: 'Background Colors',

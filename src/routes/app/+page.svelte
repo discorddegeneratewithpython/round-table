@@ -412,7 +412,7 @@
 
 <style>
 	.tools { display:flex; flex-wrap:wrap; gap:6px; margin:1px 0 8px; }
-	.round-desk { flex:1 1 100%; min-height:40px; background:var(--brand); color:white; border:1px solid transparent; border-radius:var(--border-radius); font-weight:700; padding:8px 10px; cursor:pointer; }
+	.round-desk { flex:1 1 100%; min-height:40px; background:var(--brand); color:var(--on-brand, white); border:1px solid transparent; border-radius:var(--border-radius); font-weight:700; padding:8px 10px; cursor:pointer; }
 	.round-desk:hover, .round-desk:focus-visible { outline:2px solid var(--text-accent); outline-offset:2px; }
 	:global(body.app) {
 		overflow-x: auto;
