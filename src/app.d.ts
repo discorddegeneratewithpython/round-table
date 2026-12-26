@@ -5,7 +5,9 @@ declare global {
 		// interface Error {}
 		// interface Locals {}
 		// interface PageData {}
-		// interface Platform {}
+		interface Platform {
+			env: { ROOMS: import('$lib/server/rounds').RoomNamespace };
+		}
 	}
 }
 

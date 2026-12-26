@@ -8,11 +8,11 @@ Use Node.js 22.6 or newer. Unzip the source, open a terminal in the `flower-roun
 
 ```sh
 npm ci
-npm install -g netlify-cli
-netlify dev --offline
+npm run build
+npx wrangler dev
 ```
 
-Rooms need Netlify Blobs, so use `netlify dev`; with plain `npm run dev` the editor works but rooms don't. Open the local address it prints, then click **Start** or open `/app`. Click **Round Desk** in the sidebar. Open the same local app in separate private windows or browser profiles to try the different room roles. No account, AI access code, or provider key is needed for the editor, speech exchange, partner flow, or local speech outline.
+Rooms need Durable Objects, so use `wrangler dev`; with plain `npm run dev` the editor works but rooms don't. Open the local address it prints, then click **Start** or open `/app`. Click **Round Desk** in the sidebar. Open the same local app in separate private windows or browser profiles to try the different room roles. No account, AI access code, or provider key is needed for the editor, speech exchange, partner flow, or local speech outline.
 
 ## Use it during a round
 
@@ -23,22 +23,15 @@ Rooms need Netlify Blobs, so use `netlify dev`; with plain `npm run dev` the edi
 - **AI pre-flow:** With AI configured and explicitly enabled in the app, generate a draft from a shared speech. The automatic option drafts new room speeches without clicking each one; review, edit and import as a separate flow tab. It doesn't overwrite the current flow or guess where an argument belongs in an existing tab.
 - **Generate analytics:** Right-click a specific box and choose **Generate analytics**. Confirm generation in Round Desk, then review and copy the suggested responses. AI never changes your flow automatically.
 
-## Deploy on Netlify
+## Deploy on Cloudflare Workers
 
-The app is set up for Netlify: SvelteKit runs through `@sveltejs/adapter-netlify`, rooms are stored in Netlify Blobs, and `netlify/functions/expire-rounds.mts` deletes expired rooms hourly. `netlify.toml` holds the build settings. No environment variables or database setup are needed for the preview.
+SvelteKit runs through `@sveltejs/adapter-cloudflare`. Each room is a Durable Object (`worker/rooms.ts`) that deletes its own data with an alarm when the room expires after four hours. No database setup or environment variables are needed for the preview.
 
-1. A parent or guardian creates the Netlify account and accepts its terms.
-2. In Netlify, choose **Add new project**, **Import an existing project**, then GitHub. Give Netlify access to this repository only.
-3. Keep the settings from `netlify.toml` and deploy. Leave the AI variables below unset.
-4. Open the `netlify.app` address on two devices, create a round on one and join it on the other.
+1. A parent or guardian creates the Cloudflare account and accepts its terms.
+2. `npx wrangler login --device`, approved by the account holder.
+3. `npm run deploy`
 
-Things to know:
-
-- Anyone who has the address can open the app and create rooms. There is no login.
-- Room codes are bearer access: anyone with the round code can read dropped speeches; anyone who also has the partner code can see shared flows. Don't share either more widely than intended.
-- Rooms stop working after four hours. Their data is removed by the next hourly cleanup, which runs on the published production deploy only. Up to about 80 rooms, 12 people and 16 speeches per room.
-- The Free plan has a monthly credit limit (300 at the time of writing). Each production deploy, request, compute second and byte counts against it, and the site pauses when it runs out. Open rooms check for changes every three seconds, so close the tab when a round is over.
-- This is not a static site: Netlify's drag-and-drop upload of the `build` folder will not work. Deploy from the repository or with the Netlify CLI.
+Anyone who has the address can create rooms; there is no login. Room codes are bearer access. Limits: about 80 open rooms, 12 people and 16 speeches per room. The Free plan has daily request and Durable Object limits, and requests fail once they are used up. Open rooms check for changes every three seconds, so close the tab when a round is over.
 
 ### Enable AI only if you want it
 
@@ -48,16 +41,15 @@ Configure these server-side environment variables. Do not paste a provider key i
 - `OPENAI_MODEL`: an available OpenAI model ID that supports Chat Completions and `max_completion_tokens`.
 - `FLOWER_AI_ACCESS`: a separate strong access code you give only to users allowed to spend against the key. Users enter this code, never the provider key, in **AI setup and privacy** and opt in there. It is held only in the current tab.
 
-AI sends the input text to the provider. Get any needed permission for shared material, and check your tournament's AI rules. Use is limited to eight requests per minute per running function instance. On Netlify several instances can run at once, so this is not a real limit or a billing cap. Add provider-level budget controls. The provider integration is wired but not verified with a live key. The app was tested using simulated AI output and with AI disabled.
+AI sends the input text to the provider. Get any needed permission for shared material, and check your tournament's AI rules. Use is limited to eight requests per minute per running function instance. On Cloudflare several instances can run at once, so this is not a real limit or a billing cap. Add provider-level budget controls. The provider integration is wired but not verified with a live key. The app was tested using simulated AI output and with AI disabled.
 
 ## Checks
 
 ```sh
 npm run check
 npm run build
-npm install -g netlify-cli
 npx playwright install chromium
 npm run test:round
 ```
 
-The tests run the built app on the Netlify CLI with its local Functions and Blobs. They cover document sharing and team isolation across separate browsers, live flow changes, prep flags feeding the local outline, disabled AI, draft pre-flow/import and per-box analytics with a simulated provider, and room limits. A separate script checks that simultaneous writes to a room are all kept. Netlify's local emulator does not make conditional writes atomic, so that script serializes them; the behavior on hosted Netlify has not been exercised yet.
+The tests run the built app in Cloudflare's local runtime. They cover document sharing and team isolation across separate browsers, live flow changes, prep flags feeding the local outline, disabled AI, draft pre-flow/import and per-box analytics with a simulated provider, room limits, and simultaneous writes.

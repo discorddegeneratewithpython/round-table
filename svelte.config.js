@@ -1,7 +1,10 @@
-import adapter from '@sveltejs/adapter-netlify';
+import adapter from '@sveltejs/adapter-cloudflare';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 
 export default {
 	preprocess: vitePreprocess(),
-	kit: { adapter: adapter() }
+	kit: { adapter: adapter({
+			config: 'wrangler.adapter.jsonc',
+			platformProxy: { configPath: 'wrangler.adapter.jsonc' }
+		}) }
 };

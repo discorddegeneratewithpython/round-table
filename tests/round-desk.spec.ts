@@ -103,3 +103,21 @@ test('unchanged rooms are not resent, and bad codes and full rooms are refused',
 		expect((await post({ action: 'join', name: `P${i}`, code: host.code })).status()).toBe(200);
 	expect((await post({ action: 'join', name: 'Extra', code: host.code })).status()).toBe(409);
 });
+
+test('simultaneous writes to one room are all kept', async ({ request }) => {
+	const post = (data: object, token = '') =>
+		request.post(BASE + '/api/round', { headers: { origin: BASE, 'x-round-token': token }, data });
+	const host = await (await post({ action: 'create', name: 'Host' })).json();
+	const joins = await Promise.all(
+		Array.from({ length: 11 }, (_, i) => post({ action: 'join', name: `P${i}`, code: host.code }))
+	);
+	expect(joins.map((r) => r.status())).toEqual(Array(11).fill(200));
+	const tokens = [host.token, ...(await Promise.all(joins.map((r) => r.json()))).map((r) => r.token)];
+	const drops = await Promise.all(
+		tokens.map((token, i) => post({ action: 'drop', code: host.code, name: `Doc ${i}`, text: 'x' }, token))
+	);
+	expect(drops.map((r) => r.status())).toEqual(Array(12).fill(200));
+	const headers = { 'x-round-code': host.code, 'x-round-token': host.token };
+	const room = await (await request.get(BASE + '/api/round', { headers })).json();
+	expect(room.docs).toHaveLength(12);
+});

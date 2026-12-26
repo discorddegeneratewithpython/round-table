@@ -15,3 +15,5 @@ SHORTCUTS_DATABASE.json
 SHORTCUTS_REFERENCE.md
 
 .netlify
+
+.wrangler

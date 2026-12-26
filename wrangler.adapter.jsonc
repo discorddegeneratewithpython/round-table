@@ -1,0 +1,7 @@
+// Read only by the SvelteKit adapter, so it writes its own worker to
+// .svelte-kit/cloudflare instead of overwriting worker/index.js.
+{
+	"name": "flower-round-desk",
+	"compatibility_date": "2026-06-01",
+	"compatibility_flags": ["nodejs_compat"]
+}
