@@ -4,7 +4,7 @@ import type { Failure, RoomNamespace } from '$lib/server/rounds';
 import type { RequestHandler } from './$types';
 
 export const prerender = false;
-const lifetime = 8000;
+const lifetime = 4 * 60 * 60 * 1000;
 const code = () => randomBytes(10).toString('hex').toUpperCase();
 const validCode = (key: string) => /^[0-9A-F]{20}$/.test(key);
 const headers = { 'cache-control': 'no-store' };
