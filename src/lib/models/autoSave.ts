@@ -56,6 +56,20 @@ export function maybeSaveNodes() {
 	saveNodes($nodes, $sideDocText);
 }
 
+// Keeps the open work in this tab across a reload, which phones do on their own.
+const OPEN_KEY = 'flower-open';
+export function keepOpenWork() {
+	if (!isNodesWorthSaving($nodes)) return sessionStorage.removeItem(OPEN_KEY);
+	saveNodes($nodes, $sideDocText);
+	if (flowKey) sessionStorage.setItem(OPEN_KEY, flowKey);
+}
+export function restoreOpenWork() {
+	const key = sessionStorage.getItem(OPEN_KEY);
+	if (!key || $nodes.root.children.length) return false;
+	loadSavedNodes(key, true);
+	return true;
+}
+
 // used to indicate that a new flow was created, it's should be put in different save
 export function unsetFlowKey() {
 	flowKey = null;

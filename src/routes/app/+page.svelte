@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { keepOpenWork, restoreOpenWork } from '$lib/models/autoSave';
+	import { resolvePendingAction } from '$lib/models/nodePendingAction';
 	import Flow from '$lib/components/Flow.svelte';
 	import Title from '$lib/components/Title.svelte';
 	import BoxControl from '$lib/components/BoxControl.svelte';
@@ -32,6 +34,7 @@
 	import { getDebateStyleFlow, type DebateStyleFlow } from '$lib/models/debateStyle';
 
 	let roundDesk: RoundDesk;
+	let keyboardUp = false;
 	$: if (roundDesk && $analyticRequest) {
 		roundDesk.generateFor($analyticRequest);
 		$analyticRequest = null;
@@ -53,6 +56,28 @@
 			},
 			false
 		);
+		if (restoreOpenWork()) $selectedFlowId = $nodes.root.children[0] ?? null;
+		const keep = () => {
+			resolvePendingAction($nodes);
+			keepOpenWork();
+		};
+		window.addEventListener('pagehide', keep);
+		document.addEventListener('visibilitychange', () => document.hidden && keep());
+
+		// The floating Round Desk button would cover the text being typed
+		// once an on-screen keyboard is up.
+		let tallest = window.innerHeight;
+		let width = window.innerWidth;
+		const measure = () => {
+			const height = window.visualViewport?.height ?? window.innerHeight;
+			// A new width means the phone rotated, so start over.
+			if (window.innerWidth !== width) tallest = 0;
+			width = window.innerWidth;
+			tallest = Math.max(tallest, height);
+			keyboardUp = matchMedia('(pointer: coarse)').matches && height < tallest * 0.72;
+		};
+		window.visualViewport?.addEventListener('resize', measure);
+
 		// changes you made may not be saved
 		window.addEventListener('beforeunload', function (e) {
 			if (unsavedChanges && !dev) {
@@ -359,7 +384,7 @@
 				/>
 			</div>
 			<div class="tools">
-				<button class="round-desk" type="button" on:click={() => roundDesk.open()}>Round Desk</button>
+				<button class="round-desk" class:keyboardUp type="button" on:click={() => roundDesk.open()}>Round Desk</button>
 				<VibePicker />
 			</div>
 			<div class="tabs" class:customScrollbar={settings.data.customScrollbar.value}>
@@ -540,6 +565,7 @@
 			font-size: 1.05rem;
 			box-shadow: 0 8px 24px hsl(228 40% 5% / 0.35);
 		}
+		.round-desk.keyboardUp { display: none; }
 		.box-control { min-width: 0; overflow-x: auto; overflow-y: hidden; }
 		.box-control :global(.top) { width: max-content; }
 		.title, .flow { min-width: 0; }

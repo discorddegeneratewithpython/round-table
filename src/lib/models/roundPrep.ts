@@ -46,7 +46,11 @@ export async function documentText(file: File) {
 	if (file.size > 1_500_000) throw new Error('Choose a file under 1.5 MB.');
 	if (/\.docx$/i.test(file.name)) {
 		const mammoth = await import('mammoth');
-		const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+		const result = await mammoth
+			.extractRawText({ arrayBuffer: await file.arrayBuffer() })
+			.catch(() => {
+				throw new Error("Couldn't read that .docx. Save it again, or paste the text instead.");
+			});
 		return result.value.trim();
 	}
 	if (!/\.(txt|md)$/i.test(file.name)) throw new Error('Use a .docx, .txt or .md file.');

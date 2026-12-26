@@ -131,3 +131,25 @@ test('simultaneous writes to one room are all kept', async ({ request }) => {
 	const room = await (await request.get(BASE + '/api/round', { headers })).json();
 	expect(room.docs).toHaveLength(12);
 });
+
+test('a reload keeps the flow and the seat, and an ended round says so', async ({ page, request }) => {
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'aff', exact: true }).click();
+	await page.getByPlaceholder('type here').fill('Survives a reload');
+	await page.getByRole('button', { name: 'Round Desk' }).click();
+	await page.getByLabel('Display name').fill('Host');
+	await page.getByRole('button', { name: 'Create round' }).click();
+	const code = await page.locator('dialog code').nth(0).innerText();
+	page.on('dialog', (dialog) => dialog.accept());
+	await page.reload();
+	await expect(page.getByPlaceholder('type here')).toHaveValue('Survives a reload');
+	await page.getByRole('button', { name: 'Round Desk' }).click();
+	await expect(page.locator('dialog code').nth(0)).toHaveText(code);
+	const seat = await page.evaluate(() => JSON.parse(sessionStorage.getItem('flower-round')!));
+	await request.post(BASE + '/api/round', {
+		headers: { origin: BASE, 'x-round-token': seat.token },
+		data: { action: 'leave', code }
+	});
+	await expect(page.getByText('That round has ended')).toBeVisible({ timeout: 10000 });
+	await expect(page.getByRole('button', { name: 'Create round' })).toBeVisible();
+});

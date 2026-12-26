@@ -28,6 +28,8 @@
 	);
 	let openTimeout: NodeJS.Timeout | null = null;
 	async function openTooltip() {
+		// Touch screens have no hover, and the tips only describe keyboard shortcuts.
+		if (matchMedia('(hover: none)').matches) return;
 		isHovered = true;
 		mouseMove();
 		await tick();

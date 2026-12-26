@@ -48,11 +48,13 @@
 			body: action ? JSON.stringify({ code, ...data, action }) : undefined
 		});
 		const value = await res.json();
-		if (!res.ok) throw new Error(value.error || 'Room request failed.');
+		if (!res.ok) throw Object.assign(new Error(value.error || 'Room request failed.'), { status: res.status });
 		return value;
 	}
 	function apply(state: RoomState) {
 		if (state.unchanged) return;
+		// A slow poll can land after a newer response; keep the newer one.
+		if (Number(state.version) < Number(version)) return;
 		version = state.version ?? '';
 		docs = state.docs;
 		partners = state.partners;
@@ -87,21 +89,54 @@
 				const next = docs.find(d => !ownIds.has(d.id) && !seen.has(d.id));
 				if (next) { seen.add(next.id); void flowDoc(next); }
 			}
-		} catch (e) { if (session === token) roomError = (e as Error).message; }
+		} catch (e) { if (session === token) failed(e); }
 		finally { polling = false; }
 	}
+	// Phones reload background tabs, so the seat in the room is kept for this tab.
+	const SEAT = 'flower-round';
+	let ready = false;
+	$: if (ready) {
+		if (token) sessionStorage.setItem(SEAT, JSON.stringify({ code, token, team, share }));
+		else sessionStorage.removeItem(SEAT);
+	}
+	function failed(e: unknown) {
+		if ((e as { status?: number }).status === 401) {
+			reset();
+			roomError = 'That round has ended (rooms close after 4 hours). Create or join a new one.';
+		} else if (e instanceof TypeError || (e as Error).name === 'TimeoutError') {
+			roomError = 'No connection. Retrying automatically.';
+		} else roomError = (e as Error).message;
+	}
+	async function resume() {
+		try {
+			const seat = JSON.parse(sessionStorage.getItem(SEAT) || 'null');
+			if (seat?.code && seat?.token) {
+				({ code, token, team } = seat);
+				share = Boolean(seat.share);
+			}
+		} catch { /* a damaged entry just means joining again */ }
+		ready = true;
+		if (!token) return;
+		try { apply(await api()); for (const doc of docs) seen.add(doc.id); }
+		catch (e) { failed(e); }
+	}
+	function reset() {
+		code = ''; token = ''; version = ''; team = ''; docs = []; partners = []; share = false; auto = false;
+		lastSnapshot = ''; joinCode = ''; joinTeam = ''; preflow = ''; preflowDoc = ''; activeDoc = '';
+		seen = new Set(); ownIds = new Set(); dropName = ''; dropText = ''; dropError = ''; dropMode = 'file';
+	}
 	onMount(() => {
+		void resume();
 		const timer = setInterval(tickRoom, 3000);
 		return () => clearInterval(timer);
 	});
 	async function leave() {
 		busy = true;
 		try { await api('leave'); }
-		catch (e) { roomError = (e as Error).message; return; }
+		catch (e) { failed(e); return; }
 		finally { busy = false; }
-		code = ''; token = ''; version = ''; team = ''; docs = []; partners = []; share = false; auto = false;
-		lastSnapshot = ''; roomError = ''; joinCode = ''; joinTeam = ''; preflow = ''; preflowDoc = ''; activeDoc = '';
-		seen = new Set(); ownIds = new Set(); dropName = ''; dropText = ''; dropError = ''; dropMode = 'file';
+		reset();
+		roomError = '';
 	}
 	async function loadFile(event: Event, kind: 'drop' | 'blocks') {
 		const input = event.currentTarget as HTMLInputElement;
