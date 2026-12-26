@@ -48,3 +48,6 @@ export const frozen = derived(connections, (connections) => {
 		connections.connection.awaitingSync
 	);
 });
+
+// A local UI signal, never included in flow saves or room snapshots.
+export const analyticRequest = writable<string | null>(null);

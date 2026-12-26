@@ -14,7 +14,7 @@
 	import { openPopup } from '$lib/models/popup';
 	import type { FlowId, Nodes } from '$lib/models/node';
 	import { onDestroy, onMount } from 'svelte';
-	import { activeMouse, flowsChange, nodes, pendingAction, sideDocText } from '$lib/models/store';
+	import { activeMouse, analyticRequest, flowsChange, nodes, pendingAction, sideDocText } from '$lib/models/store';
 	import { createKeyDownHandler } from '$lib/models/key';
 	import Prelude from '$lib/components/Prelude.svelte';
 	import { loadNodes, importSettingsJson } from '$lib/models/file';
@@ -23,12 +23,18 @@
 	import Shortcuts from '$lib/components/Shortcuts.svelte';
 	import { settings } from '$lib/models/settings';
 	import SideDoc from '$lib/components/SideDoc.svelte';
+	import RoundDesk from '$lib/components/RoundDesk.svelte';
 	import { history } from '$lib/models/history';
 	import { focusId, lastFocusIds, selectedFlowId } from '$lib/models/focus';
 	import { isChangelogVersionCurrent } from '$lib/models/version';
 	import { addNewFlow, deleteFlow, moveFlow, replaceNodes } from '$lib/models/nodeDecorateAction';
 	import { getDebateStyleFlow, type DebateStyleFlow } from '$lib/models/debateStyle';
 
+	let roundDesk: RoundDesk;
+	$: if (roundDesk && $analyticRequest) {
+		roundDesk.generateFor($analyticRequest);
+		$analyticRequest = null;
+	}
 	$: unsavedChanges = $nodes.root.children.length > 0;
 
 	onMount(() => {
@@ -199,6 +205,7 @@
 		}
 	});
 	function handleKeydown(e: KeyboardEvent) {
+		if (e.target instanceof HTMLElement && e.target.closest('dialog')) return;
 		$activeMouse = false;
 		keyDownHandler(e);
 	}
@@ -350,6 +357,7 @@
 					]}
 				/>
 			</div>
+			<button class="round-desk" type="button" on:click={() => roundDesk.open()}>Round Desk</button>
 			<div class="tabs" class:customScrollbar={settings.data.customScrollbar.value}>
 				<div class="tabScroll">
 					<SortableList list={$nodes.root.children} on:sort={handleSort} let:index>
@@ -396,8 +404,11 @@
 		{/if}
 	</div>
 </main>
+<RoundDesk bind:this={roundDesk} />
 
 <style>
+	.round-desk { background:#6236b6; color:white; border:1px solid transparent; border-radius:8px; font-weight:700; padding:8px 4px; margin:1px 0 8px; cursor:pointer; }
+	.round-desk:hover, .round-desk:focus-visible { outline:2px solid var(--text-accent); outline-offset:2px; }
 	:global(body.app) {
 		overflow-x: auto;
 		overflow-y: clip;

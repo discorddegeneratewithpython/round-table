@@ -60,6 +60,7 @@ export type Box = {
 	crossed?: boolean;
 	bold?: boolean;
 	isExtension?: boolean;
+	prep?: 'extend' | 'read' | 'drop';
 };
 
 export type Flow = {

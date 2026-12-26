@@ -1,0 +1,105 @@
+import { test, expect } from '@playwright/test';
+
+const BASE = process.env.BASE_URL ?? 'http://localhost:8888';
+
+test('room exchanges docs, gates partner notes and respects prep markings', async ({ browser, request }) => {
+	const pages = await Promise.all([browser.newPage(), browser.newPage(), browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })]);
+	const [host, partner, opponent] = pages;
+	for (const page of pages) {
+		await page.goto(BASE + '/app');
+		await page.getByRole('button', { name: 'Round Desk' }).click();
+	}
+	await host.getByLabel('Display name').fill('Host');
+	await host.getByRole('button', { name: 'Create round' }).click();
+	await expect(host.getByRole('button', { name: 'Copy partner code' })).toBeVisible();
+	const code = await host.locator('dialog code').nth(0).innerText();
+	const team = await host.locator('dialog code').nth(1).innerText();
+	for (const [page, name] of [[partner, 'Partner'], [opponent, 'Opponent']] as const) {
+		await page.getByLabel('Display name').fill(name);
+		await page.getByLabel('Round code', { exact: true }).fill(code);
+		if (name === 'Partner') await page.getByLabel('Partner code').fill(team);
+		await page.getByRole('button', { name: 'Join round' }).click();
+		await expect(page.getByRole('button', { name: 'Leave round' })).toBeVisible();
+	}
+	await expect(opponent.getByRole('button', { name: 'Copy partner code' })).toHaveCount(0);
+	await opponent.getByLabel('Title').fill('Rebuttal');
+	await opponent.getByLabel('Choose .docx, .txt or .md').setInputFiles('test-files/round-sample.docx');
+	await expect(opponent.getByLabel('Speech text')).toHaveValue('Transit: ridership rose.');
+	await opponent.getByLabel('Title').fill('Rebuttal');
+	await opponent.getByRole('button', { name: 'Share speech with room' }).click();
+	await expect(host.getByText('Rebuttal', { exact: true })).toBeVisible();
+	await host.getByRole('button', { name: 'Read speech' }).click();
+	await expect(host.getByText('Transit: ridership rose.')).toBeVisible();
+	await host.getByRole('button', { name: 'Close', exact: true }).click();
+	await host.getByRole('button', { name: 'aff', exact: true }).click();
+	const box = host.getByPlaceholder('type here');
+	await box.fill('Our independent warrant');
+	await box.click({ button: 'right' });
+	await expect(host.getByRole('button', { name: 'Extend in speech' })).toBeVisible();
+	if (process.env.FLOWER_SCREENSHOTS) await host.screenshot({ path: '/downloads/flower-box-prep.png' });
+	await host.getByRole('button', { name: 'Extend in speech' }).click();
+	await host.getByRole('button', { name: 'Round Desk' }).click();
+	await host.getByRole('button', { name: 'Speech builder' }).click();
+	await host.getByLabel('Upload a block file').setInputFiles({ name: 'blocks.txt', mimeType: 'text/plain', buffer: Buffer.from('One block\n\nTwo block') });
+	await host.getByLabel('Two block').check();
+	await expect(host.getByRole('textbox', { name: 'Speech draft' })).toHaveValue(/Extend.*Our independent warrant[\s\S]*Two block/);
+	await expect(host.getByRole('textbox', { name: 'Speech draft' })).not.toHaveValue(/One block/);
+	if (process.env.FLOWER_SCREENSHOTS) await host.screenshot({ path: '/downloads/flower-speech-builder.png' });
+	await host.getByRole('button', { name: 'Partner flow' }).click();
+	await host.getByLabel('Share my flow with partners').check();
+	await partner.getByRole('button', { name: 'Partner flow' }).click();
+	await expect(partner.getByText('Our independent warrant', { exact: false })).toBeVisible({ timeout: 10000 });
+	await expect(partner.getByText('Possible gap', { exact: true })).toBeVisible();
+	await opponent.getByRole('button', { name: 'Partner flow' }).click();
+	await expect(opponent.getByText('Our independent warrant', { exact: false })).toHaveCount(0);
+	if (process.env.FLOWER_SCREENSHOTS) await opponent.screenshot({ path: '/downloads/flower-mobile.png' });
+	await host.getByLabel('Share my flow with partners').uncheck();
+	await expect(partner.getByText('Our independent warrant', { exact: false })).toHaveCount(0, { timeout: 10000 });
+	const anonymous = await request.get(BASE + '/api/round', { headers: { 'x-round-code': code } });
+	expect(anonymous.status()).toBe(401);
+	const aiOff = await request.post(BASE + '/api/debate-ai', { headers: { origin: BASE }, data: { task: 'analytics', text: 'synthetic argument' } });
+	expect(aiOff.status()).toBe(503);
+});
+
+test('AI UI reviews and imports a synthetic provider response without a real API call', async ({ page }) => {
+	await page.route('**/api/debate-ai', async (route) => {
+		const body = route.request().postDataJSON();
+		await route.fulfill({ json: { text: body.task === 'preflow' ? 'TRANSIT: Ridership rose\nCOST: Grant funds the pilot' : 'Compare baseline ridership.' } });
+	});
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'Round Desk' }).click();
+	await page.getByLabel('Display name').fill('Host');
+	await page.getByRole('button', { name: 'Create round' }).click();
+	await page.getByLabel('Title').fill('Case');
+	await page.getByLabel('Speech text').fill('Synthetic speech');
+	await page.getByRole('button', { name: 'Share speech with room' }).click();
+	await page.getByText('AI setup and privacy').click();
+	await page.getByLabel('AI access code').fill('test-only');
+	await page.getByLabel('Allow sending selected material').check();
+	await page.getByRole('button', { name: 'AI pre-flow', exact: true }).click();
+	await expect(page.getByLabel('One argument per line')).toHaveValue(/TRANSIT/);
+	await page.getByRole('button', { name: 'Import as new flow tab' }).click();
+	await expect(page.getByPlaceholder('type here')).toHaveValue('TRANSIT: Ridership rose');
+	await page.getByPlaceholder('type here').click({ button: 'right' });
+	await page.getByRole('button', { name: 'Generate analytics' }).click();
+	await page.getByRole('button', { name: 'Generate responses' }).click();
+	await expect(page.getByLabel('Generated analytics')).toHaveValue('Compare baseline ridership.');
+});
+
+test('unchanged rooms are not resent, and bad codes and full rooms are refused', async ({ request }) => {
+	const post = (data: object, token = '') =>
+		request.post(BASE + '/api/round', { headers: { origin: BASE, 'x-round-token': token }, data });
+	const host = await (await post({ action: 'create', name: 'Host' })).json();
+	const headers = { 'x-round-code': host.code, 'x-round-token': host.token };
+	const room = await (await request.get(BASE + '/api/round', { headers })).json();
+	const again = await request.get(BASE + '/api/round', {
+		headers: { ...headers, 'x-round-version': room.version }
+	});
+	expect(await again.json()).toEqual({ unchanged: true });
+	const unknown = await post({ action: 'join', name: 'P', code: '0'.repeat(20) });
+	expect(unknown.status()).toBe(410);
+	expect((await unknown.json()).error).toMatch(/not found/);
+	for (let i = 0; i < 11; i++)
+		expect((await post({ action: 'join', name: `P${i}`, code: host.code })).status()).toBe(200);
+	expect((await post({ action: 'join', name: 'Extra', code: host.code })).status()).toBe(409);
+});
