@@ -137,3 +137,15 @@ body:not(.custom) .box:not(.empty) > .content:not(.root) {
 		padding-right: 42px !important;
 	}
 }
+
+/* Keep aff, neg and the speaker switch on one line on phones. */
+@media (max-width: 700px) {
+	body .sidebar .addTab .buttons {
+		flex-direction: row !important;
+		flex-wrap: nowrap;
+	}
+	body .sidebar .addTab.hasSwitch {
+		gap: 8px;
+		align-items: center;
+	}
+}

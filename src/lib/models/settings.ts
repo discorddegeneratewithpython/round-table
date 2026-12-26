@@ -161,8 +161,8 @@ export const settings: Settings = new Settings({
 	debateStyle: {
 		name: 'Debate style',
 		type: 'radio',
-		value: 0,
-		auto: 0,
+		value: 1,
+		auto: 1,
 		detail: {
 			options: [
 				'Policy',

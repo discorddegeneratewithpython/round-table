@@ -10,7 +10,6 @@
 	import { settings } from '$lib/models/settings';
 
 	import { glide } from '$lib/models/glide';
-	import { speechHue } from '$lib/models/speechColor';
 
 	export let flowId: FlowId;
 	let node: Node<Flow>;
@@ -56,7 +55,7 @@
 		<div class="headers">
 			{#each flow.columns as column, index}
 				<div
-					style={`--speech-hue:${speechHue(index)}`}
+					style={`--speech-hue:var(--${!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'}-hue)`}
 					class={`header speech-header palette-${!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'}`}
 				>
 					<Header {column} on:focusFlow addEmpty={() => addEmpty(index)} />
@@ -66,7 +65,7 @@
 		<div class="columns">
 			{#each flow.columns as col, index}
 				<div
-					style={`--speech-hue:${speechHue(index)}`}
+					style={`--speech-hue:var(--${!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'}-hue)`}
 					class={`column speech-column palette-${!!(index % 2) == flow.invert ? 'plain' : 'plain-secondary'}`}
 				/>
 			{/each}

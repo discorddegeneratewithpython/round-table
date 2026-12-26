@@ -34,8 +34,6 @@
 	import Tooltip from './Tooltip.svelte';
 	import Fold from './Fold.svelte';
 
-	import { speechHue } from '$lib/models/speechColor';
-
 	export let id: BoxId | FlowId;
 	export let parentIsEmpty = false;
 
@@ -587,7 +585,7 @@
 </script>
 
 <div
-	style={`--speech-hue:${speechHue(node.level - 1)}`}
+	style={`--speech-hue:var(--${palette}-hue)`}
 	class={`box top palette-${palette}`}
 	class:childless={node.children.length == 0}
 	class:empty={box?.empty}

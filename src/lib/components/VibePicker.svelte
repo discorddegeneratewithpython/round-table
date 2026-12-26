@@ -2,21 +2,23 @@
 	import { onDestroy } from 'svelte';
 	import { settings } from '$lib/models/settings';
 
-	// Each vibe is a primary and a secondary hue, one per side of the flow.
-	const vibes = [
-		{ name: 'Lagoon', hue: 192, second: 26 },
-		{ name: 'Violet', hue: 262, second: 162 },
-		{ name: 'Crimson', hue: 350, second: 215 },
-		{ name: 'Forest', hue: 148, second: 318 },
-		{ name: 'Gold', hue: 38, second: 232 },
-		{ name: 'Bubblegum', hue: 322, second: 188 }
+	// Color pairs: the first hue is aff, the second is neg.
+	const pairs = [
+		{ name: 'Green / Red', aff: 140, neg: 355 },
+		{ name: 'Blue / Red', aff: 215, neg: 355 },
+		{ name: 'Blue / Orange', aff: 215, neg: 26 },
+		{ name: 'Blue / Green', aff: 215, neg: 140 },
+		{ name: 'Teal / Orange', aff: 192, neg: 26 },
+		{ name: 'Violet / Gold', aff: 265, neg: 40 }
 	];
 	let open = false;
 	let dark = false;
-	let hue = settings.data.accentHue.value as number;
+	let aff = settings.data.accentHue.value as number;
+	let neg = settings.data.accentSecondaryHue.value as number;
 	onDestroy(
-		settings.subscribe(['accentHue', 'colorTheme'], () => {
-			hue = settings.data.accentHue.value as number;
+		settings.subscribe(['accentHue', 'accentSecondaryHue'], () => {
+			aff = settings.data.accentHue.value as number;
+			neg = settings.data.accentSecondaryHue.value as number;
 		})
 	);
 	function refreshDark() {
@@ -43,33 +45,34 @@
 	<button type="button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} on:click={toggleDark}>
 		{dark ? '☀' : '☾'}
 	</button>
-	<button type="button" aria-label="Accent color" aria-expanded={open} on:click={() => (open = !open)}>
+	<button type="button" aria-label="Aff and neg colors" aria-expanded={open} on:click={() => (open = !open)}>
 		<span class="dot" />
 	</button>
 	{#if open}
-		<div class="panel" role="group" aria-label="Accent color choices">
-			<div class="swatches">
-				{#each vibes as vibe}
+		<div class="panel" role="group" aria-label="Aff and neg color choices">
+			<div class="pairs">
+				{#each pairs as pair}
 					<button
 						type="button"
-						class="swatch"
-						aria-label={vibe.name}
-						title={vibe.name}
-						aria-pressed={hue === vibe.hue}
-						style={`background: linear-gradient(135deg, hsl(${vibe.hue} 70% 45%) 50%, hsl(${vibe.second} 80% 55%) 50%) border-box`}
-						on:click={() => pick(vibe.hue, vibe.second)}
-					/>
+						class="pair"
+						aria-pressed={aff === pair.aff && neg === pair.neg}
+						on:click={() => pick(pair.aff, pair.neg)}
+					>
+						<span
+							class="chip"
+							style={`background: linear-gradient(90deg, hsl(${pair.aff} 72% 45%) 50%, hsl(${pair.neg} 72% 50%) 50%)`}
+						/>
+						{pair.name}
+					</button>
 				{/each}
 			</div>
 			<label>
-				Any color
-				<input
-					type="range"
-					min="0"
-					max="360"
-					value={hue}
-					on:input={(e) => pick(Number(e.currentTarget.value), (Number(e.currentTarget.value) + 180) % 360)}
-				/>
+				Aff color
+				<input type="range" min="0" max="360" value={aff} on:input={(e) => pick(Number(e.currentTarget.value), neg)} />
+			</label>
+			<label>
+				Neg color
+				<input type="range" min="0" max="360" value={neg} on:input={(e) => pick(aff, Number(e.currentTarget.value))} />
 			</label>
 		</div>
 	{/if}
@@ -104,7 +107,8 @@
 		top: 46px;
 		left: 0;
 		z-index: 1200;
-		width: 168px;
+		width: 244px;
+		box-sizing: border-box;
 		padding: 10px;
 		border-radius: var(--border-radius);
 		background: var(--background);
@@ -112,22 +116,35 @@
 		box-shadow: 0 12px 32px hsl(228 40% 5% / 0.35);
 		font-size: 0.8rem;
 	}
-	.swatches {
+	.pairs {
 		display: grid;
-		grid-template-columns: repeat(3, 44px);
-		justify-content: space-between;
-		gap: 8px;
+		grid-template-columns: 1fr 1fr;
+		gap: 6px;
 		margin-bottom: 8px;
 	}
-	.swatch {
-		width: 44px;
-		height: 44px;
-		border-radius: 50%;
-		border: 2px solid transparent;
+	.pair {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+		min-height: 52px;
+		padding: 6px 2px;
+		border: 2px solid var(--background-active);
+		border-radius: 8px;
+		background: none;
+		color: var(--text);
+		font-size: 0.72rem;
 		cursor: pointer;
 	}
-	.swatch[aria-pressed='true'] {
+	.pair[aria-pressed='true'] {
 		border-color: var(--text);
+		font-weight: 700;
+	}
+	.chip {
+		width: 100%;
+		max-width: 80px;
+		height: 18px;
+		border-radius: 999px;
 	}
 	input {
 		width: 100%;
