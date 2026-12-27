@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:8888';
 
@@ -23,7 +25,7 @@ test('room exchanges docs, gates partner notes and respects prep markings', asyn
 	}
 	await expect(opponent.getByRole('button', { name: 'Copy partner code' })).toHaveCount(0);
 	await opponent.getByLabel('Choose a speech file').setInputFiles('test-files/round-sample.docx');
-	await expect(opponent.getByText('round-sample.docx', { exact: true })).toBeVisible();
+	await expect(opponent.getByText('round-sample.docx', { exact: true }).first()).toBeVisible();
 	await opponent.getByRole('button', { name: 'or drop text' }).click();
 	await expect(opponent.getByLabel('Speech text')).toHaveValue('Transit: ridership rose.');
 	await opponent.getByLabel('Title').fill('Rebuttal');
@@ -272,6 +274,42 @@ test('speech drop reads PDFs and Word files', async ({ page }) => {
 	const download = page.waitForEvent('download');
 	await pdf.getByRole('button', { name: 'Download text' }).click();
 	expect((await download).suggestedFilename()).toBe('round-sample.txt');
+	for (const [file, label] of [['round-sample.pdf', 'Download PDF'], ['round-sample.docx', 'Download Word file']]) {
+		const got = page.waitForEvent('download');
+		await page.locator('article', { hasText: file }).getByRole('button', { name: label }).click();
+		const saved = await got;
+		expect(saved.suggestedFilename()).toBe(file);
+		expect(readFileSync(await saved.path()).equals(readFileSync('test-files/' + file))).toBe(true);
+	}
+});
+
+test('original files stay inside the round, survive chunking and have a room limit', async ({ request }) => {
+	const post = async (data: object, headers: Record<string, string> = {}) =>
+		(await request.post(BASE + '/api/round', { headers: { origin: BASE, ...headers }, data })).json();
+	const host = await post({ action: 'create', name: 'Host' });
+	const other = await post({ action: 'create', name: 'Other' });
+	const drop = (name: string, content: Buffer) =>
+		request.post(BASE + '/api/round', {
+			headers: { origin: BASE, 'x-round-token': host.token },
+			multipart: { data: JSON.stringify({ action: 'drop', code: host.code, name, text: 'words' }), file: { name, mimeType: 'application/pdf', buffer: content } }
+		});
+	const big = Buffer.concat([Buffer.from('%PDF-1.4\n'), randomBytes(9_000_000)]);
+	const first = await drop('big.pdf', big);
+	expect(first.status()).toBe(200);
+	const id = (await first.json()).ownId;
+	const get = (room: { code: string; token: string }) =>
+		request.get(BASE + '/api/round/file?id=' + id, { headers: { 'x-round-code': room.code, 'x-round-token': room.token } });
+	const got = await get(host);
+	expect(got.headers()['content-disposition']).toContain('big.pdf');
+	expect((await got.body()).equals(big)).toBe(true);
+	expect((await get({ code: host.code, token: other.token })).status()).toBe(401);
+	expect((await get(other)).status()).toBe(404);
+	expect((await drop('fake.pdf', Buffer.from('<html>'))).status()).toBe(400);
+	expect((await drop('page.html', Buffer.from('%PDF'))).status()).toBe(400);
+	expect((await drop('huge.pdf', Buffer.concat([big, randomBytes(2_000_000)]))).status()).toBeGreaterThanOrEqual(400);
+	expect((await drop('two.pdf', big)).status()).toBe(200);
+	const third = await drop('three.pdf', big);
+	expect((await third.json()).error).toContain('out of file space');
 });
 
 test('a speech can be up to 60,000 characters', async ({ page }) => {

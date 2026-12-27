@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { Failure, RoomNamespace } from '$lib/server/rounds';
+import { MAX_FILE, type Failure, type RoomNamespace, type Upload } from '$lib/server/rounds';
 import type { RequestHandler } from './$types';
 
 export const prerender = false;
@@ -24,27 +24,52 @@ export const POST: RequestHandler = async ({ request, url, platform }) => {
 	if (!platform) return fail('Rooms are unavailable.', 503);
 	const origin = request.headers.get('origin');
 	if (origin && origin !== url.origin) return fail('This request must come from the app.', 401);
-	if (!request.headers.get('content-type')?.startsWith('application/json')) return fail('Expected JSON.');
+	// A speech with its original file arrives as a form; everything else is JSON.
+	const type = request.headers.get('content-type') ?? '';
+	const form = type.startsWith('multipart/form-data');
+	if (!form && !type.startsWith('application/json')) return fail('Expected JSON.');
+	const limit = form ? MAX_FILE + 400_000 : 400_000;
 	const reader = request.body?.getReader();
 	if (!reader) return fail('Missing input.');
 	let bytes = 0;
-	const decoder = new TextDecoder();
-	let payload = '';
+	const chunks: Uint8Array[] = [];
 	while (true) {
 		const item = await reader.read();
 		if (item.done) break;
 		bytes += item.value.byteLength;
-		if (bytes > 400_000) { await reader.cancel(); return fail('Input is too large.', 413); }
-		payload += decoder.decode(item.value, { stream: true });
+		if (bytes > limit) { await reader.cancel(); return fail('Input is too large.', 413); }
+		chunks.push(item.value);
 	}
-	payload += decoder.decode();
 	let data;
-	try { data = JSON.parse(payload); } catch { return fail('Invalid JSON.'); }
+	let file: Upload | undefined;
+	try {
+		const body = new Response(new Blob(chunks as BlobPart[]), { headers: { 'content-type': type } });
+		if (form) {
+			const fields = await body.formData();
+			data = JSON.parse(String(fields.get('data')));
+			const sent = fields.get('file');
+			if (!sent || typeof sent === 'string' || data?.action !== 'drop') return fail('Invalid input.');
+			file = await checkFile(sent);
+			if (!file) return fail('Attach a PDF or .docx under 10 MB.');
+		} else data = await body.json();
+	} catch { return fail(form ? 'Invalid upload.' : 'Invalid JSON.'); }
 	if (!data || typeof data !== 'object') return fail('Invalid input.');
-	return act(data, request.headers.get('x-round-token') ?? '', platform.env.ROOMS);
+	return act(data, request.headers.get('x-round-token') ?? '', platform.env.ROOMS, file);
 };
 
-async function act(data: Record<string, unknown>, token: string, rooms: RoomNamespace) {
+async function checkFile(sent: File): Promise<Upload | undefined> {
+	// eslint-disable-next-line no-control-regex
+	const clean = sent.name.replace(/[\u0000-\u001f\u007f/\\]/g, '').trim();
+	const kind = clean.match(/\.(pdf|docx)$/i)?.[1].toLowerCase();
+	if (!kind || !sent.size || sent.size > MAX_FILE) return;
+	const content = new Uint8Array(await sent.arrayBuffer());
+	// The first bytes have to match what the name says it is.
+	const start = new TextDecoder().decode(content.slice(0, 1024));
+	if (kind === 'pdf' ? !start.includes('%PDF') : !start.startsWith('PK')) return;
+	return { name: clean.length > 100 ? `${clean.slice(0, 95 - kind.length)}.${kind}` : clean, bytes: content };
+}
+
+async function act(data: Record<string, unknown>, token: string, rooms: RoomNamespace, file?: Upload) {
 	let key = typeof data.code === 'string' ? data.code.replace(/[\s-]/g, '').toUpperCase() : '';
 	if (data.action === 'create' || data.action === 'join') {
 		const name = typeof data.name === 'string' ? data.name.trim().slice(0, 30) : '';
@@ -73,7 +98,7 @@ async function act(data: Record<string, unknown>, token: string, rooms: RoomName
 		if (typeof name !== 'string' || !name.trim() || typeof text !== 'string' || !text.trim() || text.length > 60_000)
 			return fail('Use a nonempty speech of 60,000 characters or fewer.');
 		const id = randomUUID();
-		const result = await room.drop(token, id, name.trim().slice(0, 100), text);
+		const result = await room.drop(token, id, name.trim().slice(0, 100), text, file);
 		return 'error' in result ? send(result) : reply({ ...result, ownId: id });
 	}
 	if (data.action === 'snapshot') {

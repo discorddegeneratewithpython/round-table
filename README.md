@@ -26,7 +26,7 @@ It does PF, LD, Policy, Congress and Worlds.
 
 - Rounds disappear after 4 hours. Save your flow if you want to keep it.
 - Anyone with a code can get in, so don't post them places.
-- Speech drop takes PDFs, Word files or plain text, but only the words come through. No formatting, pictures or scans, and it tops out at about 20 pages (60,000 characters) a speech.
+- Speech drop takes PDFs, Word files or plain text. Drop a PDF or Word file and people can download the real thing, comments and author name included, so check what's in it. Speeches top out around 20 pages (60,000 characters), files at 10 MB each and 25 MB a round. Scans don't work.
 - There's some AI stuff in the code. It's turned off.
 
 I write down what changes in the [changelog](CHANGELOG.md).
@@ -43,7 +43,7 @@ npx wrangler dev
 
 Use `wrangler dev`, not `npm run dev`, or the editor works but rounds don't.
 
-To put it on your own Cloudflare account, run `npx wrangler login` and then `npm run deploy`. There's no database to set up. There's also no login, so anyone with your address can make rounds (up to about 80 at once, 12 people and 16 speeches each). The free plan has daily limits, and open rounds check for changes every few seconds, so close the tab when you're done.
+To put it on your own Cloudflare account, run `npx wrangler login` and then `npm run deploy`. There's no database to set up. There's also no login, so anyone with your address can make rounds (up to 200 at once, 12 people and 16 speeches each). The free plan has daily limits, and open rounds check for changes every few seconds, so close the tab when you're done.
 
 It's SvelteKit on Workers with one Durable Object per round. If you want to poke at the AI, [read this first](docs/ai.md). Tests are `npm run check`, then `npx playwright install chromium` and `npm run test:round`.
 

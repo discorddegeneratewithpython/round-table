@@ -9,7 +9,7 @@
 
 	import { boardsOf, inTeam, outbox, partnerKey, partners as boardPartners, viewing, type Board, type Edit } from '$lib/models/partnerView';
 	import { applyPartnerEdits } from '$lib/models/partnerEdits';
-	type Doc = { id: string; author: string; name: string; text: string };
+	type Doc = { id: string; author: string; name: string; text: string; file?: { name: string; size: number } };
 	type Partner = { id?: string; name: string; flow: Note[]; boards?: Board[] | null; updated: number; edits?: Edit[] };
 	type RoomState = { code?: string; token?: string; teamCode?: string; docs: Doc[]; partners: Partner[]; ownId?: string; error?: string; version?: string; unchanged?: boolean; edits?: Edit[] };
 	let inbox: Edit[] = [], sending = false;
@@ -27,6 +27,9 @@
 	let dropName = '', dropText = '', roomError = '', roomStatus = '';
 	let dropMode: 'file' | 'text' = 'file';
 	let dragging = false, dropError = '';
+	// The PDF or Word file the speech text came from; it is shared along with the text.
+	let attached: File | null = null;
+	let sharing = false;
 	let busy = false, polling = false, lastSnapshot = '';
 	let version = '';
 	let access = '', auto = false, aiStatus = '', aiBusy = false, aiAllowed = false;
@@ -52,11 +55,19 @@
 		tab = 'analytics';
 		open();
 	}
-	async function api(action?: string, data = {}): Promise<RoomState> {
+	async function api(action?: string, data = {}, file?: File | null): Promise<RoomState> {
+		let body: string | FormData | undefined = action ? JSON.stringify({ code, ...data, action }) : undefined;
+		if (body && file) {
+			const form = new FormData();
+			form.set('data', body);
+			form.set('file', file);
+			body = form;
+		}
 		const res = await fetch('/api/round', {
-			method: action ? 'POST' : 'GET', signal: AbortSignal.timeout(8000),
-			headers: { 'content-type': 'application/json', 'x-round-code': code, 'x-round-token': token, 'x-round-version': version },
-			body: action ? JSON.stringify({ code, ...data, action }) : undefined
+			// A file needs longer on tournament wifi. The browser sets the form's content type.
+			method: action ? 'POST' : 'GET', signal: AbortSignal.timeout(file ? 90_000 : 8000),
+			headers: { ...(file ? {} : { 'content-type': 'application/json' }), 'x-round-code': code, 'x-round-token': token, 'x-round-version': version },
+			body
 		});
 		const value = await res.json();
 		if (!res.ok) throw Object.assign(new Error(value.error || 'Room request failed.'), { status: res.status });
@@ -161,7 +172,7 @@
 	function reset() {
 		code = ''; token = ''; version = ''; team = ''; docs = []; partners = []; auto = false;
 		lastSnapshot = ''; joinCode = ''; joinTeam = ''; preflow = ''; preflowDoc = ''; activeDoc = '';
-		inbox = []; $outbox = []; seen = new Set(); ownIds = new Set(); dropName = ''; dropText = ''; dropError = ''; dropMode = 'file';
+		inbox = []; $outbox = []; seen = new Set(); ownIds = new Set(); dropName = ''; dropText = ''; attached = null; dropError = ''; dropMode = 'file';
 	}
 	onMount(() => {
 		void resume();
@@ -192,15 +203,29 @@
 		try {
 			const text = await documentText(file);
 			if (!text) throw new Error('No readable text in that file.');
-			if (kind === 'drop') { dropName = file.name.slice(0, 100); dropText = text; }
+			if (kind === 'drop') { dropName = file.name.slice(0, 100); dropText = text; attached = /\.(pdf|docx)$/i.test(file.name) ? file : null; }
 			else { blocks = splitBlocks(text); blockName = file.name; selected = new Set(); prepError = ''; draft = ''; }
 		} catch (e) { if (kind === 'drop') dropError = (e as Error).message; else prepError = (e as Error).message; }
 	}
 	async function drop() {
-		busy = true; roomError = '';
-		try { apply(await api('drop', { name: dropName, text: dropText })); dropName = ''; dropText = ''; roomStatus = 'Speech shared with the room.'; }
-		catch (e) { roomError = (e as Error).message; }
-		finally { busy = false; }
+		busy = true; sharing = true; roomError = ''; roomStatus = '';
+		try { apply(await api('drop', { name: dropName, text: dropText }, attached)); dropName = ''; dropText = ''; attached = null; roomStatus = 'Speech shared with the room.'; }
+		catch (e) { roomError = (e as Error).name === 'TimeoutError' ? 'The upload timed out. Check the speeches list before trying again.' : (e as Error).message; }
+		finally { busy = false; sharing = false; }
+	}
+	async function downloadFile(doc: Doc) {
+		roomError = '';
+		try {
+			const res = await fetch(`/api/round/file?id=${doc.id}`, { headers: { 'x-round-code': code, 'x-round-token': token }, signal: AbortSignal.timeout(90_000) });
+			if (!res.ok) throw Object.assign(new Error((await res.json()).error || 'Download failed.'), { status: res.status });
+			save(await res.blob(), doc.file!.name);
+		} catch (e) { failed(e); }
+	}
+	function save(blob: Blob, filename: string) {
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url; a.download = filename; a.click();
+		setTimeout(() => URL.revokeObjectURL(url), 10_000);
 	}
 	async function flowDoc(doc: Doc) {
 		const session = token;
@@ -247,10 +272,7 @@
 		catch { copied = false; }
 	}
 	function downloadText(doc: Doc) {
-		const url = URL.createObjectURL(new Blob([doc.text], { type: 'text/plain' }));
-		const a = document.createElement('a');
-		a.href = url; a.download = doc.name.replace(SPEECH_FILE, '') + '.txt'; a.click();
-		setTimeout(() => URL.revokeObjectURL(url), 1000);
+		save(new Blob([doc.text], { type: 'text/plain' }), doc.name.replace(SPEECH_FILE, '') + '.txt');
 	}
 </script>
 
@@ -307,14 +329,18 @@
 					<button type="button" class="swap" on:click={() => (dropMode = 'file')}>or drop a file</button>
 				{/if}
 				{#if dropMode === 'text' || dropText}<label>Title <input bind:value={dropName} maxlength="100" /></label>{/if}
+				{#if attached && (dropMode === 'text' || dropText)}
+					<p class="attached">Original file: <strong>{attached.name}</strong> <button type="button" class="swap" on:click={() => (attached = null)}>Remove file</button><small>Everyone in the round can download it, comments and author name included.</small></p>
+				{/if}
 				{#if dropText.length > 60000}<p class="error" role="alert">That speech is too long to share ({dropText.length.toLocaleString()} of 60,000 characters).</p>{/if}
 				{#if dropError}<p class="error" role="alert">{dropError}</p>{/if}
 				{#if dropMode === 'text' || dropText}<button class="primary" disabled={busy || !dropText.trim() || !dropName.trim() || dropText.length > 60000} on:click={drop}>Share speech with room</button>{/if}
+				{#if sharing}<p class="loading" role="status"><TableMark spin size={28} /> Putting it on the table…</p>{/if}
 			</div>
 			<h3>Speeches on the table <small>({docs.length})</small></h3>
 			{#if !docs.length}<div class="empty"><TableMark size={44} /><strong>The table is clear</strong><span>No speeches have been dropped yet.</span></div>{/if}
 			{#each docs as doc (doc.id)}
-				<article class="card"><div class="row"><strong>{doc.name}</strong><small>by {doc.author}</small></div><div class="row"><button on:click={() => activeDoc = activeDoc === doc.id ? '' : doc.id}>{activeDoc === doc.id ? 'Hide speech' : 'Read speech'}</button><button on:click={() => downloadText(doc)}>Download text</button><button disabled={!access || !aiAllowed || aiBusy} on:click={() => flowDoc(doc)}>AI pre-flow</button></div>{#if activeDoc === doc.id}<pre>{doc.text}</pre>{/if}</article>
+				<article class="card"><div class="row"><strong>{doc.name}</strong><small>by {doc.author}</small></div><div class="row"><button on:click={() => activeDoc = activeDoc === doc.id ? '' : doc.id}>{activeDoc === doc.id ? 'Hide speech' : 'Read speech'}</button>{#if doc.file}<button on:click={() => downloadFile(doc)}>Download {doc.file.name.toLowerCase().endsWith('.pdf') ? 'PDF' : 'Word file'}</button>{/if}<button on:click={() => downloadText(doc)}>Download text</button><button disabled={!access || !aiAllowed || aiBusy} on:click={() => flowDoc(doc)}>AI pre-flow</button></div>{#if activeDoc === doc.id}<pre>{doc.text}</pre>{/if}</article>
 			{/each}
 			<label class="check"><input type="checkbox" bind:checked={auto} on:change={() => { if (auto) for (const doc of docs) seen.add(doc.id); }} disabled={!aiAllowed || !access} /> Auto-draft a pre-flow for new speeches other people drop</label>
 			{#if preflow}<div class="card"><h3>Review pre-flow: {preflowDoc}</h3><label>One argument per line <textarea rows="7" bind:value={preflow}></textarea></label><div class="row"><button class="primary" on:click={importFlow}>Import as new flow tab</button><button on:click={() => { preflow = ''; aiStatus = ''; }}>Dismiss draft</button></div></div>{/if}
@@ -395,6 +421,9 @@
 	.dropzone.dragging, .dropzone.loaded { border-style:solid; }
 	.dropzone:focus-within { outline:3px solid var(--table-text); outline-offset:2px; }
 	.dropzone input[type=file] { position:absolute; width:1px; height:1px; min-height:0; margin:0; padding:0; opacity:0; border:0; }
+	.attached { margin:6px 0; font-size:.86rem; overflow-wrap:anywhere; }
+	.attached .swap { display:inline-block; margin:0; }
+	.attached small { display:block; }
 	.swap { display:block; margin:4px auto 6px; background:transparent; font-size:.8rem; text-decoration:underline; color:var(--text); opacity:.8; }
 	.card { background:var(--background-secondary); border:1px solid var(--background-active); border-radius:8px; padding:10px 12px; margin:10px 0; }
 	.join, .row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }

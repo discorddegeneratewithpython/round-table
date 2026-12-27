@@ -3,7 +3,10 @@
 // overwrite each other. An alarm deletes the room when it expires.
 // The object named "lobby" only counts open rooms.
 import { DurableObject } from 'cloudflare:workers';
-import type { Doc, Failure, Joined, Member, State, View } from '../src/lib/server/rounds';
+import { MAX_ROOM_FILES, type Doc, type Failure, type Joined, type Member, type State, type Upload, type View } from '../src/lib/server/rounds';
+
+// Storage values are capped at 2 MB, so original files are kept in pieces.
+const CHUNK = 1_000_000;
 
 type Meta = { expires: number; teamCode: string; version: number };
 
@@ -43,7 +46,7 @@ export class RoomObject extends DurableObject {
 			version: String(meta.version),
 			docs: [...docs.values()]
 				.sort((a, b) => a.order - b.order)
-				.map(({ id, author, name, text }) => ({ id, author, name, text })),
+				.map(({ id, author, name, text, file }) => ({ id, author, name, text, file })),
 			partners: [...members]
 				.filter(([key, m]) => m.team && key !== `member:${token}` && m.flow !== null)
 				.map(([, { id, name, flow, boards, updated }]) => ({ id, name, flow, boards, updated, edits: editsFor(id) }))
@@ -88,15 +91,37 @@ export class RoomObject extends DurableObject {
 		return this.state(meta, token, me);
 	}
 
-	async drop(token: string, id: string, name: string, text: string): Promise<State | Failure> {
+	async drop(token: string, id: string, name: string, text: string, file?: Upload): Promise<State | Failure> {
 		const meta = await this.meta();
 		const me = meta && (await this.member(token));
 		if (!meta || !me) return denied();
-		const docs = await this.ctx.storage.list({ prefix: 'doc:' });
+		const docs = await this.ctx.storage.list<Doc>({ prefix: 'doc:' });
 		if (docs.size >= 16) return { error: 'This room already has 16 documents.', status: 400 };
-		await this.ctx.storage.put(`doc:${id}`, { id, name, text, author: me.name, order: meta.version });
+		const used = [...docs.values()].reduce((sum, doc) => sum + (doc.file?.size ?? 0), 0);
+		if (file && used + file.bytes.byteLength > MAX_ROOM_FILES)
+			return { error: "This round is out of file space (25 MB). Tap 'or drop text', remove the file and share the words.", status: 400 };
+		const entries: Record<string, unknown> = {
+			[`doc:${id}`]: { id, name, text, author: me.name, order: meta.version, file: file && { name: file.name, size: file.bytes.byteLength } }
+		};
+		// slice copies, so each piece stores only its own bytes.
+		for (let i = 0; file && i * CHUNK < file.bytes.byteLength; i++)
+			entries[`blob:${id}:${i}`] = file.bytes.slice(i * CHUNK, (i + 1) * CHUNK);
+		// One put, so a speech and its file are saved together or not at all.
+		await this.ctx.storage.put(entries);
 		await this.bump(meta);
 		return this.state(meta, token, me);
+	}
+
+	async file(token: string, id: string): Promise<Upload | Failure> {
+		const meta = await this.meta();
+		const me = meta && (await this.member(token));
+		if (!meta || !me) return denied();
+		const doc = await this.ctx.storage.get<Doc>(`doc:${id}`);
+		if (!doc?.file) return { error: 'That file is not in this round.', status: 404 };
+		const bytes = new Uint8Array(doc.file.size);
+		for (let i = 0; i * CHUNK < doc.file.size; i++)
+			bytes.set((await this.ctx.storage.get<Uint8Array>(`blob:${id}:${i}`))!, i * CHUNK);
+		return { name: doc.file.name, bytes };
 	}
 
 	async edit(token: string, to: string, edit: { oid: string }): Promise<State | Failure> {

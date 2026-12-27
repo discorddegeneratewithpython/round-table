@@ -12,6 +12,7 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 - Got rid of the share checkbox. The partner code is enough
 - Speech drop reads PDFs now, along with .docx. You get the text, not the formatting
 - Speeches can be about 20 pages now (60,000 characters)
+- Drop a PDF or Word file and everyone in the round can download the original, not just the text (10 MB a file, 25 MB a round)
 - Drag in speech files. Reloading doesn't kick you out of your seat anymore
 - If Create or Join is greyed out it actually tells you why
 - Moved to [roundtabledebate.com](https://roundtabledebate.com), added a "be right back" page for big updates, fixed some typos
