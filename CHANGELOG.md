@@ -2,7 +2,7 @@
 
 Newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
-## December 27, 2026: after 1.1
+## December 27, 2026: 1.3, purple drive
 
 - The home screen is now a drive for your flows: folders (and folders inside folders), search, rename, move, copy, download. Tap one and you're at the table
 - New home button: back to the home screen without deleting the flow you're on. Opening a file or a saved flow also keeps what you had
@@ -12,6 +12,9 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 - Partly highlighted words are read whole (letter-by-letter initials still come out as "US"), and a block file's typed table of contents no longer shows up as a card
 - Live sharing: joining no longer hangs on networks that block part of the connection setup
 - Bug sweep: "what's new" now shows this list instead of old Flower notes, the live sharing window and front page point to the right places, and highlighted words no longer get split by stray spaces
+
+## December 27, 2026: 1.2, works with no signal
+
 - Works with no signal: after one visit the whole app opens offline, including the speech builder and reading your files. Rounds still need a connection, and changes catch up when you're back
 - New page title, "Round Table · Pull up a chair and flow", and the purple table is now every icon, including the ones browsers fetch on their own
 - New help center behind the ? button: short answers about rounds, partner flow, the speech builder, timers, saving and more
