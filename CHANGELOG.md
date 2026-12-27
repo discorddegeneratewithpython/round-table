@@ -1,43 +1,25 @@
-# Changelog
+# changelog
 
-What's new at the table. Newest first.
+Newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
-Bigger update posts live in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
+## December 27, 2026: it's purple now
 
-## December 27, 2026: the purple glow-up
+- Purple everything, a new landing page, little chairs around the place
+- Fixed up dark mode, added color pairs for aff and neg, plus pastel and gray card sliders
+- PF is the default now
+- Phones got tighter cards and a table button up top
+- You can flip between your flow and your partner's on the main board, and edit theirs. If you both hit the same card, both versions stay
+- Got rid of the share checkbox. The partner code is enough
+- Drag in speech files. Reloading doesn't kick you out of your seat anymore
+- If Create or Join is greyed out it actually tells you why
+- Moved to [roundtabledebate.com](https://roundtabledebate.com), added a "be right back" page for big updates, fixed some typos
 
-**Look and feel**
-- Round Table branding: table purple buttons and highlights, purple as the default aff color, two purple presets
-- A new landing page with the round table, plus table icons across the app
-- Friendlier empty screens, a spinning table while things load, chairs on the bottom bar and a small watermark on the flow
-- Dark mode overhaul, aff and neg color pairs, a pastel slider and a gray cards slider
-- Public Forum is the default format
-- Phone layout: tighter cards and a table button in the top right
-
-**Partners**
-- Flip between your flow and your partner's on the main board
-- Edit each other's flows. If you both change one card, both versions are kept
-- No share checkbox: the partner code is enough
-
-**Rounds and speeches**
-- Drag and drop speech files, or drop in text
-- Your seat survives a reload, and expired rounds end cleanly
-- The app says why Create or Join is greyed out, and warns if the two codes match
-
-**Under the hood**
-- New home: [roundtabledebate.com](https://roundtabledebate.com), always over https
-- A "be right back" page for big updates
-- Fixed a few landing page typos
-
-## December 26, 2026: first seat at the table
+## December 26, 2026: day one
 
 - Forked [Flower](https://github.com/Ashwagandhae/debate-flow)
-- Round codes and speech drop
-- Partner flow with its own private code
-- Extend, Read and Drop flags on cards
-- Speech builder from your block files
-- AI pre-flow and analytics built in, switched off
-- Rooms run on Cloudflare Workers and clear after four hours
+- Added round codes, speech drop, partner flow with its own code, Extend/Read/Drop flags and a speech builder
+- AI pre-flow and analytics are in the code but switched off
+- Rounds run on Cloudflare Workers and clear after four hours
 
 ## Before Round Table (from Flower)
 
