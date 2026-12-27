@@ -1,6 +1,6 @@
-# Flower Round Desk
+# Flower Round Table
 
-A GPL-3.0 fork of [Flower](https://github.com/Ashwagandhae/debate-flow), based on upstream commit `5bc63b8`. The original Flower flow editor, debate templates, timers, saves, and exports are still part of the app. The new Round Desk adds speech sharing and prep tools beside the flow.
+A GPL-3.0 fork of [Flower](https://github.com/Ashwagandhae/debate-flow), based on upstream commit `5bc63b8`. The original Flower flow editor, debate templates, timers, saves, and exports are still part of the app. The new Round Table adds speech sharing and prep tools beside the flow.
 
 ## Run it
 
@@ -12,7 +12,7 @@ npm run build
 npx wrangler dev
 ```
 
-Rooms need Durable Objects, so use `wrangler dev`; with plain `npm run dev` the editor works but rooms don't. Open the local address it prints, then click **Start** or open `/app`. Click **Round Desk** in the sidebar. Open the same local app in separate private windows or browser profiles to try the different room roles. No account, AI access code, or provider key is needed for the editor, speech exchange, partner flow, or local speech outline.
+Rooms need Durable Objects, so use `wrangler dev`; with plain `npm run dev` the editor works but rooms don't. Open the local address it prints, then click **Start** or open `/app`. Click **Round Table** in the sidebar. Open the same local app in separate private windows or browser profiles to try the different room roles. No account, AI access code, or provider key is needed for the editor, speech exchange, partner flow, or local speech outline.
 
 ## Use it during a round
 
@@ -21,7 +21,7 @@ Rooms need Durable Objects, so use `wrangler dev`; with plain `npm run dev` the 
 - **Prep flags:** Right-click a non-empty flow box (or click its three-dot button) and choose **Extend**, **Read**, or **Drop**. Choose the same flag again to clear it. The flags are distinct from Flower's existing extension arrows.
 - **Speech builder:** Upload a block file and check the blocks you want to read. Separate blocks with a blank line or a line of three dashes. The local outline combines those blocks verbatim with your Extend and Read notes, grouped by flow tab. Dropped and unmarked notes are left out. The optional AI draft uses that outline. Verify the draft and citations before reading.
 - **AI pre-flow:** With AI configured and explicitly enabled in the app, generate a draft from a shared speech. The automatic option drafts new room speeches without clicking each one; review, edit and import as a separate flow tab. It doesn't overwrite the current flow or guess where an argument belongs in an existing tab.
-- **Generate analytics:** Right-click a specific box and choose **Generate analytics**. Confirm generation in Round Desk, then review and copy the suggested responses. AI never changes your flow automatically.
+- **Generate analytics:** Right-click a specific box and choose **Generate analytics**. Confirm generation in Round Table, then review and copy the suggested responses. AI never changes your flow automatically.
 
 ## Deploy on Cloudflare Workers
 

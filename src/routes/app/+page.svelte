@@ -392,7 +392,7 @@
 				/>
 			</div>
 			<div class="tools">
-				<button class="round-desk" type="button" on:click={() => roundDesk.open()}>Round Desk</button>
+				<button class="round-desk" type="button" on:click={() => roundDesk.open()}>Round Table</button>
 				<VibePicker />
 			</div>
 			<PartnerSwitch />

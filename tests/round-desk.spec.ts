@@ -7,7 +7,7 @@ test('room exchanges docs, gates partner notes and respects prep markings', asyn
 	const [host, partner, opponent] = pages;
 	for (const page of pages) {
 		await page.goto(BASE + '/app');
-		await page.getByRole('button', { name: 'Round Desk' }).click();
+		await page.getByRole('button', { name: 'Round Table' }).click();
 	}
 	await host.getByLabel('Display name').fill('Host');
 	await host.getByRole('button', { name: 'Create round' }).click();
@@ -39,7 +39,7 @@ test('room exchanges docs, gates partner notes and respects prep markings', asyn
 	await expect(host.getByRole('button', { name: 'Extend in speech' })).toBeVisible();
 	if (process.env.FLOWER_SCREENSHOTS) await host.screenshot({ path: '/downloads/flower-box-prep.png' });
 	await host.getByRole('button', { name: 'Extend in speech' }).click();
-	await host.getByRole('button', { name: 'Round Desk' }).click();
+	await host.getByRole('button', { name: 'Round Table' }).click();
 	await host.getByRole('button', { name: 'Speech builder' }).click();
 	await host.getByLabel('Upload a block file').setInputFiles({ name: 'blocks.txt', mimeType: 'text/plain', buffer: Buffer.from('One block\n\nTwo block') });
 	await host.getByLabel('Two block').check();
@@ -65,7 +65,7 @@ test('AI UI reviews and imports a synthetic provider response without a real API
 		await route.fulfill({ json: { text: body.task === 'preflow' ? 'TRANSIT: Ridership rose\nCOST: Grant funds the pilot' : 'Compare baseline ridership.' } });
 	});
 	await page.goto(BASE + '/app');
-	await page.getByRole('button', { name: 'Round Desk' }).click();
+	await page.getByRole('button', { name: 'Round Table' }).click();
 	await page.getByLabel('Display name').fill('Host');
 	await page.getByRole('button', { name: 'Create round' }).click();
 	const transfer = await page.evaluateHandle(() => {
@@ -133,14 +133,14 @@ test('a reload keeps the flow and the seat, and an ended round says so', async (
 	await page.goto(BASE + '/app');
 	await page.getByRole('button', { name: 'aff', exact: true }).click();
 	await page.getByPlaceholder('type here').fill('Survives a reload');
-	await page.getByRole('button', { name: 'Round Desk' }).click();
+	await page.getByRole('button', { name: 'Round Table' }).click();
 	await page.getByLabel('Display name').fill('Host');
 	await page.getByRole('button', { name: 'Create round' }).click();
 	const code = await page.locator('dialog code').nth(0).innerText();
 	page.on('dialog', (dialog) => dialog.accept());
 	await page.reload();
 	await expect(page.getByPlaceholder('type here')).toHaveValue('Survives a reload');
-	await page.getByRole('button', { name: 'Round Desk' }).click();
+	await page.getByRole('button', { name: 'Round Table' }).click();
 	await expect(page.locator('dialog code').nth(0)).toHaveText(code);
 	const seat = await page.evaluate(() => JSON.parse(sessionStorage.getItem('flower-round')!));
 	await request.post(BASE + '/api/round', {
@@ -158,7 +158,7 @@ test('a partner flow can be viewed on the main board without touching my own', a
 	await me.getByRole('button', { name: 'aff', exact: true }).click();
 	await me.locator('.flow textarea').first().click();
 	await type(me, 'Mine only');
-	await me.getByRole('button', { name: 'Round Desk' }).click();
+	await me.getByRole('button', { name: 'Round Table' }).click();
 	await me.getByLabel('Display name').fill('Alex');
 	await me.getByRole('button', { name: 'Create round' }).click();
 	const code = await me.locator('dialog code').nth(0).innerText();
@@ -169,7 +169,7 @@ test('a partner flow can be viewed on the main board without touching my own', a
 		await sam.locator('.flow textarea').first().click();
 		await type(sam, text);
 	}
-	await sam.getByRole('button', { name: 'Round Desk' }).click();
+	await sam.getByRole('button', { name: 'Round Table' }).click();
 	await sam.getByLabel('Display name').fill('Sam');
 	await sam.getByLabel('Round code', { exact: true }).fill(code);
 	await sam.getByLabel('Partner code').fill(team);
@@ -184,7 +184,7 @@ test('a partner flow can be viewed on the main board without touching my own', a
 	await sides.getByRole('button', { name: 'Mine' }).click();
 	await expect(me.locator('.flow textarea')).toHaveValue('Mine only');
 	await sides.getByRole('button', { name: 'Sam' }).click();
-	await sam.getByRole('button', { name: 'Round Desk' }).click();
+	await sam.getByRole('button', { name: 'Round Table' }).click();
 	await sam.getByRole('button', { name: 'Leave round' }).click();
 	await expect(me.locator('.flow textarea')).toHaveValue('Mine only', { timeout: 10000 });
 	await expect(sides.getByRole('button', { name: 'Sam' })).toHaveCount(0);
@@ -200,13 +200,13 @@ test('partners can edit each other and neither side loses words', async ({ brows
 		await page.locator('.flow textarea').first().click();
 		await page.locator('textarea:focus').fill(page === me ? 'Mine' : 'Sam case');
 	}
-	await me.getByRole('button', { name: 'Round Desk' }).click();
+	await me.getByRole('button', { name: 'Round Table' }).click();
 	await me.getByLabel('Display name').fill('Alex');
 	await me.getByRole('button', { name: 'Create round' }).click();
 	const code = await me.locator('dialog code').nth(0).innerText();
 	const team = await me.locator('dialog code').nth(1).innerText();
 	await me.getByRole('button', { name: 'Close', exact: true }).click();
-	await sam.getByRole('button', { name: 'Round Desk' }).click();
+	await sam.getByRole('button', { name: 'Round Table' }).click();
 	await sam.getByLabel('Display name').fill('Sam');
 	await sam.getByLabel('Round code', { exact: true }).fill(code);
 	await sam.getByLabel('Partner code').fill(team);

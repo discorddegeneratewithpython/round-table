@@ -253,7 +253,7 @@
 </script>
 
 <dialog bind:this={dialog} aria-labelledby="round-title">
-	<header><div><p class="eyebrow">ROUND TABLE</p><h2 id="round-title">Round Desk</h2></div><button class="quiet" type="button" on:click={() => dialog.close()}>Close</button></header>
+	<header><h2 id="round-title">Round Table</h2><button class="quiet" type="button" on:click={() => dialog.close()}>Close</button></header>
 	<nav aria-label="Round tools">
 		<button class:active={tab === 'room'} on:click={() => tab = 'room'}>Speech drop</button>
 		<button class:active={tab === 'partner'} on:click={() => tab = 'partner'}>Partner flow</button>
@@ -362,7 +362,6 @@
 	dialog::backdrop { background:rgba(15,18,34,.54); }
 	header { padding:16px 20px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--background); }
 	header h2 { font-size:1.2rem; font-weight:700; }
-	.eyebrow { margin:0 0 4px; font-size:.68rem; font-weight:700; letter-spacing:.16em; color:var(--text-accent); }
 	nav { display:flex; flex-wrap:wrap; padding:0 20px 12px; gap:6px; border-bottom:1px solid var(--background-active); }
 	.body { padding:4px 20px 20px; line-height:1.5; }
 	button { color:var(--text); background:var(--background-indent); border:1px solid transparent; border-radius:8px; cursor:pointer; padding:6px 10px; line-height:1.5; }
