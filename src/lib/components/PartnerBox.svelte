@@ -84,7 +84,7 @@
 		<div class="content" class:left={node.kids.length > 0} class:right={first && node.d > 1}>
 			<div class="barcontainer">
 				<div class="line" />
-				<div class="text" class:hasPrep={node.p} class:crossed={node.c} class:bold={node.b}>
+				<div class="text" class:editable={!node.x && node.id} class:hasPrep={node.p} class:crossed={node.c} class:bold={node.b}>
 					{#if node.x || !node.id}{node.t}{:else}
 						<textarea
 							rows="1" maxlength="4000" spellcheck="false" aria-label="Partner's argument"
@@ -127,6 +127,8 @@
 	.barcontainer { width: var(--column-width); }
 	.text { padding: var(--padding); position: relative; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.45em; }
 	.text.hasPrep { padding-right: 32px; }
+	/* pre-wrap would turn the markup's own spaces into blank lines around the textarea */
+	.editable { white-space: normal; }
 	.crossed { text-decoration: line-through; opacity: 0.6; }
 	.bold { font-weight: var(--font-weight-bold); }
 	.arrow { display: inline-block; vertical-align: middle; }
