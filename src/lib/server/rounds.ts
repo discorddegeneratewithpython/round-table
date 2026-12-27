@@ -10,6 +10,8 @@ export type Member = {
 	flow: unknown;
 	boards?: unknown;
 	updated: number;
+	// When this seat's app last talked to the room.
+	seen?: number;
 };
 export type State = {
 	version: string;
@@ -22,8 +24,10 @@ export type Failure = { error: string; status: number };
 export type Joined = State & { teamCode: string };
 export type View = State | { unchanged: true };
 
+export type Creator = { ip?: string; device?: string };
+
 export interface RoomStub {
-	reserve(code: string, expires: number): Promise<boolean>;
+	reserve(code: string, expires: number, who?: Creator): Promise<'ok' | 'full' | 'slow'>;
 	create(expires: number, teamCode: string, token: string, name: string): Promise<Joined>;
 	join(token: string, name: string, teamCode: string): Promise<Joined | Failure>;
 	view(token: string, version: string): Promise<View | Failure>;

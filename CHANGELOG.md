@@ -5,6 +5,13 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 ## December 27, 2026: after 1.1
 
 - Took the table watermark off the flow board
+- Deleting a flow asks first now, and has an Undo
+- Two partners typing in one card no longer doubles the text
+- A bad file upload no longer empties your flows
+- Fixed PDF/Word loading getting stuck after bad signal, quotes in file names, long tab names, and blank names
+- Quiet rounds check the server less often, so the site can handle more of them
+- Partners who've been gone 2 minutes drop off the list, and after 15 their seat opens up
+- One person can't spam-create rounds anymore
 
 ## December 27, 2026: 1.1, send the actual file
 

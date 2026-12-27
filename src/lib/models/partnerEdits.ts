@@ -9,6 +9,8 @@ import { frozen, nodes } from './store';
 import { mergeText, type Edit } from './partnerView';
 
 let typedAt = 0;
+// A change that was applied but not yet confirmed comes round again; once is enough.
+const applied = new Set<string>();
 if (typeof document !== 'undefined')
 	document.addEventListener('input', (e) => {
 		if (e.target instanceof HTMLTextAreaElement && !e.target.closest('.partner-board')) typedAt = Date.now();
@@ -21,6 +23,10 @@ export function applyPartnerEdits(edits: Edit[]): string[] {
 	if (get(frozen)) return done;
 	const held = new Set<string>();
 	for (const edit of edits) {
+		if (applied.has(edit.oid)) {
+			done.push(edit.oid);
+			continue;
+		}
 		const busy = get(focusId) === edit.id && Date.now() - typedAt < 4000;
 		if (busy || held.has(edit.id)) {
 			held.add(edit.id);
@@ -28,6 +34,7 @@ export function applyPartnerEdits(edits: Edit[]): string[] {
 		}
 		resolvePendingAction(get(nodes));
 		apply(get(nodes), edit);
+		applied.add(edit.oid);
 		done.push(edit.oid);
 	}
 	return done;

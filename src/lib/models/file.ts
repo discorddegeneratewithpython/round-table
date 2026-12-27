@@ -35,6 +35,9 @@ export function loadNodes(data: { [key: string]: any }): {
 	nodes: Nodes;
 	sideDocText: string;
 } {
+	// Anything else would replace the open flows with nothing.
+	const old = Array.isArray(data) && data.length > 0;
+	if (!old && !(data && typeof data.nodes === 'object' && data.version)) throw new Error('Not a flow file');
 	let version: Version = data?.version ?? 0;
 	let upgraded = data;
 	while (version < CURRENT_SAVE_VERSION) {
@@ -46,7 +49,22 @@ export function loadNodes(data: { [key: string]: any }): {
 		}
 	}
 	const ret: SaveableNodes = upgraded as SaveableNodes;
+	if (!isTree(ret.nodes)) throw new Error('Damaged flow file');
 	return { nodes: ret.nodes, sideDocText: ret.sideDocText ?? "" };
+}
+
+// Every flow and box the file points to has to be there, with its text.
+function isTree(nodes: any): boolean {
+	const seen = new Set<string>();
+	const visit = (id: string): boolean => {
+		const node = nodes?.[id];
+		if (!node || seen.has(id) || !node.value || !Array.isArray(node.children)) return false;
+		seen.add(id);
+		if (id !== 'root' && typeof node.value.content !== 'string') return false;
+		if (node.value.tag === 'flow' && !Array.isArray(node.value.columns)) return false;
+		return node.children.every(visit);
+	};
+	return visit('root');
 }
 
 export function downloadJson(nodes: Nodes, sideDocText: string) {

@@ -130,13 +130,40 @@
 		}
 	}
 
+	// The last deleted flow, offered back until the list of flows changes again.
+	let deleted: { id: FlowId; after: string } | null = null;
+	$: if (deleted && $nodes.root.children.join() !== deleted.after) deleted = null;
+	function undoDelete() {
+		if (!deleted) return;
+		const { id } = deleted;
+		deleted = null;
+		blurFlow();
+		history.undo('root', $pendingAction);
+		if ($nodes[id]) {
+			$selectedFlowId = id;
+			focusFlow();
+		}
+	}
+
 	async function deleteFlowAndFocus() {
 		if ($selectedFlowId == null) return;
+
+		resolvePendingAction($nodes);
+		const id = $selectedFlowId;
+		// An untouched flow goes quietly; anything written in it asks first.
+		const written = (at: string): boolean => {
+			const node = $nodes[at as FlowId];
+			return Boolean(node && (('content' in node.value && node.value.content.trim()) || node.children.some(written)));
+		};
+		const hasWork = written(id);
+		const title = ($nodes[id]?.value.content ?? '').trim().slice(0, 40);
+		if (hasWork && !confirm(`Delete ${title ? `"${title}"` : 'this flow'} and everything in it?`)) return;
 
 		blurFlow();
 
 		let oldIndex = $nodes.root.children.indexOf($selectedFlowId);
 		deleteFlow($selectedFlowId);
+		if (hasWork) deleted = { id, after: $nodes.root.children.join() };
 
 		let nextIndex;
 		if (oldIndex == 0) {
@@ -201,10 +228,12 @@
 		commandControl: {
 			z: {
 				handle: () => {
+					if (deleted) return undoDelete();
 					if ($selectedFlowId == null) return;
 					history.undo($selectedFlowId, $pendingAction);
 				},
 				require: () => {
+					if (deleted) return true;
 					if ($selectedFlowId == null) return false;
 					return history.canUndo($selectedFlowId, $pendingAction);
 				},
@@ -292,8 +321,18 @@
 	}
 
 	async function handleUpload(data: string) {
-		let dataObj = JSON.parse(data);
-		if (dataObj['isSettings']) {
+		const reject = () =>
+			openPopup(Message, 'File Message', {
+				message: "That file isn't a flow. Nothing changed.",
+				error: true
+			});
+		let dataObj;
+		try {
+			dataObj = JSON.parse(data);
+		} catch {
+			return reject();
+		}
+		if (dataObj?.['isSettings']) {
 			importSettingsJson(dataObj);
 			return;
 		}
@@ -302,10 +341,7 @@
 		try {
 			loaded = loadNodes(dataObj);
 		} catch (e) {
-			openPopup(Message, 'File Message', {
-				message: 'Invalid file',
-				error: true
-			});
+			reject();
 		}
 		if (loaded != null) {
 			if (!unsavedChanges || confirm('Are you sure you want to overwrite your current flows?')) {
@@ -359,6 +395,13 @@
 />
 <main class:activeMouse class="palette-plain">
 	<input id="uploadId" type="file" hidden on:change={readUpload} />
+	{#if deleted}
+		<div class="undo-toast" role="status">
+			<span>Flow deleted</span>
+			<button type="button" on:click={undoDelete}>Undo</button>
+			<button type="button" aria-label="Dismiss" on:click={() => (deleted = null)}>&times;</button>
+		</div>
+	{/if}
 	<div class="grid" class:showPrelude={!$viewing && !($nodes.root.children.length > 0)}>
 		<div class="sidebar">
 			<div class="header">
@@ -608,4 +651,6 @@
 		height: var(--main-height);
 		grid-area: side-doc;
 	}
+	.undo-toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; background: var(--background); color: var(--text); border: 1px solid var(--background-active); border-radius: 10px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3); white-space: nowrap; }
+	.undo-toast button { min-height: 44px; min-width: 44px; border: 0; border-radius: 8px; background: var(--background-indent); color: var(--text); font-weight: 700; cursor: pointer; }
 </style>

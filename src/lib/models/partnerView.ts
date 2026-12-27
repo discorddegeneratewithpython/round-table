@@ -70,12 +70,42 @@ export const outbox = writable<{ to: string; edit: Edit }[]>([]);
 export const sendEdit = (to: string, edit: Edit) => outbox.update((list) => [...list, { to, edit }]);
 
 const SEP = ' | ';
-// Both people changed the same box: keep both, so nobody loses words.
+
+// The part of `was` that `now` replaced, widened to whole words.
+function change(was: string, now: string) {
+	let start = 0;
+	while (start < was.length && start < now.length && was[start] === now[start]) start++;
+	let tail = 0;
+	while (tail < was.length - start && tail < now.length - start && was[was.length - 1 - tail] === now[now.length - 1 - tail]) tail++;
+	const edge = (p: number) => p <= 0 || p >= was.length || was[p - 1] === ' ' || was[p] === ' ';
+	let end = was.length - tail;
+	while (!edge(start)) start--;
+	while (!edge(end)) end++;
+	return { start, end, text: now.slice(start, now.length - (was.length - end)) };
+}
+
+// Both people changed the same box: combine what each of them changed, so nobody
+// loses words and nothing gets written twice.
 export function mergeText(current: string, was: string, next: string) {
 	if (current === was || current === next || current === '') return next;
-	if (was && current.endsWith(SEP + was)) return current.slice(0, current.length - was.length) + next;
-	if (next === '') return current;
-	return current + SEP + next;
+	if (next === was) return current;
+	const mine = change(was, current);
+	const theirs = change(was, next);
+	const splice = (start: number, end: number, text: string) => was.slice(0, start) + text + was.slice(end);
+	const insertsTogether = mine.start === mine.end && theirs.start === theirs.end && mine.start === theirs.start;
+	if (!insertsTogether && (mine.end <= theirs.start || theirs.end <= mine.start)) {
+		const [a, b] = mine.start <= theirs.start ? [mine, theirs] : [theirs, mine];
+		return was.slice(0, a.start) + a.text + was.slice(a.end, b.start) + b.text + was.slice(b.end);
+	}
+	const start = Math.min(mine.start, theirs.start);
+	const end = Math.max(mine.end, theirs.end);
+	// The same stretch changed both ways: show both versions of just that stretch.
+	const a = was.slice(start, mine.start) + mine.text + was.slice(mine.end, end);
+	const b = was.slice(start, theirs.start) + theirs.text + was.slice(theirs.end, end);
+	if (a === b || a.startsWith(b)) return splice(start, end, a);
+	if (b.startsWith(a)) return splice(start, end, b);
+	const gap = insertsTogether ? (/\s$/.test(a) || /^\s/.test(b) ? '' : ' ') : SEP;
+	return splice(start, end, a + gap + b);
 }
 
 // How a board will look once its owner has applied the waiting changes.

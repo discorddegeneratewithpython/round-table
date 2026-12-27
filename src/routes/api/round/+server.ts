@@ -1,11 +1,13 @@
 import { json } from '@sveltejs/kit';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { MAX_FILE, type Failure, type RoomNamespace, type Upload } from '$lib/server/rounds';
+import { MAX_FILE, type Creator, type Failure, type RoomNamespace, type Upload } from '$lib/server/rounds';
 import type { RequestHandler } from './$types';
 
 export const prerender = false;
 const lifetime = 4 * 60 * 60 * 1000;
 const code = () => randomBytes(10).toString('hex').toUpperCase();
+// Spaces and invisible characters alone don't count as a name.
+const visible = (s: string) => /[^\p{C}\p{Z}\s\u115f\u1160\u3164\u2800\ufe00-\ufe0f\u034f\u180e]/u.test(s);
 const validCode = (key: string) => /^[0-9A-F]{20}$/.test(key);
 const headers = { 'cache-control': 'no-store' };
 const reply = (body: unknown, status = 200) => json(body, { status, headers });
@@ -54,12 +56,23 @@ export const POST: RequestHandler = async ({ request, url, platform }) => {
 		} else data = await body.json();
 	} catch { return fail(form ? 'Invalid upload.' : 'Invalid JSON.'); }
 	if (!data || typeof data !== 'object') return fail('Invalid input.');
-	return act(data, request.headers.get('x-round-token') ?? '', platform.env.ROOMS, file);
+	const who = {
+		ip: await hash(request.headers.get('cf-connecting-ip')),
+		device: await hash(request.headers.get('x-device'))
+	};
+	return act(data, request.headers.get('x-round-token') ?? '', platform.env.ROOMS, file, who);
 };
+
+// Only a short fingerprint is kept, never the address itself.
+async function hash(value: string | null) {
+	if (!value) return undefined;
+	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value.slice(0, 100)));
+	return [...new Uint8Array(digest.slice(0, 12))].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 async function checkFile(sent: File): Promise<Upload | undefined> {
 	// eslint-disable-next-line no-control-regex
-	const clean = sent.name.replace(/[\u0000-\u001f\u007f/\\]/g, '').trim();
+	const clean = sent.name.replace(/%22/g, '"').replace(/%0[AD]/gi, '').replace(/[\u0000-\u001f\u007f/\\]/g, '').trim();
 	const kind = clean.match(/\.(pdf|docx)$/i)?.[1].toLowerCase();
 	if (!kind || !sent.size || sent.size > MAX_FILE) return;
 	const content = new Uint8Array(await sent.arrayBuffer());
@@ -69,17 +82,18 @@ async function checkFile(sent: File): Promise<Upload | undefined> {
 	return { name: clean.length > 100 ? `${clean.slice(0, 95 - kind.length)}.${kind}` : clean, bytes: content };
 }
 
-async function act(data: Record<string, unknown>, token: string, rooms: RoomNamespace, file?: Upload) {
+async function act(data: Record<string, unknown>, token: string, rooms: RoomNamespace, file?: Upload, who: Creator = {}) {
 	let key = typeof data.code === 'string' ? data.code.replace(/[\s-]/g, '').toUpperCase() : '';
 	if (data.action === 'create' || data.action === 'join') {
 		const name = typeof data.name === 'string' ? data.name.trim().slice(0, 30) : '';
-		if (!name) return fail('Enter a display name.');
+		if (!visible(name)) return fail('Enter a display name.');
 		const newToken = code() + code();
 		if (data.action === 'create') {
 			key = code();
 			const expires = Date.now() + lifetime;
-			if (!(await rooms.getByName('lobby').reserve(key, expires)))
-				return fail('Room capacity reached, try later.', 503);
+			const slot = await rooms.getByName('lobby').reserve(key, expires, who);
+			if (slot === 'slow') return fail("That's a lot of new rounds from here. Give it a few minutes, or join one you already made.", 429);
+			if (slot === 'full') return fail('Room capacity reached, try later.', 503);
 			const joined = await rooms.getByName(key).create(expires, code(), newToken, name);
 			return reply({ code: key, token: newToken, ...joined });
 		}
@@ -95,7 +109,7 @@ async function act(data: Record<string, unknown>, token: string, rooms: RoomName
 	if (data.action === 'leave') return send(await room.leave(token));
 	if (data.action === 'drop') {
 		const { name, text } = data;
-		if (typeof name !== 'string' || !name.trim() || typeof text !== 'string' || !text.trim() || text.length > 60_000)
+		if (typeof name !== 'string' || !visible(name) || typeof text !== 'string' || !text.trim() || text.length > 60_000)
 			return fail('Use a nonempty speech of 60,000 characters or fewer.');
 		const id = randomUUID();
 		const result = await room.drop(token, id, name.trim().slice(0, 100), text, file);

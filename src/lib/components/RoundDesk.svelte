@@ -5,7 +5,7 @@
 	import { newBoxId, newFlowId } from '$lib/models/node';
 	import { doActionBundle, type ActionBundle } from '$lib/models/nodeAction';
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
-	import { askPrep, documentText, SPEECH_FILE, makeOutline, splitBlocks, summarize, type Note } from '$lib/models/roundPrep';
+	import { askPrep, documentText, warmReaders, NeedsReload, SPEECH_FILE, makeOutline, splitBlocks, summarize, type Note } from '$lib/models/roundPrep';
 
 	import { boardsOf, inTeam, outbox, partnerKey, partners as boardPartners, viewing, type Board, type Edit } from '$lib/models/partnerView';
 	import { applyPartnerEdits } from '$lib/models/partnerEdits';
@@ -27,6 +27,8 @@
 	let dropName = '', dropText = '', roomError = '', roomStatus = '';
 	let dropMode: 'file' | 'text' = 'file';
 	let dragging = false, dropError = '';
+	let needsReload = false;
+	$: if (token) warmReaders();
 	// The PDF or Word file the speech text came from; it is shared along with the text.
 	let attached: File | null = null;
 	let sharing = false;
@@ -55,6 +57,12 @@
 		tab = 'analytics';
 		open();
 	}
+	// A random id for this browser, used only to limit how fast it can make rounds.
+	function deviceId() {
+		let id = localStorage.getItem('round-device');
+		if (!id) localStorage.setItem('round-device', (id = crypto.randomUUID()));
+		return id;
+	}
 	async function api(action?: string, data = {}, file?: File | null): Promise<RoomState> {
 		let body: string | FormData | undefined = action ? JSON.stringify({ code, ...data, action }) : undefined;
 		if (body && file) {
@@ -66,7 +74,7 @@
 		const res = await fetch('/api/round', {
 			// A file needs longer on tournament wifi. The browser sets the form's content type.
 			method: action ? 'POST' : 'GET', signal: AbortSignal.timeout(file ? 90_000 : 8000),
-			headers: { ...(file ? {} : { 'content-type': 'application/json' }), 'x-round-code': code, 'x-round-token': token, 'x-round-version': version },
+			headers: { ...(file ? {} : { 'content-type': 'application/json' }), ...(action === 'create' ? { 'x-device': deviceId() } : {}), 'x-round-code': code, 'x-round-token': token, 'x-round-version': version },
 			body
 		});
 		const value = await res.json();
@@ -83,6 +91,9 @@
 		// Set now, so a change never drops off the board before the new copy is on it.
 		boardPartners.set(partners);
 		inbox = state.edits ?? [];
+		// New speeches or partner changes count as activity; a bare version bump does not.
+		const room = JSON.stringify([docs.map((d) => d.id), partners.map((p) => [p.id, p.flow, p.boards, p.edits]), inbox]);
+		if (room !== seenRoom) { seenRoom = room; lastActive = Date.now(); }
 		if (state.ownId) ownIds.add(state.ownId);
 	}
 	// My changes to a partner's flow go up one at a time, in the order I made them.
@@ -120,6 +131,7 @@
 		if ($outbox.length) void flush();
 		const session = token;
 		polling = true;
+		lastTick = Date.now();
 		try {
 			// Partners (same partner code) always see each other's flows.
 			if (team) resolvePendingAction($nodes);
@@ -174,10 +186,30 @@
 		lastSnapshot = ''; joinCode = ''; joinTeam = ''; preflow = ''; preflowDoc = ''; activeDoc = '';
 		inbox = []; $outbox = []; seen = new Set(); ownIds = new Set(); dropName = ''; dropText = ''; attached = null; dropError = ''; dropMode = 'file';
 	}
+	// Every seat asking every 1.5s uses up the server's daily requests, so a quiet
+	// seat asks less often and goes straight back to full speed on any activity.
+	let lastActive = Date.now(), lastTick = 0, seenRoom = '';
+	function pace() {
+		const quiet = Date.now() - lastActive;
+		const wait = quiet < 60_000 ? (document.hidden ? 5000 : 1500) : quiet < 300_000 ? 5000 : 10_000;
+		if (Date.now() - lastTick >= wait - 200) void tickRoom();
+	}
+	function wake() {
+		if (document.hidden) return;
+		lastActive = Date.now();
+		if (Date.now() - lastTick >= 1500) void tickRoom();
+	}
 	onMount(() => {
 		void resume();
-		const timer = setInterval(tickRoom, 1500);
-		return () => clearInterval(timer);
+		const timer = setInterval(pace, 500);
+		const signs = ['keydown', 'pointerdown', 'input', 'focus', 'online'];
+		for (const sign of signs) window.addEventListener(sign, wake, true);
+		document.addEventListener('visibilitychange', wake);
+		return () => {
+			clearInterval(timer);
+			for (const sign of signs) window.removeEventListener(sign, wake, true);
+			document.removeEventListener('visibilitychange', wake);
+		};
 	});
 	async function leave() {
 		busy = true;
@@ -200,12 +232,13 @@
 	}
 	async function readFile(file: File, kind: 'drop' | 'blocks') {
 		if (kind === 'drop') dropError = '';
+		needsReload = false;
 		try {
 			const text = await documentText(file);
 			if (!text) throw new Error('No readable text in that file.');
 			if (kind === 'drop') { dropName = file.name.slice(0, 100); dropText = text; attached = /\.(pdf|docx)$/i.test(file.name) ? file : null; }
 			else { blocks = splitBlocks(text); blockName = file.name; selected = new Set(); prepError = ''; draft = ''; }
-		} catch (e) { if (kind === 'drop') dropError = (e as Error).message; else prepError = (e as Error).message; }
+		} catch (e) { needsReload = e instanceof NeedsReload; if (kind === 'drop') dropError = (e as Error).message; else prepError = (e as Error).message; }
 	}
 	async function drop() {
 		busy = true; sharing = true; roomError = ''; roomStatus = '';
@@ -313,7 +346,7 @@
 						on:dragenter|preventDefault={() => (dragging = true)}
 						on:dragover|preventDefault={() => (dragging = true)}
 						on:dragleave={(e) => { if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) dragging = false; }}
-						on:drop|preventDefault={dropFile}
+						on:drop|preventDefault|stopPropagation={dropFile}
 					>
 						<input type="file" aria-label="Choose a speech file" accept=".pdf,.docx,.txt,.md" on:change={(e) => loadFile(e, 'drop')} />
 						<svg viewBox="0 0 24 24" width="38" height="38" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -334,6 +367,7 @@
 				{/if}
 				{#if dropText.length > 60000}<p class="error" role="alert">That speech is too long to share ({dropText.length.toLocaleString()} of 60,000 characters).</p>{/if}
 				{#if dropError}<p class="error" role="alert">{dropError}</p>{/if}
+				{#if dropError && needsReload}<button type="button" on:click={() => location.reload()}>Reload</button>{/if}
 				{#if dropMode === 'text' || dropText}<button class="primary" disabled={busy || !dropText.trim() || !dropName.trim() || dropText.length > 60000} on:click={drop}>Share speech with room</button>{/if}
 				{#if sharing}<p class="loading" role="status"><TableMark spin size={28} /> Putting it on the table…</p>{/if}
 			</div>

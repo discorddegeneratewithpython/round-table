@@ -49,6 +49,12 @@
 		transition: background var(--transition-speed), transform var(--transition-speed) ease;
 		font-weight: var(--font-weight);
 		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+		overflow: hidden;
 	}
 	button.empty {
 		color: var(--this-text-weak);

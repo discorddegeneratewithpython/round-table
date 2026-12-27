@@ -44,6 +44,17 @@ export function makeOutline(notes: Note[], blocks: string[], selected: Set<numbe
 
 export const SPEECH_FILE = /\.(pdf|docx|txt|md)$/i;
 
+// A browser remembers a failed download of code until the page is reloaded.
+export class NeedsReload extends Error {}
+function noReader(): never {
+	throw new NeedsReload("Couldn't load the file reader, probably bad signal. Reload the page and try again. Your flow and seat stay.");
+}
+// Fetched as soon as someone sits down, while the signal is known to work.
+export function warmReaders() {
+	void import('./pdfText').catch(() => {});
+	void import('mammoth').catch(() => {});
+}
+
 export async function documentText(file: File) {
 	if (!SPEECH_FILE.test(file.name)) throw new Error('Use a PDF, .docx, .txt or .md file.');
 	// Only the text is uploaded, so PDFs and Word files can be large.
@@ -51,11 +62,11 @@ export async function documentText(file: File) {
 		if (file.size > 10_000_000) throw new Error('Choose a file under 10 MB.');
 	} else if (file.size > 1_500_000) throw new Error('Choose a file under 1.5 MB.');
 	if (/\.pdf$/i.test(file.name)) {
-		const { pdfText } = await import('./pdfText');
+		const { pdfText } = await import('./pdfText').catch(noReader);
 		return pdfText(await file.arrayBuffer());
 	}
 	if (/\.docx$/i.test(file.name)) {
-		const mammoth = await import('mammoth');
+		const mammoth = await import('mammoth').catch(noReader);
 		const result = await mammoth
 			.extractRawText({ arrayBuffer: await file.arrayBuffer() })
 			.catch(() => {

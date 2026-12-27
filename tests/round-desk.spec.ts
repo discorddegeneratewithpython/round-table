@@ -325,3 +325,92 @@ test('a speech can be up to 60,000 characters', async ({ page }) => {
 	await page.getByRole('button', { name: 'Share speech with room' }).click();
 	await expect(page.locator('article').getByText('long.txt', { exact: true })).toBeVisible();
 });
+
+test('deleting a written flow asks first and can be undone', async ({ page }) => {
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'aff', exact: true }).click();
+	await page.locator('.flow textarea').first().click();
+	await page.locator('textarea:focus').fill('whole aff case');
+	const title = page.getByPlaceholder('type name here');
+	const trash = async () => {
+		const box = (await title.boundingBox())!;
+		await page.mouse.click(box.x + box.width + 18, box.y + box.height / 2);
+	};
+	page.once('dialog', (d) => d.dismiss());
+	await trash();
+	await expect(page.locator('.flow textarea').first()).toHaveValue('whole aff case');
+	page.once('dialog', (d) => d.accept());
+	await trash();
+	await expect(page.locator('.flow textarea')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+	await expect(page.locator('.flow textarea').first()).toHaveValue('whole aff case');
+	page.once('dialog', (d) => d.accept());
+	await trash();
+	await expect(page.locator('.flow textarea')).toHaveCount(0);
+	await page.keyboard.press('Control+z');
+	await expect(page.locator('.flow textarea').first()).toHaveValue('whole aff case');
+});
+
+test('a wrong file leaves the flows alone, and blank names are refused', async ({ page, request }) => {
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'aff', exact: true }).click();
+	await page.locator('.flow textarea').first().click();
+	await page.locator('textarea:focus').fill('keep me');
+	page.on('dialog', (d) => d.accept());
+	for (const content of ['not json', '{"x":1}', '{"nodes":null,"version":1}', '{"nodes":{},"version":1}', '[]']) {
+		await page.locator('#uploadId').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from(content) });
+		await expect(page.getByText("That file isn't a flow", { exact: false })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.locator('.flow textarea').first()).toHaveValue('keep me');
+	}
+	for (const name of ['\u200b\u200b', '\u3164', '  ']) {
+		const res = await request.post(BASE + '/api/round', { headers: { origin: BASE }, data: { action: 'create', name } });
+		expect(res.status()).toBe(400);
+	}
+});
+
+test('partners typing in one card do not double it', async ({ browser }) => {
+	const [me, sam] = await Promise.all([browser.newPage(), browser.newPage()]);
+	for (const page of [me, sam]) {
+		await page.goto(BASE + '/app');
+		await page.getByRole('button', { name: 'aff', exact: true }).click();
+		await page.locator('.flow textarea').first().click();
+		await page.locator('textarea:focus').fill(page === me ? 'Mine' : 'Econ');
+	}
+	await me.getByRole('button', { name: 'Round Table' }).click();
+	await me.getByLabel('Display name').fill('Alex');
+	await me.getByRole('button', { name: 'Create round' }).click();
+	const code = await me.locator('dialog code').nth(0).innerText();
+	const team = await me.locator('dialog code').nth(1).innerText();
+	await me.getByRole('button', { name: 'Close', exact: true }).click();
+	await sam.getByRole('button', { name: 'Round Table' }).click();
+	await sam.getByLabel('Display name').fill('Sam');
+	await sam.getByLabel('Round code', { exact: true }).fill(code);
+	await sam.getByLabel('Partner code').fill(team);
+	await sam.getByRole('button', { name: 'Join round' }).click();
+	await sam.getByRole('button', { name: 'Close', exact: true }).click();
+	await me.getByRole('group', { name: 'Whose flow' }).getByRole('button', { name: 'Sam' }).click({ timeout: 10000 });
+	const theirs = me.locator('.partner-board textarea').first();
+	const own = sam.locator('.flow textarea').first();
+	await theirs.click();
+	await own.click();
+	await me.keyboard.press('End');
+	await sam.keyboard.press('End');
+	await Promise.all([me.keyboard.type(' jobs go up', { delay: 180 }), sam.keyboard.type(' is strong', { delay: 180 })]);
+	await me.locator('body').click({ position: { x: 3, y: 3 } });
+	await sam.locator('body').click({ position: { x: 3, y: 3 } });
+	await me.waitForTimeout(9000);
+	const final = await own.inputValue();
+	expect(final.match(/Econ/g)).toHaveLength(1);
+	for (const word of ['strong', 'jobs']) expect(final).toContain(word);
+	await expect(theirs).toHaveValue(final);
+	console.log('merged card:', final);
+});
+
+test('one device cannot keep making rounds', async ({ request }) => {
+	const make = async () =>
+		(await request.post(BASE + '/api/round', { headers: { origin: BASE, 'x-device': 'spam-test' }, data: { action: 'create', name: 'x' } })).status();
+	const results = [];
+	for (let i = 0; i < 7; i++) results.push(await make());
+	expect(results).toEqual([200, 200, 200, 200, 200, 429, 429]);
+});
