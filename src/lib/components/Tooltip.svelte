@@ -151,6 +151,8 @@
 		background-color: var(--background-back);
 		border-radius: var(--border-radius);
 		position: fixed;
+		/* a tip must never swallow a click */
+		pointer-events: none;
 		white-space: nowrap;
 		z-index: 10000;
 		font-size: var(--font-size);

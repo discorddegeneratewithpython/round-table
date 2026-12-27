@@ -14,7 +14,7 @@
 	import Tab from '$lib/components/Tab.svelte';
 	import { dev } from '$app/environment';
 	import { base } from '$app/paths';
-	import { openPopup } from '$lib/models/popup';
+	import { openPopup, openTopPopup } from '$lib/models/popup';
 	import type { FlowId, Nodes } from '$lib/models/node';
 	import { onDestroy, onMount } from 'svelte';
 	import { activeMouse, analyticRequest, flowsChange, nodes, pendingAction, sideDocText } from '$lib/models/store';
@@ -36,6 +36,10 @@
 
 	import PartnerBoard from '$lib/components/PartnerBoard.svelte';
 	import TableMark from '$lib/components/TableMark.svelte';
+	import SelectionBar from '$lib/components/SelectionBar.svelte';
+	import { clearPicked, picked } from '$lib/models/selection';
+	import { presenting, present } from '$lib/models/present';
+	import { startBackup, backupStatus, resumeBackup, restoreEverything } from '$lib/models/backup';
 	import PartnerSwitch from '$lib/components/PartnerSwitch.svelte';
 	import { partners, viewing, partnerKey, outbox, previewEdits, sendEdit, type Edit } from '$lib/models/partnerView';
 
@@ -84,6 +88,9 @@
 			keepOpenWork();
 		};
 		window.addEventListener('pagehide', keep);
+		void startBackup();
+		// leaving full screen with Esc or the green button also ends presenting
+		document.addEventListener('fullscreenchange', () => !document.fullscreenElement && present(false));
 		document.addEventListener('visibilitychange', () => document.hidden && keep());
 
 		// changes you made may not be saved
@@ -271,6 +278,10 @@
 		if (e.target instanceof HTMLElement && e.target.closest('dialog')) return;
 		$activeMouse = false;
 		if (desktopKeys(e)) return;
+		if (e.key === 'Escape') {
+			if ($picked.size) return clearPicked();
+			if ($presenting) return present(false);
+		}
 		// Shortcuts edit my flows, so they stay off while a partner's is showing.
 		if ($viewing) return;
 		keyDownHandler(e);
@@ -289,6 +300,8 @@
 			};
 		else if (command && e.code === 'KeyO')
 			run = () => document.getElementById('uploadId')?.click();
+		else if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyP')
+			run = () => present(!$presenting);
 		else if ((command && e.code === 'Slash') || (e.key === '?' && !typing))
 			run = () => openPopup(Shortcuts, 'Shortcuts');
 		else if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^Digit[1-9]$/.test(e.code)) {
@@ -371,6 +384,18 @@
 		} catch {
 			return reject();
 		}
+		if (dataObj?.['isBackup']) {
+			let added = 0;
+			try {
+				added = restoreEverything(dataObj);
+			} catch {
+				return reject();
+			}
+			openTopPopup(Message, 'File Message', {
+				message: `Brought back ${added} saved flow${added === 1 ? '' : 's'}. Reload to see them.`
+			});
+			return;
+		}
 		if (dataObj?.['isSettings']) {
 			importSettingsJson(dataObj);
 			return;
@@ -393,6 +418,8 @@
 	}
 
 	let switchSpeakers = false;
+	// picks belong to the flow on screen
+	$: $selectedFlowId, $viewing, clearPicked();
 
 	// Custom scrollbar/overflow logic
 	onMount(() => {
@@ -433,7 +460,7 @@
 	on:dragover={fileOver}
 	on:drop={readUploadDragged}
 />
-<main class:activeMouse class="palette-plain">
+<main class:activeMouse class:presenting={$presenting} class="palette-plain">
 	<input id="uploadId" type="file" hidden on:change={readUpload} />
 	{#if $storageWarning}
 		<div class="storage-warning" role="alert">
@@ -441,6 +468,17 @@
 			<button type="button" aria-label="Dismiss warning" on:click={() => storageWarning.set('')}>&times;</button>
 		</div>
 	{/if}
+	{#if $backupStatus.state === 'paused' || $backupStatus.state === 'error'}
+		<div class="backup-note" role="status">
+			<span>Folder backup {$backupStatus.state === 'paused' ? 'is paused' : 'could not save'}</span>
+			<button type="button" on:click={resumeBackup}>Resume</button>
+			<button type="button" aria-label="Dismiss" on:click={() => backupStatus.set({ state: 'off' })}>&times;</button>
+		</div>
+	{/if}
+	{#if $presenting}
+		<button type="button" class="stop-presenting" on:click={() => present(false)}>Exit presentation (Esc)</button>
+	{/if}
+	{#if $selectedFlowId && !$viewing}<SelectionBar flowId={$selectedFlowId} />{/if}
 	{#if dropping}
 		<div class="drop-hint"><div><strong>Drop to open</strong><span>A saved flow (.json) from Round Table</span></div></div>
 	{/if}
@@ -720,6 +758,15 @@
 		height: var(--main-height);
 		grid-area: side-doc;
 	}
+	.backup-note { position: fixed; right: 16px; bottom: 16px; z-index: 29; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; background: var(--background); color: var(--text); border: 1px solid var(--background-active); border-radius: 10px; font-size: 0.85rem; }
+	.backup-note button { min-height: 32px; min-width: 32px; border: 0; border-radius: 8px; background: var(--background-indent); color: var(--text); cursor: pointer; }
+	.stop-presenting { position: fixed; right: 12px; bottom: 12px; z-index: 29; padding: 6px 12px; border: 1px solid var(--background-active); border-radius: 8px; background: var(--background); color: var(--text); opacity: 0.5; cursor: pointer; }
+	.stop-presenting:hover, .stop-presenting:focus-visible { opacity: 1; }
+	/* Just the flow, big enough to read across a room. */
+	.presenting .grid { grid-template-areas: 'title' 'flow'; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+	.presenting .sidebar, .presenting .box-control, .presenting .side-doc { display: none; }
+	.presenting .title, .presenting .their-title { grid-column: 1; }
+	.presenting .flow { zoom: 1.35; --view-height: calc((100dvh - var(--title-height) - var(--gap) - var(--main-margin) * 2) / 1.35); }
 	.drop-hint { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgba(10, 10, 16, 0.6); pointer-events: none; }
 	.drop-hint div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; border: 3px dashed var(--brand); border-radius: 16px; color: white; }
 	.drop-hint strong { font-size: 1.6rem; }

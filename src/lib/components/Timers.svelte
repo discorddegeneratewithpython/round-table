@@ -6,6 +6,7 @@
 	import { timer } from '$lib/models/transition';
 	import { settings } from '$lib/models/settings';
 	import { onDestroy, onMount } from 'svelte';
+	import { openTimerWindow, type Clock } from '$lib/models/popout';
 	import { startBeeping, stopBeeping, unlock } from '$lib/models/beep';
 	import { debateStyles, debateStyleMap, type DebateStyle } from '$lib/models/debateStyle';
 
@@ -103,6 +104,7 @@
 			stopBeeping();
 		}
 		ticking = next;
+		popped?.update(snapshot());
 		// a running clock also shows on the browser tab
 		const soonest = next[next.length - 1];
 		if (soonest) {
@@ -112,6 +114,40 @@
 		}
 	}
 	let titled = '';
+
+	let popped: Awaited<ReturnType<typeof openTimerWindow>> = null;
+	let canPop = false;
+	function snapshot(): Clock[] {
+		const speech = debateStyle.timerSpeeches[states.speech.resetTimeIndex];
+		return [
+			{ key: 'speech', label: speech?.name ?? 'Speech', clock: states.speech },
+			{ key: 'prep', label: 'Prep 1', clock: states.prep },
+			{ key: 'prep2', label: 'Prep 2', clock: states.prepSecondary }
+		].flatMap(({ key, label, clock }) => {
+			if (!clock) return [];
+			const running = clock.state.name === 'running';
+			const left =
+				clock.state.name === 'running'
+					? Math.max(0, clock.state.ogTime - (Date.now() - clock.state.startTime))
+					: clock.time;
+			return [{ key, label, running, time: show(left) }];
+		});
+	}
+	// the same buttons as Alt+S, A, N and X
+	const codes: { [key: string]: string } = { speech: 'KeyS', prep: 'KeyA', prep2: 'KeyN', next: 'KeyX' };
+	async function popOut() {
+		popped?.close();
+		popped = await openTimerWindow(
+			(key) => {
+				if (beep) unlock();
+				runKey(codes[key]);
+				popped?.update(snapshot());
+			},
+			() => (popped = null)
+		);
+		popped?.update(snapshot());
+		showTimers = false;
+	}
 
 	function startOrPause(clock: TimerState | SpeechTimerState, full: number) {
 		if (clock.state.name === 'running') {
@@ -131,15 +167,23 @@
 	function shortcut(e: KeyboardEvent) {
 		if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
 		if (e.target instanceof HTMLElement && e.target.closest('dialog')) return;
+		if (!Object.values(codes).includes(e.code)) return;
+		e.preventDefault();
+		if (e.repeat) return;
+		if (beep) unlock();
+		runKey(e.code);
+	}
+
+	function runKey(code: string) {
 		const speeches = debateStyle.timerSpeeches;
 		const at = states.speech.resetTimeIndex;
 		let run: (() => void) | undefined;
-		if (e.code === 'KeyS') run = () => startOrPause(states.speech, speeches[at].time);
+		if (code === 'KeyS') run = () => startOrPause(states.speech, speeches[at].time);
 		const { prep, prepSecondary } = states;
-		if (e.code === 'KeyA' && prep) run = () => startOrPause(prep, prep.resetTime);
-		if (e.code === 'KeyN' && prepSecondary)
+		if (code === 'KeyA' && prep) run = () => startOrPause(prep, prep.resetTime);
+		if (code === 'KeyN' && prepSecondary)
 			run = () => startOrPause(prepSecondary, prepSecondary.resetTime);
-		if (e.code === 'KeyX' && speeches.length > 1)
+		if (code === 'KeyX' && speeches.length > 1)
 			run = () => {
 				const next = (at + 1) % speeches.length;
 				states.speech = {
@@ -149,11 +193,7 @@
 				};
 				check();
 			};
-		if (!run) return;
-		e.preventDefault();
-		if (e.repeat) return;
-		if (beep) unlock();
-		run();
+		run?.();
 	}
 
 	const BEEP = 'rt-beep';
@@ -162,10 +202,12 @@
 			beep = localStorage.getItem(BEEP) === 'on';
 		} catch {}
 		titled = document.title;
+		canPop = matchMedia('(hover: hover) and (pointer: fine)').matches;
 		const every = setInterval(check, 200);
 		return () => {
 			clearInterval(every);
 			stopBeeping();
+			popped?.close();
 			document.title = titled;
 		};
 	});
@@ -223,6 +265,9 @@
 			</div>
 		{/if}
 	{/key}
+	{#if showTimers && canPop}
+		<button type="button" class="popout" on:click={popOut}>Pop out timer</button>
+	{/if}
 	<div class="buttons">
 		<Button icon={showTimers ? 'delete' : 'clock'} on:click={() => (showTimers = !showTimers)} />
 		{#if showTimers}
@@ -268,6 +313,19 @@
 		align-items: center;
 		width: 100%;
 		gap: var(--padding);
+	}
+	.popout {
+		align-self: flex-end;
+		border: 1px solid var(--background-active);
+		border-radius: var(--border-radius);
+		background: none;
+		color: var(--text);
+		font-size: 0.85rem;
+		padding: 5px 10px;
+		cursor: pointer;
+	}
+	.popout:hover {
+		background: var(--background-indent);
 	}
 	.mini {
 		display: flex;

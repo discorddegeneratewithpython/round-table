@@ -10,6 +10,7 @@
 	import { settings } from '$lib/models/settings';
 
 	import { glide } from '$lib/models/glide';
+	import { widths, setWidth } from '$lib/models/widths';
 
 	export let flowId: FlowId;
 	let node: Node<Flow>;
@@ -21,6 +22,30 @@
 		}
 	}
 	$: flow = node.value;
+	$: shape = flow.columns.join('|');
+	$: mine = $widths[shape] ?? [];
+	$: vars = flow.columns.map((_, i) => (mine[i] ? `--w${i}: ${mine[i]}px;` : '')).join('');
+	$: total = flow.columns.map((_, i) => `var(--w${i}, var(--base-width))`).join(' + ');
+
+	function drag(e: PointerEvent, index: number) {
+		const handle = e.currentTarget as HTMLElement;
+		const header = handle.parentElement as HTMLElement;
+		const start = e.clientX;
+		// zoomed (presenting) screens measure in bigger pixels than the style uses
+		const scale = header.getBoundingClientRect().width / header.offsetWidth || 1;
+		const from = header.offsetWidth;
+		e.preventDefault();
+		handle.setPointerCapture(e.pointerId);
+		const move = (m: PointerEvent) => setWidth(shape, index, from + (m.clientX - start) / scale);
+		const stop = () => {
+			handle.removeEventListener('pointermove', move);
+			handle.removeEventListener('pointerup', stop);
+			handle.removeEventListener('pointercancel', stop);
+		};
+		handle.addEventListener('pointermove', move);
+		handle.addEventListener('pointerup', stop);
+		handle.addEventListener('pointercancel', stop);
+	}
 
 	setContext('invert', () => {
 		return flow.invert;
@@ -42,7 +67,7 @@
 	}
 </script>
 
-<div class="top" class:invert={flow.invert} style={`--column-count: ${flow.columns.length};`}>
+<div class="top" class:invert={flow.invert} style={`--column-count: ${flow.columns.length}; ${vars} --total: calc(${total});`}>
 	<div class="viewer">
 		<div
 			class="content"
@@ -55,17 +80,24 @@
 		<div class="headers">
 			{#each flow.columns as column, index}
 				<div
-					style={`--speech-hue:var(--${!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'}-hue)`}
+					style={`--speech-hue:var(--${!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'}-hue); --column-width: var(--w${index}, var(--base-width))`}
 					class={`header speech-header palette-${!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'}`}
 				>
 					<Header {column} on:focusFlow addEmpty={() => addEmpty(index)} />
+					<!-- svelte-ignore a11y-no-static-element-interactions -->
+					<div
+						class="resize"
+						title="Drag to resize. Double-click to reset."
+						on:pointerdown={(e) => drag(e, index)}
+						on:dblclick={() => setWidth(shape, index, null)}
+					/>
 				</div>
 			{/each}
 		</div>
 		<div class="columns">
 			{#each flow.columns as col, index}
 				<div
-					style={`--speech-hue:var(--${!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'}-hue)`}
+					style={`--speech-hue:var(--${!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'}-hue); --column-width: var(--w${index}, var(--base-width))`}
 					class={`column speech-column palette-${!!(index % 2) == flow.invert ? 'plain' : 'plain-secondary'}`}
 				/>
 			{/each}
@@ -75,7 +107,8 @@
 
 <style>
 	.top {
-		width: calc(var(--column-width) * var(--column-count));
+		--base-width: var(--column-width);
+		width: var(--total);
 		overflow: hidden;
 	}
 	.top {
@@ -109,7 +142,27 @@
 		transform: translateX(-100%);
 		background: var(--background);
 	}
+	.resize {
+		position: absolute;
+		top: 0;
+		right: -4px;
+		width: 9px;
+		height: 100%;
+		cursor: col-resize;
+		touch-action: none;
+		z-index: 4;
+	}
+	.resize:hover,
+	.resize:active {
+		background: linear-gradient(to right, transparent 3px, var(--brand) 3px 6px, transparent 6px);
+	}
+	@media (hover: none) {
+		.resize {
+			display: none;
+		}
+	}
 	.header {
+		position: relative;
 		border-radius: var(--border-radius) var(--border-radius) 0 0;
 		background: var(--this-background);
 		color: var(--this-text);
@@ -135,7 +188,7 @@
 	.content {
 		padding-bottom: calc(var(--view-height) * 0.6);
 		padding-top: calc(2.4em + var(--padding));
-		width: calc(var(--column-width) * var(--column-count));
+		width: var(--total);
 		height: var(--view-height);
 		overflow-x: clip;
 		overflow-y: auto;

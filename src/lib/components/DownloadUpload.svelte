@@ -3,6 +3,14 @@
 	import { downloadJson, downloadXlsx } from '$lib/models/file';
 	import { nodes, sideDocText } from '$lib/models/store';
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
+	import {
+		backupStatus,
+		canPickFolder,
+		chooseFolder,
+		downloadEverything,
+		stopBackup
+	} from '$lib/models/backup';
+	const folders = canPickFolder();
 
 	export let closePopup: () => void;
 
@@ -61,6 +69,27 @@
 		/>
 		<p>Or drag and drop a JSON file anywhere in this window</p>
 	</section>
+	<section class="backup">
+		<strong>Backup</strong>
+		{#if folders}
+			{#if $backupStatus.state === 'off'}
+				<button type="button" on:click={chooseFolder}>Back up to a folder...</button>
+				<p>Saves the flow you are working on into a folder you pick, a few seconds after each change.</p>
+			{:else}
+				<p>
+					Backing up to "{$backupStatus.folder}"{$backupStatus.at
+						? `, last saved ${new Date($backupStatus.at).toLocaleTimeString()}`
+						: ''}
+				</p>
+				<button type="button" on:click={chooseFolder}>Change folder</button>
+				<button type="button" on:click={stopBackup}>Stop</button>
+			{/if}
+		{:else}
+			<p>This browser does not let websites save into a folder. Use the button below after a round.</p>
+		{/if}
+		<button type="button" on:click={downloadEverything}>Download all saved flows</button>
+		<p>One file with everything. Open it here to bring the flows back.</p>
+	</section>
 </div>
 
 <style>
@@ -100,5 +129,21 @@
 	}
 	.upload {
 		background: var(--background-secondary);
+	}
+	.backup {
+		grid-column: 1 / -1;
+		padding-top: var(--padding-big);
+		text-align: center;
+	}
+	.backup button {
+		padding: 6px 12px;
+		border: 1px solid var(--background-active);
+		border-radius: var(--border-radius);
+		background: var(--background-indent);
+		color: var(--text);
+		cursor: pointer;
+	}
+	.backup p {
+		font-size: 0.85rem;
 	}
 </style>

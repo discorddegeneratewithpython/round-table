@@ -4,6 +4,12 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.1
 
+- Plain http:// visits now go to https://
+- Shift-click cards to pick several, then move, bold, cross out or delete them together
+- Drag the edge of a column header to resize that column (double-click to reset)
+- Presentation mode: just the flow, full screen and bigger (Present button or Alt+P)
+- Backup: Chrome and Edge can save into a folder you pick; every browser can download all saved flows in one file
+- Pop out timer, in the clock menu (floats over other apps in Chrome and Edge)
 - Computer keyboard shortcuts for the timers (Alt+S, X, A, N), saving and opening files, and jumping between flows. Press Ctrl+/ or Cmd+/ to see them all
 - A running timer shows in the browser tab title
 - Dragging a file onto the window now shows where to drop it

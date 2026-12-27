@@ -532,3 +532,99 @@ test('desktop shortcuts run the clocks, switch flows and save', async ({ page })
 	await page.keyboard.press('ControlOrMeta+Slash');
 	await expect(page.getByText('Start or pause the speech timer')).toBeVisible();
 });
+
+test('shift-click picks cards to move and delete, and one undo brings them back', async ({ page }) => {
+	await page.goto(BASE + '/app');
+	await page.locator('button.palette-accent').filter({ hasText: /aff/i }).first().click();
+	await page.keyboard.press('Enter');
+	for (const [i, word] of ['one', 'two', 'three'].entries()) {
+		if (i) await page.keyboard.press('Enter');
+		await page.keyboard.type(word);
+	}
+	const cards = page.locator('.flow textarea');
+	const values = () => cards.evaluateAll((all) => all.map((a) => (a as HTMLTextAreaElement).value));
+	await expect.poll(values).toEqual(['one', 'two', 'three']);
+	await cards.nth(0).click({ modifiers: ['Shift'] });
+	await expect(page.getByRole('toolbar', { name: 'Picked cards' })).toContainText('1 picked');
+	await page.getByRole('button', { name: 'Move', exact: true }).click();
+	await cards.nth(1).click();
+	await expect.poll(values).toEqual(['two', 'one', 'three']);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect.poll(values).toEqual(['one', 'two', 'three']);
+	await cards.nth(0).click({ modifiers: ['Shift'] });
+	await cards.nth(1).click({ modifiers: ['Shift'] });
+	await page.getByRole('toolbar', { name: 'Picked cards' }).getByRole('button', { name: 'Delete' }).click();
+	await expect.poll(values).toEqual(['three']);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect.poll(values).toEqual(['one', 'two', 'three']);
+});
+
+test('columns resize, presentation hides the tools, backups restore, the timer pops out', async ({ page }) => {
+	await page.goto(BASE + '/app');
+	await page.locator('button.palette-accent').filter({ hasText: /aff/i }).first().click();
+	await page.keyboard.type('Keep me');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('a card');
+	const header = page.locator('.speech-header').first();
+	const wide = (await header.boundingBox())!.width;
+	const handle = (await header.locator('.resize').boundingBox())!;
+	await page.mouse.move(handle.x + 4, handle.y + 10);
+	await page.mouse.down();
+	await page.mouse.move(handle.x + 124, handle.y + 10, { steps: 5 });
+	await page.mouse.up();
+	await expect.poll(async () => (await header.boundingBox())!.width).toBeGreaterThan(wide + 100);
+	expect((await page.locator('.speech-column').first().boundingBox())!.width).toBeGreaterThan(wide + 100);
+	expect((await page.locator('.flow textarea').boundingBox())!.width).toBeGreaterThan(wide + 60);
+	await header.locator('.resize').dblclick();
+	await expect.poll(async () => (await header.boundingBox())!.width).toBeLessThan(wide + 5);
+
+	await page.getByRole('button', { name: 'Present' }).click();
+	await expect(page.locator('.sidebar')).toBeHidden();
+	await page.getByRole('button', { name: /Exit presentation/ }).click();
+	await expect(page.locator('.sidebar')).toBeVisible();
+
+	await page.locator('.timer .buttons button').first().click();
+	const popup = page.waitForEvent('popup');
+	await page.evaluate(() => Object.defineProperty(window, 'documentPictureInPicture', { value: undefined }));
+	await page.getByRole('button', { name: 'Pop out timer' }).click();
+	const small = await popup;
+	await small.getByRole('button', { name: /AC/ }).click();
+	await expect(small.getByRole('button', { name: /AC/ })).toContainText(/0[34]:5\d/);
+	await expect(page).toHaveTitle(/AC - Round Table/);
+});
+
+test('a folder backup is written, and a download of everything can be opened again', async ({ page }) => {
+	// the browser's private file system stands in for the folder picker
+	await page.addInitScript(() => {
+		(window as unknown as { showDirectoryPicker: unknown }).showDirectoryPicker = () =>
+			navigator.storage.getDirectory();
+	});
+	await page.goto(BASE + '/app');
+	await page.locator('button.palette-accent').filter({ hasText: /aff/i }).first().click();
+	await page.keyboard.type('Backed up');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('a card');
+	const file = page.locator('button').filter({ has: page.locator('svg') }).nth(2);
+	await file.click();
+	await page.getByRole('button', { name: 'Back up to a folder...' }).click();
+	const read = () =>
+		page.evaluate(async () => {
+			const root = await navigator.storage.getDirectory();
+			const all: string[] = [];
+			for await (const [name, handle] of (root as unknown as { entries(): AsyncIterable<[string, FileSystemFileHandle]> }).entries())
+				if (name.startsWith('round-table')) all.push(await (await handle.getFile()).text());
+			return all.join();
+		});
+	await expect.poll(read, { timeout: 10000 }).toContain('a card');
+	await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+	await page.reload();
+	await expect.poll(() => page.evaluate(() => localStorage.getItem('savedFlows'))).toContain('Backed up');
+	await file.click();
+	const saved = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Download all saved flows' }).click();
+	const path = await (await saved).path();
+	await page.evaluate(() => localStorage.clear());
+	await page.locator('#uploadId').setInputFiles(path!);
+	await expect(page.getByText(/Brought back 1 saved flow\./)).toBeVisible();
+	await expect.poll(() => page.evaluate(() => localStorage.getItem('savedFlows'))).toContain('Backed up');
+});

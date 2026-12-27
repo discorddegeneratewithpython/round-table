@@ -33,6 +33,7 @@
 	import { folded } from '$lib/models/fold';
 	import Tooltip from './Tooltip.svelte';
 	import Fold from './Fold.svelte';
+	import { picked, moving, togglePick, movePickedTo, clearPicked } from '$lib/models/selection';
 
 	export let id: BoxId | FlowId;
 	export let parentIsEmpty = false;
@@ -91,6 +92,20 @@
 	let columnCount: number = getColumnCount();
 
 	let textarea: any = undefined;
+
+	const asBox = (at: BoxId | FlowId) => at as BoxId;
+	function pick(e: MouseEvent) {
+		if (!box || box.empty || box.isExtension) return;
+		const extend = e.shiftKey || e.metaKey || e.ctrlKey;
+		if (!extend && !$picked.size) return;
+		if (e.button !== 0) return;
+		e.preventDefault();
+		e.stopPropagation();
+		const flowId = box.flowId;
+		if ($moving && !extend) movePickedTo(flowId, id as BoxId);
+		else if (extend) togglePick(id as BoxId);
+		else clearPicked();
+	}
 
 	let childFocus: boolean = false;
 	let childFocusIds: Set<BoxId | FlowId> = new Set();
@@ -585,7 +600,7 @@
 </script>
 
 <div
-	style={`--speech-hue:var(--${palette}-hue)`}
+	style={`--speech-hue:var(--${palette}-hue); --column-width: var(--w${node.level - 1}, var(--base-width)); --next-width: var(--w${node.level}, var(--base-width))`}
 	class={`box top palette-${palette}`}
 	class:childless={node.children.length == 0}
 	class:empty={box?.empty}
@@ -599,10 +614,13 @@
 	{#if box?.empty}
 		<div class="content" />
 	{:else}
+		<!-- svelte-ignore a11y-no-static-element-interactions -->
 		<div
 			class="content"
 			class:root={box == null}
 			style={`--this-background: none`}
+			class:picked={$picked.has(asBox(id))}
+			on:mousedown|capture={pick}
 			class:left={node.children.length > 0}
 			class:right={index() == 0 && node.level > 1 && !parentIsEmpty}
 		>
@@ -879,7 +897,7 @@
 		border-radius: var(--border-radius);
 		padding: var(--padding);
 		margin: var(--padding-small) var(--padding) 0 var(--padding);
-		width: calc(var(--column-width) - var(--padding) * 2);
+		width: calc(var(--next-width, var(--column-width)) - var(--padding) * 2);
 		background-color: var(--this-background);
 		box-sizing: border-box;
 		height: calc(1em + var(--padding) * 2);
@@ -914,5 +932,10 @@
 	.unfoldButton:active,
 	.activeMouse .unfoldButton:active {
 		background-color: var(--this-background-active);
+	}
+	.content.picked {
+		outline: 2px solid var(--brand);
+		outline-offset: -2px;
+		background: var(--this-background-active);
 	}
 </style>

@@ -14,6 +14,7 @@
 		toggleBoxFormat
 	} from '$lib/models/nodeDecorateAction';
 	import { folded } from '$lib/models/fold';
+	import { present } from '$lib/models/present';
 
 	export let flowId: FlowId;
 
@@ -295,6 +296,7 @@
 <!-- this isn't an actual interaction, its just preventing blur -->
 <div class="top" on:mousedown={preventBlur}>
 	<ButtonBar buttons={[...showButtons, ...hideButtons]} showCount={showButtons.length} {dividers} />
+	<button type="button" class="present" title="Presentation mode (Alt+P)" on:click={() => present(true)}>Present</button>
 </div>
 
 <style>
@@ -306,5 +308,25 @@
 		height: var(--title-height);
 		width: auto;
 		position: relative;
+		align-items: center;
+	}
+	.present {
+		display: none;
+		margin-left: 6px;
+		padding: 4px 10px;
+		border: 1px solid var(--background-active);
+		border-radius: var(--border-radius);
+		background: none;
+		color: var(--text);
+		font-size: 0.8rem;
+		cursor: pointer;
+	}
+	.present:hover {
+		background: var(--background-indent);
+	}
+	@media (hover: hover) and (min-width: 701px) {
+		.present {
+			display: block;
+		}
 	}
 </style>

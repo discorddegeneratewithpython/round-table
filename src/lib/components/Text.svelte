@@ -36,6 +36,9 @@
 	onDestroy(settings.subscribe(['fontSize'], () => autoHeight(true)));
 	onMount(() => {
 		requestAnimationFrame(() => autoHeight());
+		const reflow = () => autoHeight(true);
+		window.addEventListener('rt-reflow', reflow);
+		return () => window.removeEventListener('rt-reflow', reflow);
 	});
 	export const focus = () => {
 		// only focus if not already focused

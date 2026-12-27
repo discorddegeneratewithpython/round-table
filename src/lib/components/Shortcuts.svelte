@@ -52,7 +52,9 @@
 				{ keys: ['commandControl', 's'], description: 'Save flows to a file' },
 				{ keys: ['commandControl', 'o'], description: 'Open a saved file' },
 				{ keys: ['commandControl', '/'], description: 'Show this list' },
-				{ keys: ['option', '1'], description: 'Jump to flow 1 (up to 9)' }
+				{ keys: ['option', '1'], description: 'Jump to flow 1 (up to 9)' },
+				{ keys: ['option', 'p'], description: 'Presentation mode' },
+				{ keys: ['shift'], description: 'Shift-click cards to move or delete several' }
 			]
 		},
 		{
