@@ -803,3 +803,35 @@ test('a big block file ticks in full, reads cut words whole, skips the front pag
 	await page.getByRole('button', { name: 'Speech builder' }).click();
 	await expect(draft).toHaveCount(0);
 });
+
+test('the 13th chair opens with its code and packs a request', async ({ page }) => {
+	// the word itself stays out of the repo: SEAT_CODE=... npm run test:round
+	test.skip(!process.env.SEAT_CODE, 'set SEAT_CODE to run');
+	await page.goto(BASE + '/app');
+	await page.locator('button.palette-accent-secondary').filter({ hasText: /neg/i }).first().click();
+	await page.keyboard.type('Their case');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('Trains cut traffic');
+	await page.getByRole('button', { name: 'Round Table' }).click();
+	await page.getByRole('button', { name: 'An empty chair' }).click();
+	await page.getByLabel('Secret code').fill('nope');
+	await expect(page.getByText('The master seat')).toHaveCount(0);
+	await page.getByLabel('Secret code').fill(process.env.SEAT_CODE!.toUpperCase());
+	await expect(page.getByText('The master seat')).toBeVisible();
+	await expect(page.getByText('Generate analytics')).toHaveCount(0);
+	const link = page.getByRole('link', { name: 'Open a text to Instinct' });
+	await expect(link).toHaveAttribute('href', /^sms:\+14158251025\?&body=.*Trains%20cut%20traffic/);
+	// a long one goes as a file, with a short text beside it
+	await page.getByLabel('Add a block file').setInputFiles(await blockFile());
+	await expect(page.getByLabel(/Cards to bring/)).toBeVisible();
+	await page.getByLabel(/Cards to bring/).selectOption('highlighted');
+	await page.getByLabel('Message Instinct').fill('answer this. '.repeat(100));
+	await expect(link).toHaveAttribute('href', /File%20attached/);
+	const download = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Download the file' }).click();
+	const { readFile } = await import('fs/promises');
+	const text = await readFile(await (await download).path(), 'utf8');
+	expect(text).toContain('Wanted: preflow');
+	expect(text).toContain('Trains cut traffic');
+	expect(text).toContain('ridership rose');
+});

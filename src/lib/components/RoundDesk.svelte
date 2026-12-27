@@ -18,7 +18,7 @@
 	import Chair from './Chair.svelte';
 	let dialog: HTMLDialogElement;
 	let joining: '' | 'create' | 'join' = '';
-	let tab: 'room' | 'partner' | 'prep' | 'analytics' = 'room';
+	let tab: 'room' | 'partner' | 'prep' | 'analytics' | 'seat' = 'room';
 	let code = '', token = '', team = '', joinCode = '', joinTeam = '', name = '';
 	let docs: Doc[] = [], partners: Partner[] = [];
 	let ownIds = new Set<string>();
@@ -40,6 +40,13 @@
 	import { verbatimCards, spokenCard, wordCount } from '$lib/models/verbatim';
 	import { keep, recall, forget } from '$lib/models/speechStore';
 	import SpeechOrder from './SpeechOrder.svelte';
+	import Seat13 from './Seat13.svelte';
+	import { opensTheChair } from '$lib/models/seatCode';
+	let knocking = false, seated = false, secret = '';
+	async function knock() {
+		if (!(await opensTheChair(secret))) return;
+		seated = true; knocking = false; secret = ''; tab = 'seat';
+	}
 	import { answersOf, syncItems, composeSpeech, type Answer, type Card, type Item } from '$lib/models/speechOrder';
 	let reading = false, blockSearch = '';
 	// Verbatim files mark their own cards and the words to read; see verbatim.ts
@@ -465,6 +472,7 @@
 		<button class:active={tab === 'partner'} on:click={() => tab = 'partner'}><Chair />Partner flow</button>
 		<button class:active={tab === 'prep'} on:click={() => tab = 'prep'}><Chair />Speech builder</button>
 		{#if analyticsTarget}<button class:active={tab === 'analytics'} on:click={() => tab = 'analytics'}><Chair />Analytics</button>{/if}
+		{#if seated}<button class:active={tab === 'seat'} on:click={() => tab = 'seat'}><Chair />13th chair</button>{/if}
 	</nav>
 	<div class="body">
 	{#if tab === 'room'}
@@ -574,11 +582,11 @@
 				<textarea aria-label="Speech draft" rows="10" value={draft || localOutline} readonly></textarea><p class="muted">About {speechWords.toLocaleString()} words to say. {clock(speechWords / 150)} at a slow 150 a minute, {clock(speechWords / 200)} at a quick 200.</p><div class="row"><button on:click={() => copy(draft || localOutline)}>Copy draft</button><button on:click={() => save(new Blob([draft || localOutline], { type: 'text/plain' }), 'speech-draft.txt')}>Download draft</button><button disabled={aiBusy || !access || !aiAllowed} class="primary" on:click={generateSpeech}>Generate AI speech</button></div></div>
 		{/if}
 		{#if prepError}<p class="error" role="alert">{prepError}</p>{/if}
-	{:else}
+	{:else if tab === 'analytics'}
 		<div class="card"><h3>Generate analytics</h3><p class="target">{analyticsTarget}</p><button class="primary" disabled={aiBusy || !access || !aiAllowed} on:click={generateAnalytics}>Generate responses</button></div>
 		{#if analyticsText}<div class="card"><textarea aria-label="Generated analytics" rows="9" bind:value={analyticsText}></textarea><button on:click={() => copy(analyticsText)}>Copy responses</button></div>{/if}
 	{/if}
-	{#if tab !== 'partner'}
+	{#if tab !== 'partner' && tab !== 'seat'}
 		<details class="card" open={tab === 'analytics' && !aiAllowed}>
 			<summary>AI setup and privacy</summary>
 			<p class="muted">Optional. An AI request sends the selected speech or prep text to OpenAI. Only turn this on for material you are allowed to share, and check your tournament's AI rules.</p>
@@ -587,7 +595,20 @@
 		</details>
 		{#if aiStatus}<p class="loading" role="status">{#if aiBusy}<TableMark spin size={28} />{/if} {aiStatus}</p>{/if}
 	{/if}
+	{#if tab === 'seat'}
+		<Seat13 {blocks} {cardInfo} {selected} {blockName} {speech} on:file={(e) => readFile(e.detail, 'blocks')} />
+		{#if reading}<p role="status">Reading the file.</p>{/if}
+		{#if prepError}<p class="error" role="alert">{prepError}</p>{/if}
+	{/if}
 	{#if copied}<p role="status">Copied.</p>{/if}
+	{#if !seated}
+		<div class="knock">
+			{#if knocking}
+				<form on:submit|preventDefault={knock}><input aria-label="Secret code" placeholder="Who goes there?" autocomplete="off" autocapitalize="off" bind:value={secret} on:input={knock} /></form>
+			{/if}
+			<button type="button" class="spare" aria-label="An empty chair" on:click={() => (knocking = !knocking)}><Chair /></button>
+		</div>
+	{/if}
 	</div>
 </dialog>
 
@@ -603,6 +624,10 @@
 	.hint { flex-basis:100%; margin:0; font-size:.86rem; opacity:.8; }
 	nav { display:flex; flex-wrap:wrap; padding:0 20px 12px; gap:6px; border-bottom:1px solid var(--background-active); }
 	.body { padding:4px 20px 20px; line-height:1.5; }
+	.knock { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-top:14px; }
+	.knock form { flex:1; max-width:220px; }
+	.knock input { margin:0; }
+	button.spare { background:transparent; border:0; opacity:.22; }
 	button { color:var(--text); background:var(--background-indent); border:1px solid transparent; border-radius:8px; cursor:pointer; padding:6px 10px; line-height:1.5; }
 	button:hover:not(:disabled) { border-color:var(--table-text); }
 	button:disabled { opacity:.45; cursor:not-allowed; }
