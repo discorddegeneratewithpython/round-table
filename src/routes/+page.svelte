@@ -102,9 +102,9 @@
 			on:blur={() => (hoverBottom = false)}
 		>
 			<section class="tryagain">
-				<span>Try it</span>
+				<span class="stacked"><span>Try</span> <span>it</span></span>
 				<span class="minitable">
-					<RoundTable hover={hoverBottom} size="14rem" />
+					<RoundTable hover={hoverBottom} size="var(--mini)" />
 					<span class="disc"><Icon name="arrowRight" size="3.5rem" /></span>
 				</span>
 			</section>
@@ -262,21 +262,28 @@
 	section.tryagain {
 		gap: 2rem;
 		padding: 1rem;
-		font-size: 3rem;
+		--mini: 15rem;
+		font-size: 6.5rem;
+		line-height: 1;
 		font-weight: var(--font-weight-bold);
 	}
 	.minitable {
 		position: relative;
-		width: 14rem;
-		height: 14rem;
+		width: var(--mini);
+		height: var(--mini);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 	}
+	.stacked {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
 	.disc {
 		position: relative;
-		width: 7rem;
-		height: 7rem;
+		width: calc(var(--mini) / 2);
+		height: calc(var(--mini) / 2);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -336,7 +343,8 @@
 
 		section.tryagain {
 			gap: 1rem;
-			font-size: 2rem;
+			--mini: 12rem;
+			font-size: 5rem;
 		}
 	}
 </style>
