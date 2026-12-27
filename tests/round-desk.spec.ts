@@ -835,3 +835,80 @@ test('the 13th chair opens with its code and packs a request', async ({ page }) 
 	expect(text).toContain('Trains cut traffic');
 	expect(text).toContain('ridership rose');
 });
+
+test('home goes to the start screen and keeps the flows', async ({ page }) => {
+	await page.goto(BASE + '/app');
+	await page.locator('button.palette-accent-secondary').filter({ hasText: /neg/i }).first().click();
+	await page.keyboard.type('Keep me');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('Still here');
+	await page.getByRole('button', { name: 'Home', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'saved flows' })).toBeVisible();
+	// the tab brings it straight back
+	await page.locator('.sidebar').getByRole('button', { name: 'Keep me', exact: true }).click();
+	await expect(page.getByPlaceholder('type here')).toHaveValue('Still here');
+	// and so does the saved list
+	await page.getByRole('button', { name: 'Home', exact: true }).click();
+	await page.locator('.prelude').getByRole('button', { name: /^Keep me/ }).click();
+	await expect(page.getByPlaceholder('type here')).toHaveValue('Still here');
+	// opening a file leaves the old flow in the saved list
+	const file = { nodes: { root: { value: { tag: 'root' }, level: -1, parent: null, children: ['f'] }, f: { value: { tag: 'flow', content: 'From a file', invert: false, columns: ['AC', 'NC'] }, level: 0, parent: 'root', children: [] } }, version: 1 };
+	page.on('dialog', (d) => d.accept());
+	await page.waitForTimeout(5500);
+	await page.locator('#uploadId').setInputFiles({ name: 'flow.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
+	await expect(page.locator('.sidebar').getByRole('button', { name: 'From a file', exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Home', exact: true }).click();
+	await expect(page.locator('.prelude').getByRole('button', { name: /^Keep me \d/ })).toBeVisible();
+	await expect(page.locator('.prelude').getByRole('button', { name: /^From a file \d/ })).toBeVisible();
+});
+
+test('the home screen files flows into folders without losing any', async ({ page }) => {
+	await page.goto(BASE + '/app');
+	await page.locator('button.palette-accent-secondary').filter({ hasText: /neg/i }).first().click();
+	await page.keyboard.type('Round one');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('First words');
+	const home = page.getByRole('button', { name: 'Home', exact: true });
+	const lib = page.locator('.prelude');
+	await home.click();
+	await lib.getByRole('button', { name: '+ Folder' }).click();
+	await lib.getByLabel('Folder name').fill('Spring');
+	await lib.getByLabel('Folder name').press('Enter');
+	await lib.getByRole('button', { name: 'Options for Round one' }).click();
+	await lib.getByLabel('Move to').selectOption({ label: 'Spring' });
+	await expect(lib.getByRole('group', { name: 'Flow Round one' })).toHaveCount(0);
+	await lib.getByRole('button', { name: /^Spring/ }).click();
+	await lib.getByRole('button', { name: 'Options for Round one' }).click();
+	await lib.getByRole('button', { name: 'Rename' }).click();
+	await lib.getByLabel('New name').fill('Quarterfinal');
+	await lib.getByLabel('New name').press('Enter');
+	await lib.getByRole('button', { name: 'Options for Quarterfinal' }).click();
+	await lib.getByRole('button', { name: 'Make a copy' }).click();
+	await expect(lib.getByRole('group', { name: 'Flow Quarterfinal (copy)' })).toBeVisible();
+	// a new flow lands in this folder and leaves the others alone
+	await lib.getByRole('button', { name: '+ Aff flow' }).click();
+	await page.keyboard.type('Second set');
+	await page.keyboard.press('Enter');
+	await home.click();
+	await expect(lib.getByRole('group', { name: 'Flow Second set' })).toBeVisible();
+	await lib.getByRole('button', { name: /^Quarterfinal 9|^Quarterfinal \d/ }).click();
+	await expect(page.getByPlaceholder('type here')).toHaveValue('First words');
+	await page.reload();
+	await home.click();
+	await lib.getByRole('button', { name: 'My flows' }).click();
+	await lib.getByRole('button', { name: /^Spring/ }).click();
+	await lib.getByRole('button', { name: 'Options for Spring' }).count();
+	await lib.getByRole('button', { name: 'My flows' }).click();
+	await lib.getByRole('button', { name: 'Options for Spring' }).click();
+	await lib.getByRole('button', { name: 'Remove folder, keep flows' }).click();
+	for (const name of ['Quarterfinal', 'Quarterfinal (copy)', 'Second set'])
+		await expect(lib.getByRole('group', { name: `Flow ${name}`, exact: true })).toBeVisible();
+	page.once('dialog', (d) => d.accept());
+	await lib.getByRole('button', { name: 'Options for Quarterfinal (copy)' }).click();
+	await lib.getByRole('button', { name: 'Delete' }).click();
+	await expect(lib.getByRole('group', { name: 'Flow Quarterfinal (copy)' })).toHaveCount(0);
+	await lib.getByLabel('Search flows').fill('first words');
+	await expect(lib.getByText('Nothing matches that.')).toBeVisible();
+	await lib.getByLabel('Search flows').fill('quarter');
+	await expect(lib.getByRole('group', { name: 'Flow Quarterfinal' })).toBeVisible();
+});

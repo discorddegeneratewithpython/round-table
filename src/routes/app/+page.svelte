@@ -1,10 +1,12 @@
 <script lang="ts">
 	let online = true;
-	import { keepOpenWork, restoreOpenWork, storageWarning } from '$lib/models/autoSave';
+	import { keepOpenWork, restoreOpenWork, storageWarning, unsetFlowKey, saveOpenWork, openKey } from '$lib/models/autoSave';
+	import { openFolder, fileFlow } from '$lib/models/library';
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
 	import Flow from '$lib/components/Flow.svelte';
 	import Title from '$lib/components/Title.svelte';
 	import BoxControl from '$lib/components/BoxControl.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 	import ButtonBar from '$lib/components/ButtonBar.svelte';
 	import DownloadUpload from '$lib/components/DownloadUpload.svelte';
 	import Message from '$lib/components/Message.svelte';
@@ -111,6 +113,16 @@
 			showSideDoc = settings.data[key].value as boolean;
 		})
 	);
+
+	// Back to the home screen. The flows stay open and are saved first.
+	function goHome() {
+		resolvePendingAction($nodes);
+		keepOpenWork();
+		blurFlow();
+		$selectedFlowId = null;
+		viewing.set(null);
+	}
+	$: atHome = !$viewing && !($selectedFlowId && $nodes[$selectedFlowId]);
 
 	function clickTab(id: FlowId) {
 		blurFlow();
@@ -409,11 +421,21 @@
 			reject();
 		}
 		if (loaded != null) {
-			if (!unsavedChanges || confirm('Are you sure you want to overwrite your current flows?')) {
+			if (!unsavedChanges || confirm('Open this file? What you have open now moves to saved flows.')) {
+				// save what's open first, so the file gets its own saved flow
+				resolvePendingAction($nodes);
+				keepOpenWork();
+				unsetFlowKey();
+				blurFlow();
 				$sideDocText = loaded.sideDocText;
 				replaceNodes(loaded.nodes);
-				$selectedFlowId = null;
+				$selectedFlowId = $nodes.root.children[0] ?? null;
 				flowsChange();
+				// filed in the folder that's on screen
+				if (saveOpenWork()) {
+					const key = openKey();
+					if (key && $openFolder) fileFlow(key, $openFolder);
+				}
 			}
 		}
 	}
@@ -495,7 +517,7 @@
 			<button type="button" aria-label="Dismiss" on:click={() => (deleted = null)}>&times;</button>
 		</div>
 	{/if}
-	<div class="grid" class:showPrelude={!$viewing && !($nodes.root.children.length > 0)}>
+	<div class="grid" class:showPrelude={atHome}>
 		<div class="sidebar">
 			<div class="header">
 				<ButtonBar
@@ -533,6 +555,7 @@
 				<button class="round-desk" type="button" on:click={() => roundDesk.open()} aria-label="Round Table"><span>Round Table</span><img src="{base}/favicon.png?v=3" alt="" width="34" height="34" /></button>
 				<VibePicker />
 			</div>
+			<button class="home" type="button" aria-label="Home" class:current={atHome} on:click={goHome}><Icon name="home" /><span>Home</span></button>
 			<PartnerSwitch />
 			<div class="tabs" class:customScrollbar={settings.data.customScrollbar.value}>
 				<div class="tabScroll">
@@ -566,7 +589,7 @@
 			<div class="flow" class:customScrollbar={settings.data.customScrollbar.value}>
 				{#if theirBoard && watching?.id}{#key `${watching.id}/${theirBoard.id}`}<PartnerBoard board={theirBoard} to={watching.id} />{/key}{/if}
 			</div>
-		{:else if $nodes.root.children.length > 0}
+		{:else if !atHome}
 			{#if $selectedFlowId != null && $nodes[$selectedFlowId]}
 				{#key $selectedFlowId}
 					<div class="title">
@@ -600,6 +623,9 @@
 
 <style>
 	.tools { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:2px 0 8px; }
+	.home { flex:none; display:flex; align-items:center; gap:8px; width:100%; min-height:30px; margin:0 0 8px; padding:4px 10px; font-size:0.85rem; font-weight:600; background:var(--background-indent); color:var(--text); border:1px solid transparent; border-radius:var(--border-radius); cursor:pointer; }
+	.home:hover, .home:focus-visible, .home.current { border-color:var(--table-text); }
+	.home :global(svg) { flex:none; margin:0; }
 	.round-desk { flex:none; height:30px; padding:0 12px; font-size:0.82rem; font-weight:600; white-space:nowrap; background:var(--brand); color:white; border:0; border-radius:var(--border-radius); cursor:pointer; }
 	.round-desk:hover, .round-desk:focus-visible { outline:2px solid var(--table-text); outline-offset:1px; }
 	.round-desk img { display:none; }
@@ -718,17 +744,19 @@
 		.sidebar {
 			height: auto;
 			display: grid;
-			grid-template-columns: minmax(0, 1fr) auto;
+			grid-template-columns: auto minmax(0, 1fr) auto;
 			gap: 4px 8px;
 			align-items: center;
 		}
-		.header { padding: 0; min-width: 0; }
-		.tools { grid-column: 2; grid-row: 1; margin: 0; flex-wrap: nowrap; }
+		.home { grid-column: 1; grid-row: 2; justify-content: center; width: 34px; min-height: 34px; margin: 0; padding: 0; }
+		.home span { display: none; }
+		.header { grid-column: 1 / 3; grid-row: 1; padding: 0; min-width: 0; }
+		.tools { grid-column: 3; grid-row: 1; margin: 0; flex-wrap: nowrap; }
 		/* Phones get the logo instead of the words, in the top right corner. */
 		.round-desk { order: 1; display: grid; place-items: center; width: 32px; height: 32px; min-width: 0; min-height: 0; margin-left: -4px; padding: 0; background: transparent; border-radius: 50%; }
 		.round-desk span { display: none; }
 		.round-desk img { display: block; width: 18px; height: 18px; }
-		.tabs { grid-column: 1 / -1; height: auto; overflow-x: auto; overflow-y: hidden; }
+		.tabs { grid-column: 2 / -1; grid-row: 2; height: auto; overflow-x: auto; overflow-y: hidden; }
 		.tabScroll { display: flex; align-items: center; gap: 8px; padding: 0; width: max-content; }
 		.tabScroll :global(ul) { display: flex; gap: 6px; height: auto !important; }
 		.tabScroll :global(.addTab), .tabScroll :global(.buttons) { display: flex; flex-direction: row; flex-wrap: nowrap; }

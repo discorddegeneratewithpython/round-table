@@ -96,6 +96,34 @@ export function restoreOpenWork() {
 	return true;
 }
 
+export const openKey = () => flowKey;
+
+// Saves what is open before something else takes its place. False means it
+// couldn't be saved, so don't swap it out.
+export function saveOpenWork() {
+	if (!isNodesWorthSaving($nodes)) return true;
+	return saveNodes($nodes, $sideDocText);
+}
+
+export function copySaved(key: NodeKey) {
+	const data = localStorage.getItem(key);
+	const entry = getSavedNodesDatas()[key];
+	if (!data || !entry) return null;
+	const copy = newNodeKey();
+	const now = new Date().toISOString();
+	const index = { ...getSavedNodesDatas(), [copy]: { ...entry, created: now, modified: now } };
+	try {
+		localStorage.setItem(copy, data);
+		localStorage.setItem("savedFlows", JSON.stringify(index));
+	} catch {
+		localStorage.removeItem(copy);
+		storageWarning.set("Not copied: this browser is out of space.");
+		return null;
+	}
+	savedNodesDatasMut.set(index);
+	return copy;
+}
+
 // used to indicate that a new flow was created, it's should be put in different save
 export function unsetFlowKey() {
 	flowKey = null;
@@ -119,11 +147,10 @@ export function loadSavedNodes(key: NodeKey, modifyOriginal = false) {
 	if (raw === null) return [];
 	const loaded = loadNodes(nodesObj);
 	const newNodes: Nodes = loaded.nodes;
+	// set before replacing, so a save can't land on the flow that was open
+	flowKey = modifyOriginal ? key : null;
 	sideDocText.set(loaded.sideDocText);
 	replaceNodes(newNodes);
-	if (modifyOriginal) {
-		flowKey = key;
-	}
 }
 
 export function deleteNodes(key: NodeKey) {
@@ -160,11 +187,12 @@ export function saveNodes(nodes: Nodes, sideDocText: string) {
 	const data: string = getJson(nodes, sideDocText);
 	const isNew = flowKey === null;
 	const key = flowKey ?? newNodeKey();
+	const unchanged = !isNew && localStorage.getItem(key) === data;
 	const index: SavedNodesDatas = {
 		...$savedNodesDatasMut,
 		[key]: {
 			created: $savedNodesDatasMut[key]?.created ?? new Date().toISOString(),
-			modified: new Date().toISOString(),
+			modified: (unchanged && $savedNodesDatasMut[key]?.modified) || new Date().toISOString(),
 			flowInfos: nodes.root.children.map((flowId) => {
 				return {
 					content: getNode(nodes, flowId).unwrap().value.content,

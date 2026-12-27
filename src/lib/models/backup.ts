@@ -1,3 +1,4 @@
+import { readLibrary, mergeLibrary, type Library } from './library';
 // Backups outside the browser's own storage. Chrome and Edge can write into a
 // folder the person picks. Safari and Firefox do not allow that, so there the
 // best we can do is one download holding every saved flow.
@@ -115,9 +116,9 @@ export function downloadEverything() {
 		if (data) flows[key] = data;
 	}
 	const day = new Date().toISOString().slice(0, 10);
-	downloadString(JSON.stringify({ isBackup: true, index, flows }), `round-table-backup-${day}.json`);
+	downloadString(JSON.stringify({ isBackup: true, index, flows, library: readLibrary() }), `round-table-backup-${day}.json`);
 }
-export function restoreEverything(data: { index?: object; flows?: { [key: string]: string } }) {
+export function restoreEverything(data: { index?: object; flows?: { [key: string]: string }; library?: Partial<Library> }) {
 	const index = JSON.parse(localStorage.getItem('savedFlows') || '{}');
 	const theirs = (data.index ?? {}) as { [key: string]: unknown };
 	let added = 0;
@@ -129,5 +130,6 @@ export function restoreEverything(data: { index?: object; flows?: { [key: string
 		added++;
 	}
 	localStorage.setItem('savedFlows', JSON.stringify(index));
+	mergeLibrary(data.library);
 	return added;
 }

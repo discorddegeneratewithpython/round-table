@@ -4,6 +4,8 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.1
 
+- The home screen is now a drive for your flows: folders (and folders inside folders), search, rename, move, copy, download. Tap one and you're at the table
+- New home button: back to the home screen without deleting the flow you're on. Opening a file or a saved flow also keeps what you had
 - There's a 13th chair at the table now. We're not saying where.
 - Speech builder remembers your block file, ticked cards, order and edits through a reload, with a Clear builder button to wipe it
 - "Tick every highlighted card" now works on any size file, and on just your search results
