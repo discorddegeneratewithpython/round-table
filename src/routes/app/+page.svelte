@@ -799,7 +799,20 @@
 		.tabScroll { display: flex; align-items: center; gap: 8px; padding: 0; width: max-content; }
 		.tabScroll :global(ul) { display: flex; gap: 6px; height: auto !important; }
 		.tabScroll :global(.addTab), .tabScroll :global(.buttons) { display: flex; flex-direction: row; flex-wrap: nowrap; }
-		.timer { grid-column: 1 / -1; }
+		/* the clock sits up top, so the tabs get a whole row and the board gets the rest */
+		.sidebar { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+		.header { grid-column: 1 / 3; grid-row: 1; }
+		.timer { grid-column: 3; grid-row: 1; min-width: 0; }
+		.tools { grid-column: 4; grid-row: 1; }
+		.tabs { grid-column: 2 / -1; }
+		/* whole selectors are global: the style compiler mangles :has() otherwise */
+		/* tighter buttons, so the menu, clock and theme all fit on one line */
+		:global(.grid .sidebar > .header .showButtons) { gap: 2px; }
+		:global(.grid .sidebar > .header button), :global(.grid .sidebar > .timer:not(:has(.timer)) .buttons > button) { width: 40px; min-width: 40px; padding-left: 0; padding-right: 0; justify-content: center; }
+		/* an open or running clock needs a row of its own */
+		:global(.grid .sidebar > .timer:has(.timer)), :global(.grid .sidebar > .timer:has(.mini button)) { grid-column: 1 / -1; grid-row: 3; }
+		/* the flow library has its own buttons: no tabs there */
+		:global(.grid.showPrelude:has(.library) .sidebar > :is(.home, .tabs, .sides)) { display: none; }
 		.their-tab { width: auto; margin: 0; }
 		.their-title { grid-column: auto; min-height: var(--title-height); }
 		.box-control { min-width: 0; overflow-x: auto; overflow-y: hidden; }

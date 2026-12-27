@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
+	import RoundTable from '$lib/components/scenes/RoundTable.svelte';
 
 	// A tab left open across an update can ask for files that are gone. Start
 	// over with fresh ones. Saved flows are never touched.
@@ -24,17 +25,31 @@
 </script>
 
 <main>
+	<div class="table">
+		<RoundTable size="11rem" />
+	</div>
+	<p class="brand">Round Table</p>
 	{#if trying}
-		<h1>One sec</h1>
-		<p>Fetching a fresh copy.</p>
+		<h1>Pulling up a fresh chair</h1>
+		<p>One sec, grabbing the latest version.</p>
 	{:else}
-		<h1>{$page.status === 404 ? 'No seat there' : "That didn't load"}</h1>
-		<p>Your saved flows are safe on this device.</p>
-		<p><button type="button" on:click={() => location.reload()}>Reload</button> <a href="/" data-sveltekit-reload>Front page</a></p>
+		<h1>{$page.status === 404 ? 'No seat there' : 'That chair wobbled'}</h1>
+		<p>{$page.status === 404 ? "That page doesn't exist." : "The page didn't load."} Your saved flows are safe on this device.</p>
+		<div class="actions">
+			<button type="button" on:click={() => location.reload()}>Reload</button>
+			<a href="/" data-sveltekit-reload>Front page</a>
+		</div>
 	{/if}
 </main>
 
 <style>
-	main { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 80vh; padding: 24px; text-align: center; }
-	button, a { font: inherit; color: inherit; margin: 0 8px; padding: 10px 18px; border: 1px solid currentColor; border-radius: 10px; background: none; text-decoration: none; }
+	main { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 90vh; padding: 24px; text-align: center; box-sizing: border-box; }
+	.table { position: relative; width: 11rem; height: 11rem; margin-bottom: 8px; }
+	.brand { margin: 0; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: hsl(266, 60%, 62%); }
+	h1 { margin: 0; font-size: 1.8rem; line-height: 1.2; }
+	p { margin: 0; max-width: 24rem; color: var(--text-weak); }
+	.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
+	button, a { font: inherit; font-weight: 700; min-width: 9rem; padding: 12px 18px; box-sizing: border-box; border: 2px solid hsl(266, 52%, 50%); border-radius: 12px; text-decoration: none; cursor: pointer; }
+	button { background: hsl(266, 52%, 50%); color: white; }
+	a { background: none; color: inherit; }
 </style>

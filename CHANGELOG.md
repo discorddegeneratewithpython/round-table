@@ -4,6 +4,8 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.3
 
+- The "didn't load" screen now looks like Round Table
+- Phones: flow tabs are hidden on the home screen, and the top bar is shorter so the board and your drive get more of the screen
 - On phones the drive buttons now line up in even rows
 - Fixed "500 Internal Error" from Try it on a page left open across an update: Try it now loads fresh, and a failed load fixes itself
 - On phones, the ⋯ options and version history now slide up as a sheet, like a regular app
