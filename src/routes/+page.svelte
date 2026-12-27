@@ -345,3 +345,8 @@
 		}
 	}
 </style>
+
+<svelte:head>
+	<!-- hovering "Try it" fetches the app, so the click is instant on a laptop -->
+	{@html `<script type="speculationrules">{"prefetch":[{"source":"list","urls":["/app"],"eagerness":"moderate"}]}</scr` + `ipt>`}
+</svelte:head>

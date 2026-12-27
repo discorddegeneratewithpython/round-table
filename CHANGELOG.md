@@ -4,6 +4,11 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.4
 
+- Laptops: the ⋯ button and right-click now open a real floating menu, cards lift when you point at them, and buttons press
+- Cmd/Ctrl+K jumps to any saved flow; arrow keys walk the drive (/ still searches)
+- Flow columns stretch to use a wide screen, unless you've set your own width
+- A tidier drive on wide screens: less empty scrolling, and no second pair of new-flow buttons on the home screen
+- Hovering "Try it" gets the app ready before you click
 - Much quicker to open: the spreadsheet export and the Round Table panel now load after the board (or when you ask), and fonts and icons are lighter
 - Feels more like an app: buttons give under your finger, screens ease in, and animations are twice as quick (Settings, Transition duration, if you liked them slow)
 

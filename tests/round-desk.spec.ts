@@ -429,7 +429,7 @@ test('saved flows are never auto-deleted, and a full browser says so', async ({ 
 		localStorage.setItem('savedFlows', JSON.stringify(index));
 	});
 	await page.goto(BASE + '/app');
-	await page.getByRole('button', { name: 'aff', exact: true }).click();
+	await page.getByRole('button', { name: '+ Aff flow' }).click();
 	await page.locator('.flow textarea').first().click();
 	await page.locator('textarea:focus').fill('flow number 31');
 	const count = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('savedFlows')!)).length);

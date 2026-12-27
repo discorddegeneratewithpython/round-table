@@ -328,9 +328,54 @@
 		e.preventDefault();
 		over = id;
 	};
+	// Where the desktop menu should open: the pointer, or under the button that asked.
+	let anchor: { x: number; y: number; right?: boolean } | null = null;
+	function under(event: Event) {
+		const r = (event.currentTarget as HTMLElement).getBoundingClientRect();
+		anchor = { x: r.right, y: r.bottom + 4, right: true };
+	}
+	function float(node: HTMLElement) {
+		if (!window.matchMedia('(min-width: 701px)').matches) return;
+		const card = node.closest('.card')?.getBoundingClientRect();
+		const at = anchor ?? { x: card?.left ?? 8, y: card?.bottom ?? 8 };
+		const settle = () => {
+			const x = at.right ? at.x - node.offsetWidth : at.x;
+			node.style.left = `${Math.max(8, Math.min(x, innerWidth - node.offsetWidth - 8))}px`;
+			node.style.top = `${Math.max(8, Math.min(at.y, innerHeight - node.offsetHeight - 8))}px`;
+		};
+		settle();
+		// details and version history make it taller
+		const watch = new ResizeObserver(settle);
+		watch.observe(node);
+		window.addEventListener('resize', settle);
+		node.querySelector<HTMLElement>(':scope > button')?.focus({ preventScroll: true });
+		return {
+			destroy() {
+				watch.disconnect();
+				window.removeEventListener('resize', settle);
+			}
+		};
+	}
+	// arrows walk the drive like a desktop file browser
+	function walk(event: KeyboardEvent): boolean {
+		const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 }[event.key];
+		if (!step || menu || event.metaKey || event.ctrlKey || event.altKey || !searchBox?.offsetParent) return false;
+		const target = event.target as HTMLElement;
+		const cards = [...document.querySelectorAll<HTMLElement>('.library .view .card .main')];
+		const at = cards.indexOf(target);
+		const fromSearch = target === searchBox && event.key === 'ArrowDown';
+		if (!cards.length || (at < 0 && !fromSearch && target !== document.body)) return false;
+		const across = cards.filter((c) => Math.abs(c.getBoundingClientRect().top - cards[0].getBoundingClientRect().top) < 8).length;
+		const next = at < 0 ? 0 : at + (Math.abs(step) === 2 ? (step / 2) * across : step);
+		event.preventDefault();
+		if (next < 0) searchBox.focus();
+		else cards[Math.min(next, cards.length - 1)].focus();
+		return true;
+	}
 	function context(event: MouseEvent, id: string) {
 		if (event.target instanceof HTMLInputElement) return;
 		event.preventDefault();
+		anchor = { x: event.clientX, y: event.clientY };
 		menu = id;
 		details = history = '';
 	}
@@ -339,6 +384,7 @@
 			if (menu || naming || selecting) reset();
 			return;
 		}
+		if (walk(event)) return;
 		const target = event.target as HTMLElement;
 		if (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) || target.isContentEditable || !searchBox?.offsetParent) return;
 		if (event.key === '/') {
@@ -446,14 +492,14 @@
 				{:else}
 					<div class="line">
 						{#if selecting}<input type="checkbox" aria-label="Select {folder.name}" checked={chosen.includes(id)} on:change={() => toggle(id)} />{/if}
-						<button type="button" class="main" on:click={() => (selecting ? toggle(id) : view === 'trash' ? (menu = id) : go(id))}>
+						<button type="button" class="main" on:click={() => (selecting ? toggle(id) : view === 'trash' ? ((anchor = null), (menu = id)) : go(id))}>
 							<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style={folder.color ? `color: ${folder.color}` : ''}><path fill="currentColor" d="M3 5h6l2 2h10v12H3z" /></svg>
 							<strong>{folder.name}</strong>{#if $library.stars[id]}<span class="star" aria-label="Starred">★</span>{/if}<small>{count($library, id, all)} inside</small>
 						</button>
-						<button type="button" class="more" aria-label="Options for {folder.name}" aria-expanded={menu === id} on:click={() => { menu = menu === id ? '' : id; details = ''; }}>⋯</button>
+						<button type="button" class="more" aria-label="Options for {folder.name}" aria-expanded={menu === id} on:click={(e) => { under(e); menu = menu === id ? '' : id; details = ''; }}>⋯</button>
 					</div>
 					{#if menu === id}
-						<div class="menu">
+						<div class="menu" use:float>
 							<div class="sheet-head"><strong>{folder.name}</strong><button type="button" on:click={() => (menu = '')}>Done</button></div>
 							{#if view === 'trash'}
 								<button type="button" on:click={() => { restoreItems([id]); reset(); }}>Restore</button>
@@ -487,16 +533,16 @@
 				{:else}
 					<div class="line">
 						{#if selecting}<input type="checkbox" aria-label="Select {file.name}" checked={chosen.includes(file.key)} on:change={() => toggle(file.key)} />{/if}
-						<button type="button" class="main" on:click={() => (selecting ? toggle(file.key) : view === 'trash' ? (menu = file.key) : open(file.key))}>
+						<button type="button" class="main" on:click={() => (selecting ? toggle(file.key) : view === 'trash' ? ((anchor = null), (menu = file.key)) : open(file.key))}>
 							<strong>{file.name}{#if $library.stars[file.key]} <span class="star" aria-label="Starred">★</span>{/if}</strong>
 							<small>{when(file.data.modified)}{file.key === openKey() && $nodes.root.children.length ? ' · open now' : ''}{(searching || view === 'starred' || view === 'recent') && file.at ? ` · in ${folderPath($library, file.at)}` : ''}</small>
 							{#if query && !file.name.toLowerCase().includes(query)}<small class="excerpt">{excerpt(textOf(file.key, file.data.modified), query)}</small>{/if}
 							<span class="tabs">{#each file.data.flowInfos.slice(0, 6) as info}<span class:palette-accent={!info.invert} class:palette-accent-secondary={info.invert}>{info.content.trim() || (info.invert ? 'Neg' : 'Aff')}</span>{/each}{#if file.data.flowInfos.length > 6}<span>+{file.data.flowInfos.length - 6}</span>{/if}</span>
 						</button>
-						<button type="button" class="more" aria-label="Options for {file.name}" aria-expanded={menu === file.key} on:click={() => { menu = menu === file.key ? '' : file.key; details = history = ''; }}>⋯</button>
+						<button type="button" class="more" aria-label="Options for {file.name}" aria-expanded={menu === file.key} on:click={(e) => { under(e); menu = menu === file.key ? '' : file.key; details = history = ''; }}>⋯</button>
 					</div>
 					{#if menu === file.key}
-						<div class="menu" class:drill={history === file.key}>
+						<div class="menu" use:float class:drill={history === file.key}>
 							<div class="sheet-head">
 								{#if history === file.key}<button type="button" class="back" on:click={() => (history = '')}>‹ Back</button>{/if}
 								<strong>{history === file.key ? 'Version history' : file.name}</strong>
@@ -565,7 +611,7 @@
 	.actions, nav, .menu { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 	.find { display: flex; gap: 6px; }
 	.find input { flex: 1; min-width: 0; }
-	.view { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); align-content: start; gap: 8px; padding: 4px 12px 40vh; }
+	.view { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); align-content: start; gap: 8px; padding: 4px 12px 72px; }
 	button, input, select { font: inherit; font-size: 0.9rem; color: var(--text); background: var(--background-indent); border: 1px solid transparent; border-radius: 8px; padding: 7px 10px; box-sizing: border-box; }
 	button { cursor: pointer; }
 	button:hover { border-color: var(--table-text); }
@@ -665,6 +711,34 @@
 		.bulk strong { align-self: center; }
 		.bulk button, .bulk select { width: 100%; height: 44px; }
 	}
+	/* laptops: a floating menu by the mouse, cards that answer it, and a two-row toolbar */
+	@media (min-width: 701px) {
+		.backdrop { display: block; position: fixed; inset: 0; z-index: 19; border: 0; border-radius: 0; padding: 0; background: transparent; cursor: default; }
+		.backdrop:hover { border: 0; }
+		.menu { position: fixed; z-index: 20; box-sizing: border-box; width: 248px; max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 1px; margin: 0; padding: 6px; background: var(--background); border: 1px solid var(--background-active); border-radius: 12px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35); animation: pop 0.12s ease-out; }
+		.menu > * { flex: none; }
+		.menu > button, .menu > label, .history > button { width: 100%; display: flex; align-items: center; justify-content: space-between; text-align: left; background: none; border: 0; border-radius: 7px; padding: 7px 10px; }
+		.menu > button:hover, .menu > button:focus-visible, .history > button:hover { background: var(--background-indent); }
+		.menu > label select { max-width: 62%; padding: 3px 6px; }
+		.menu > .danger { color: #ef4444; }
+		.menu .sheet-head { display: flex; align-items: center; gap: 6px; padding: 4px 10px 6px; border-bottom: 1px solid var(--background-active); }
+		.sheet-head strong { flex: 1; min-width: 0; font-size: 0.8rem; color: var(--text-weak); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+		.sheet-head button:not(.back) { display: none; }
+		.sheet-head .back { padding: 0 4px; background: none; }
+		.swatches { padding: 6px 10px; box-sizing: border-box; }
+		.swatch { width: 22px; height: 22px; }
+		.drill > :not(.history):not(.sheet-head) { display: none; }
+		.version { padding: 2px 6px; }
+		.card { transition: translate 0.12s ease-out, box-shadow 0.12s ease-out, border-color 0.12s; }
+		:global(.library .view .card:not(:has(> .menu)):hover) { translate: 0 -2px; border-color: var(--table-text); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
+		.main:hover { border-color: transparent; }
+		header { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 16px; }
+		h1 { flex: 1; }
+		.views .gap { display: none; }
+		.find { flex: 1; min-width: 320px; }
+		.filters { flex: 1 0 100%; }
+	}
+	@keyframes pop { from { opacity: 0; scale: 0.96; } }
 	@keyframes rise { from { transform: translateY(100%); } }
 	@media (prefers-reduced-motion: reduce) { .menu { animation: none !important; } }
 	.empty, .note { grid-column: 1 / -1; color: var(--text-weak); margin: 4px 0; }

@@ -3,11 +3,12 @@
 	import Header from './Header.svelte';
 	import type { FlowId, Node, Flow } from '../models/node';
 
-	import { setContext } from 'svelte';
+	import { setContext, onDestroy } from 'svelte';
 	import { focusId } from '$lib/models/focus';
 	import { nodes } from '$lib/models/store';
 	import { addNewEmpty } from '$lib/models/nodeDecorateAction';
 	import { settings } from '$lib/models/settings';
+	import { onMount } from 'svelte';
 
 	import { glide } from '$lib/models/glide';
 	import { widths, setWidth } from '$lib/models/widths';
@@ -27,6 +28,23 @@
 	$: vars = flow.columns.map((_, i) => (mine[i] ? `--w${i}: ${mine[i]}px;` : '')).join('');
 	$: total = flow.columns.map((_, i) => `var(--w${i}, var(--base-width))`).join(' + ');
 
+	// Untouched column widths stretch to use a wide screen. Anyone who set their own keeps it.
+	let autoWidth = settings.data.columnWidth.value === settings.data.columnWidth.auto;
+	onDestroy(settings.subscribe(['columnWidth'], () => (autoWidth = settings.data.columnWidth.value === settings.data.columnWidth.auto)));
+	$: stretch = autoWidth && !mine.some(Boolean);
+	let top: HTMLElement;
+	onMount(() => {
+		// cards measure their own height, so tell them when the screen changes their width
+		let width = 0;
+		const watch = new ResizeObserver(() => {
+			if (top.offsetWidth === width) return;
+			width = top.offsetWidth;
+			requestAnimationFrame(() => window.dispatchEvent(new Event('rt-reflow')));
+		});
+		watch.observe(top);
+		return () => watch.disconnect();
+	});
+
 	function drag(e: PointerEvent, index: number) {
 		const handle = e.currentTarget as HTMLElement;
 		const header = handle.parentElement as HTMLElement;
@@ -35,6 +53,11 @@
 		const scale = header.getBoundingClientRect().width / header.offsetWidth || 1;
 		const from = header.offsetWidth;
 		e.preventDefault();
+		// keep the other columns where they are when a stretched one is grabbed
+		if (stretch) {
+			const all = [...(header.parentElement as HTMLElement).children] as HTMLElement[];
+			all.forEach((h, i) => setWidth(shape, i, h.offsetWidth));
+		}
 		handle.setPointerCapture(e.pointerId);
 		const move = (m: PointerEvent) => setWidth(shape, index, from + (m.clientX - start) / scale);
 		const stop = () => {
@@ -67,7 +90,7 @@
 	}
 </script>
 
-<div class="top" class:invert={flow.invert} style={`--column-count: ${flow.columns.length}; ${vars} --total: calc(${total});`}>
+<div class="top" bind:this={top} class:stretch class:invert={flow.invert} style={`--column-count: ${flow.columns.length}; ${vars} --total: calc(${total});`}>
 	<div class="viewer">
 		<div
 			class="content"
@@ -122,6 +145,14 @@
 		--this-background-secondary: var(--background-secondary);
 		--this-accent-text: var(--accent-text);
 		--this-accent-secondary-text: var(--accent-secondary-text);
+	}
+	@media (min-width: 701px) and (pointer: fine) {
+		.top.stretch {
+			--base-width: clamp(var(--column-width), calc((100cqw - 2px) / var(--column-count)), 340px);
+		}
+		:global(.grid > .flow) {
+			container-type: inline-size;
+		}
 	}
 	.viewer {
 		position: relative;

@@ -13,6 +13,7 @@
 	import Settings from '$lib/components/Settings.svelte';
 	import SortableList from '$lib/components/SortableList.svelte';
 	import AddTab from '$lib/components/AddTab.svelte';
+	import QuickSwitch from '$lib/components/QuickSwitch.svelte';
 	import Share from '$lib/components/Share.svelte';
 	import Tab from '$lib/components/Tab.svelte';
 	import { dev } from '$app/environment';
@@ -312,6 +313,8 @@
 		keyDownHandler(e);
 	}
 
+	let switching = false;
+
 	// What people expect from a desktop app: save, open, help, and jump to a flow.
 	function desktopKeys(e: KeyboardEvent): boolean {
 		const command = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
@@ -323,6 +326,8 @@
 				resolvePendingAction($nodes);
 				downloadJson($nodes, $sideDocText);
 			};
+		else if (command && e.code === 'KeyK')
+			run = () => (switching = !switching);
 		else if (command && e.code === 'KeyO')
 			run = () => document.getElementById('uploadId')?.click();
 		else if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyP')
@@ -670,6 +675,8 @@
 		{/if}
 	</div>
 </main>
+{#if switching}<QuickSwitch close={() => (switching = false)} />{/if}
+
 {#if Desk}<svelte:component this={Desk} bind:this={roundDesk} />{/if}
 
 <style>
@@ -833,6 +840,10 @@
 		.flow { height: 100%; }
 		.prelude { width: 100%; height: 100%; overflow: auto; }
 		.side-doc { width: 100%; height: 100%; }
+	}
+	/* the drive has its own new-flow buttons, so the sidebar's pair steps back on home */
+	@media (min-width: 701px) {
+		:global(.grid.showPrelude:has(.library) .sidebar .addTab:not(:has(.buttons > :nth-child(3)))) { display: none; }
 	}
 	/* A phone on its side: the toolbar gets its own row under the title. */
 	@media (min-width: 701px) and (max-height: 500px) {

@@ -293,17 +293,15 @@ body.app .partner-board {
 	}
 }
 
-/* Feels native: a button gives the instant a finger lands, and screens ease in. */
-@media (hover: none) {
-	body.app button {
-		transition-property: background, color, opacity, scale;
-		transition-duration: 0.12s;
-	}
-	body.app button:active:not(:disabled) {
-		scale: 0.96;
-		opacity: 0.85;
-		transition: none;
-	}
+/* Feels native: a button gives the instant it's pressed, and screens ease in. */
+body.app button {
+	transition-property: background, color, opacity, scale;
+	transition-duration: 0.12s;
+}
+body.app button:active:not(:disabled) {
+	scale: 0.96;
+	opacity: 0.85;
+	transition: none;
 }
 @keyframes screen-in {
 	from {
