@@ -585,9 +585,9 @@
 		.header { padding: 0; min-width: 0; }
 		.tools { grid-column: 2; grid-row: 1; margin: 0; flex-wrap: nowrap; }
 		/* Phones get the logo instead of the words, in the top right corner. */
-		.round-desk { order: 1; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: transparent; border-radius: 50%; }
+		.round-desk { order: 1; display: grid; place-items: center; width: 32px; height: 32px; min-width: 0; min-height: 0; margin-left: -4px; padding: 0; background: transparent; border-radius: 50%; }
 		.round-desk span { display: none; }
-		.round-desk img { display: block; }
+		.round-desk img { display: block; width: 18px; height: 18px; }
 		.tabs { grid-column: 1 / -1; height: auto; overflow-x: auto; overflow-y: hidden; }
 		.tabScroll { display: flex; align-items: center; gap: 8px; padding: 0; width: max-content; }
 		.tabScroll :global(ul) { display: flex; gap: 6px; height: auto !important; }

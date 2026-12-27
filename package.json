@@ -12,7 +12,9 @@
 		"lint": "prettier --plugin-search-dir . --check . && eslint .",
 		"format": "prettier --plugin-search-dir . --write .",
 		"test:round": "playwright test -c playwright.round.config.ts",
-		"deploy": "vite build && wrangler deploy"
+		"deploy": "vite build && wrangler deploy",
+		"down": "vite build && wrangler deploy --var MAINTENANCE:on",
+		"up": "vite build && wrangler deploy --var MAINTENANCE:off"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.44.1",
