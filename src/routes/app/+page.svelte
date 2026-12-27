@@ -13,6 +13,7 @@
 	import Share from '$lib/components/Share.svelte';
 	import Tab from '$lib/components/Tab.svelte';
 	import { dev } from '$app/environment';
+	import { base } from '$app/paths';
 	import { openPopup } from '$lib/models/popup';
 	import type { FlowId, Nodes } from '$lib/models/node';
 	import { onDestroy, onMount } from 'svelte';
@@ -392,7 +393,7 @@
 				/>
 			</div>
 			<div class="tools">
-				<button class="round-desk" type="button" on:click={() => roundDesk.open()}>Round Table</button>
+				<button class="round-desk" type="button" on:click={() => roundDesk.open()} aria-label="Round Table"><span>Round Table</span><img src="{base}/favicon.png?v=2" alt="" width="34" height="34" /></button>
 				<VibePicker />
 			</div>
 			<PartnerSwitch />
@@ -464,6 +465,7 @@
 	.tools { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:2px 0 8px; }
 	.round-desk { flex:none; height:30px; padding:0 12px; font-size:0.82rem; font-weight:600; white-space:nowrap; background:var(--brand); color:var(--on-brand, white); border:0; border-radius:var(--border-radius); cursor:pointer; }
 	.round-desk:hover, .round-desk:focus-visible { outline:2px solid var(--text-accent); outline-offset:1px; }
+	.round-desk img { display:none; }
 	:global(body.app) {
 		overflow-x: auto;
 		overflow-y: clip;
@@ -582,6 +584,10 @@
 		}
 		.header { padding: 0; min-width: 0; }
 		.tools { grid-column: 2; grid-row: 1; margin: 0; flex-wrap: nowrap; }
+		/* Phones get the logo instead of the words, in the top right corner. */
+		.round-desk { order: 1; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: transparent; border-radius: 50%; }
+		.round-desk span { display: none; }
+		.round-desk img { display: block; }
 		.tabs { grid-column: 1 / -1; height: auto; overflow-x: auto; overflow-y: hidden; }
 		.tabScroll { display: flex; align-items: center; gap: 8px; padding: 0; width: max-content; }
 		.tabScroll :global(ul) { display: flex; gap: 6px; height: auto !important; }
