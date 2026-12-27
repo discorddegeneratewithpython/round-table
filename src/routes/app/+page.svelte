@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { keepOpenWork, restoreOpenWork } from '$lib/models/autoSave';
+	import { keepOpenWork, restoreOpenWork, storageWarning } from '$lib/models/autoSave';
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
 	import Flow from '$lib/components/Flow.svelte';
 	import Title from '$lib/components/Title.svelte';
@@ -395,6 +395,12 @@
 />
 <main class:activeMouse class="palette-plain">
 	<input id="uploadId" type="file" hidden on:change={readUpload} />
+	{#if $storageWarning}
+		<div class="storage-warning" role="alert">
+			<span>{$storageWarning}</span>
+			<button type="button" aria-label="Dismiss warning" on:click={() => storageWarning.set('')}>&times;</button>
+		</div>
+	{/if}
 	{#if deleted}
 		<div class="undo-toast" role="status">
 			<span>Flow deleted</span>
@@ -653,4 +659,6 @@
 	}
 	.undo-toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; background: var(--background); color: var(--text); border: 1px solid var(--background-active); border-radius: 10px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3); white-space: nowrap; }
 	.undo-toast button { min-height: 44px; min-width: 44px; border: 0; border-radius: 8px; background: var(--background-indent); color: var(--text); font-weight: 700; cursor: pointer; }
+	.storage-warning { position: fixed; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); margin: 0 auto; max-width: 520px; z-index: 31; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; background: var(--background); color: var(--text); border: 2px solid #c2571a; border-radius: 10px; }
+	.storage-warning button { min-height: 44px; min-width: 44px; border: 0; background: none; color: var(--text); font-size: 1.3rem; cursor: pointer; }
 </style>

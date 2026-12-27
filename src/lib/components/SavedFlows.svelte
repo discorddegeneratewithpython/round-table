@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { MAX_SAVED_FLOWS, type SavedNodesDatas } from '$lib/models/autoSave';
+	import { type SavedNodesDatas } from '$lib/models/autoSave';
 	import { settings } from '$lib/models/settings';
 	import Button from './Button.svelte';
 	import SavedFlow from './SavedFlow.svelte';
@@ -24,7 +24,7 @@
 			/>
 		</div>
 		<p>
-			up to {MAX_SAVED_FLOWS} flows saved in your browser but lost when you clear cookies
+			kept in this browser until you delete them. Clearing site data erases them, so download the ones that matter
 		</p>
 	</div>
 	<div class="view" class:customScrollbar={settings.data.customScrollbar.value}>

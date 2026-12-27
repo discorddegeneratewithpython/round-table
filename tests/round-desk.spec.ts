@@ -414,3 +414,43 @@ test('one device cannot keep making rounds', async ({ request }) => {
 	for (let i = 0; i < 7; i++) results.push(await make());
 	expect(results).toEqual([200, 200, 200, 200, 200, 429, 429]);
 });
+
+test('saved flows are never auto-deleted, and a full browser says so', async ({ page }) => {
+	await page.addInitScript(() => {
+		if (sessionStorage.getItem('seeded')) return;
+		sessionStorage.setItem('seeded', '1');
+		const index: Record<string, unknown> = {};
+		for (let i = 0; i < 30; i++) {
+			index['flow:old' + i] = { created: '2026-01-01', modified: '2026-01-01', flowInfos: [] };
+			localStorage.setItem('flow:old' + i, '{}');
+		}
+		localStorage.setItem('savedFlows', JSON.stringify(index));
+	});
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'aff', exact: true }).click();
+	await page.locator('.flow textarea').first().click();
+	await page.locator('textarea:focus').fill('flow number 31');
+	const count = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('savedFlows')!)).length);
+	await page.waitForTimeout(5500);
+	await page.locator('textarea:focus').fill('flow number 31, more');
+	await page.keyboard.press('Enter'); // a new box, which is when the app saves
+	await expect.poll(count).toBe(31);
+	await page.evaluate(() => {
+		let size = 1_000_000;
+		for (let i = 0; size > 10; i++) {
+			try {
+				localStorage.setItem('filler' + i, 'x'.repeat(size));
+			} catch {
+				size = Math.floor(size / 2);
+			}
+		}
+	});
+	await page.waitForTimeout(5500);
+	await page.locator('.flow textarea').first().fill('typed while the browser is full '.repeat(20));
+	await page.keyboard.press('Enter');
+	await expect(page.getByText('Not saved: this browser is out of space', { exact: false })).toBeVisible();
+	page.on('dialog', (d) => d.accept());
+	await page.reload();
+	await expect(page.locator('.flow textarea').first()).toHaveValue(/typed while the browser is full/);
+	expect(await count()).toBe(31);
+});

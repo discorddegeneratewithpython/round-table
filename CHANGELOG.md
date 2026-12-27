@@ -12,6 +12,7 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 - Quiet rounds check the server less often, so the site can handle more of them
 - Partners who've been gone 2 minutes drop off the list, and after 15 their seat opens up
 - One person can't spam-create rounds anymore
+- No more 20 saved flows limit. Nothing gets auto-deleted, and you get a warning if your browser is running out of room
 
 ## December 27, 2026: 1.1, send the actual file
 

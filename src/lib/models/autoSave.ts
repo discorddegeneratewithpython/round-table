@@ -12,7 +12,10 @@ const savedNodesDatasMut: Writable<SavedNodesDatas> = writable(
 // export read-only version
 export const savedNodesDatas = derived(savedNodesDatasMut, (value) => value);
 
-export const MAX_SAVED_FLOWS = 20;
+// Saved flows are never deleted on their own. Browsers give a site about 5 MB,
+// so say so before it runs out.
+const NEARLY_FULL = 3_500_000;
+export const storageWarning = writable("");
 
 export type NodeKey = string;
 
@@ -44,7 +47,11 @@ sideDocText.subscribe((sideDocText) => {
 let $savedNodesDatasMut: SavedNodesDatas;
 savedNodesDatasMut.subscribe((value) => {
 	$savedNodesDatasMut = value;
-	localStorage.setItem("savedFlows", JSON.stringify(value));
+	try {
+		localStorage.setItem("savedFlows", JSON.stringify(value));
+	} catch {
+		// saveNodes reports a full browser; nothing here should stop the editor
+	}
 });
 
 let lastSaveTime: number = Date.now();
@@ -58,14 +65,33 @@ export function maybeSaveNodes() {
 
 // Keeps the open work in this tab across a reload, which phones do on their own.
 const OPEN_KEY = 'flower-open';
+const OPEN_DATA_KEY = 'flower-open-data';
 export function keepOpenWork() {
 	if (!isNodesWorthSaving($nodes)) return sessionStorage.removeItem(OPEN_KEY);
-	saveNodes($nodes, $sideDocText);
-	if (flowKey) sessionStorage.setItem(OPEN_KEY, flowKey);
+	// If the browser is full, hold the work in the tab itself across the reload.
+	if (saveNodes($nodes, $sideDocText)) {
+		sessionStorage.removeItem(OPEN_DATA_KEY);
+		if (flowKey) sessionStorage.setItem(OPEN_KEY, flowKey);
+	} else {
+		sessionStorage.removeItem(OPEN_KEY);
+		try {
+			sessionStorage.setItem(OPEN_DATA_KEY, getJson($nodes, $sideDocText));
+		} catch {
+			// the warning on screen already says to download it
+		}
+	}
 }
 export function restoreOpenWork() {
+	if ($nodes.root.children.length) return false;
+	const held = sessionStorage.getItem(OPEN_DATA_KEY);
+	if (held) {
+		const loaded = loadNodes(JSON.parse(held));
+		sideDocText.set(loaded.sideDocText);
+		replaceNodes(loaded.nodes);
+		return true;
+	}
 	const key = sessionStorage.getItem(OPEN_KEY);
-	if (!key || $nodes.root.children.length) return false;
+	if (!key) return false;
 	loadSavedNodes(key, true);
 	return true;
 }
@@ -110,40 +136,62 @@ export function deleteNodes(key: NodeKey) {
 		savedNodesDatasMut.set($savedNodesDatasMut);
 	}
 }
+function usedStorage() {
+	let used = 0;
+	for (let i = 0; i < localStorage.length; i++) {
+		const key = localStorage.key(i) ?? "";
+		used += key.length + (localStorage.getItem(key)?.length ?? 0);
+	}
+	return used;
+}
+
+let askedToKeep = false;
+// Ask the browser not to clear saved flows when the device runs low on space.
+// Firefox would show a permission popup, so it is left alone.
+function askToKeep() {
+	if (askedToKeep || /firefox/i.test(navigator.userAgent)) return;
+	askedToKeep = true;
+	void navigator.storage?.persist?.().catch(() => false);
+}
+
 export function saveNodes(nodes: Nodes, sideDocText: string) {
 	// update in case different tab
 	savedNodesDatasMut.set(getSavedNodesDatas());
 	const data: string = getJson(nodes, sideDocText);
-	if (flowKey === null) {
-		const newKey = newNodeKey();
-		flowKey = newKey;
-	}
-	localStorage.setItem(flowKey, data);
-	// update saved nodes
-	$savedNodesDatasMut[flowKey] = {
-		created: $savedNodesDatasMut[flowKey]?.created ?? new Date().toISOString(),
-		modified: new Date().toISOString(),
-		flowInfos: nodes.root.children.map((flowId) => {
-			return {
-				content: getNode(nodes, flowId).unwrap().value.content,
-				invert: getNode(nodes, flowId).unwrap().value.invert,
-			};
-		}),
+	const isNew = flowKey === null;
+	const key = flowKey ?? newNodeKey();
+	const index: SavedNodesDatas = {
+		...$savedNodesDatasMut,
+		[key]: {
+			created: $savedNodesDatasMut[key]?.created ?? new Date().toISOString(),
+			modified: new Date().toISOString(),
+			flowInfos: nodes.root.children.map((flowId) => {
+				return {
+					content: getNode(nodes, flowId).unwrap().value.content,
+					invert: getNode(nodes, flowId).unwrap().value.invert,
+				};
+			}),
+		},
 	};
-	// delete old nodes
-	const keys = Object.keys($savedNodesDatasMut);
-	if (keys.length > MAX_SAVED_FLOWS) {
-		const oldestKey = keys.reduce((a, b) => {
-			if ($savedNodesDatasMut[a].modified < $savedNodesDatasMut[b].modified) {
-				return a;
-			} else {
-				return b;
-			}
-		});
-		delete $savedNodesDatasMut[oldestKey];
-		localStorage.removeItem(oldestKey);
+	try {
+		localStorage.setItem(key, data);
+		localStorage.setItem("savedFlows", JSON.stringify(index));
+	} catch {
+		if (isNew) localStorage.removeItem(key);
+		storageWarning.set(
+			"Not saved: this browser is out of space. Download this flow, then delete some old saved flows.",
+		);
+		return false;
 	}
-	savedNodesDatasMut.set($savedNodesDatasMut);
+	flowKey = key;
+	savedNodesDatasMut.set(index);
+	storageWarning.set(
+		usedStorage() > NEARLY_FULL
+			? "Saved flows are filling up this browser. Download the ones you care about and delete some old ones."
+			: "",
+	);
+	askToKeep();
+	return true;
 }
 
 export function downloadSavedNodes(key: NodeKey) {
