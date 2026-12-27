@@ -16,6 +16,8 @@
 
 ![The landing page, the start screen, the round menu and a live flow on a phone](docs/phones.png)
 
+**What's new:** see the [changelog](CHANGELOG.md) and [update posts](https://github.com/discorddegeneratewithpython/round-table/releases).
+
 ## The flow
 
 Columns follow the speeches. Arguments slide out of the way as responses come in, so you write instead of rearranging.
