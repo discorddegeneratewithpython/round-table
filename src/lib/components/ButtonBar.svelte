@@ -8,6 +8,8 @@
 	export let showCount: number = buttons.length;
 
 	export let resize: boolean = false;
+	// Positions that start a new group and get a thin divider before them.
+	export let dividers: number[] = [];
 
 	let element: HTMLDivElement;
 
@@ -58,7 +60,8 @@
 <div class="top" bind:this={element} class:allButtonsHidden={showButtons.length == 0}>
 	<div class="buttons">
 		<div class="showButtons">
-			{#each showButtons as button}
+			{#each showButtons as button, i}
+				{#if dividers.includes(i)}<span class="divider" aria-hidden="true" />{/if}
 				<Button {...button} />
 			{/each}
 		</div>
@@ -100,6 +103,12 @@
 		flex-direction: row;
 		align-items: center;
 		gap: var(--padding);
+	}
+	.divider {
+		width: 1px;
+		height: 16px;
+		margin: 0 2px;
+		background: var(--background-active);
 	}
 	.hideButtons {
 		position: relative;

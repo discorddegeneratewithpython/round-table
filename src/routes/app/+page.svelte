@@ -49,7 +49,6 @@
 		// Nothing of mine stays focused while someone else's flow is on screen.
 		if (key) $focusId = null;
 	}
-	let keyboardUp = false;
 	$: if (roundDesk && $analyticRequest) {
 		roundDesk.generateFor($analyticRequest);
 		$analyticRequest = null;
@@ -78,20 +77,6 @@
 		};
 		window.addEventListener('pagehide', keep);
 		document.addEventListener('visibilitychange', () => document.hidden && keep());
-
-		// The floating Round Desk button would cover the text being typed
-		// once an on-screen keyboard is up.
-		let tallest = window.innerHeight;
-		let width = window.innerWidth;
-		const measure = () => {
-			const height = window.visualViewport?.height ?? window.innerHeight;
-			// A new width means the phone rotated, so start over.
-			if (window.innerWidth !== width) tallest = 0;
-			width = window.innerWidth;
-			tallest = Math.max(tallest, height);
-			keyboardUp = matchMedia('(pointer: coarse)').matches && height < tallest * 0.72;
-		};
-		window.visualViewport?.addEventListener('resize', measure);
 
 		// changes you made may not be saved
 		window.addEventListener('beforeunload', function (e) {
@@ -401,7 +386,7 @@
 				/>
 			</div>
 			<div class="tools">
-				<button class="round-desk" class:keyboardUp type="button" on:click={() => roundDesk.open()}>Round Desk</button>
+				<button class="round-desk" type="button" on:click={() => roundDesk.open()}>Round Desk</button>
 				<VibePicker />
 			</div>
 			<PartnerSwitch />
@@ -470,9 +455,9 @@
 <RoundDesk bind:this={roundDesk} />
 
 <style>
-	.tools { display:flex; flex-wrap:wrap; gap:6px; margin:1px 0 8px; }
-	.round-desk { flex:1 1 100%; min-height:40px; background:var(--brand); color:var(--on-brand, white); border:1px solid transparent; border-radius:var(--border-radius); font-weight:700; padding:8px 10px; cursor:pointer; }
-	.round-desk:hover, .round-desk:focus-visible { outline:2px solid var(--text-accent); outline-offset:2px; }
+	.tools { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:2px 0 8px; }
+	.round-desk { flex:none; height:30px; padding:0 12px; font-size:0.82rem; font-weight:600; white-space:nowrap; background:var(--brand); color:var(--on-brand, white); border:0; border-radius:var(--border-radius); cursor:pointer; }
+	.round-desk:hover, .round-desk:focus-visible { outline:2px solid var(--text-accent); outline-offset:1px; }
 	:global(body.app) {
 		overflow-x: auto;
 		overflow-y: clip;
@@ -596,18 +581,6 @@
 		.tabScroll :global(ul) { display: flex; gap: 6px; height: auto !important; }
 		.tabScroll :global(.addTab), .tabScroll :global(.buttons) { display: flex; flex-direction: row; flex-wrap: nowrap; }
 		.timer { grid-column: 1 / -1; }
-		.round-desk {
-			flex: none;
-			position: fixed;
-			z-index: 800;
-			left: 12px;
-			right: 12px;
-			bottom: calc(10px + env(safe-area-inset-bottom));
-			min-height: 54px;
-			font-size: 1.05rem;
-			box-shadow: 0 8px 24px hsl(228 40% 5% / 0.35);
-		}
-		.round-desk.keyboardUp { display: none; }
 		.their-tab { width: auto; margin: 0; }
 		.their-title { grid-column: auto; min-height: var(--title-height); }
 		.box-control { min-width: 0; overflow-x: auto; overflow-y: hidden; }

@@ -1,7 +1,10 @@
 /* Visual overhaul: type, palettes, per-speech colors, cards, touch layout. */
 body {
 	--font-family: 'Inter Variable', 'Merriweather Sans', system-ui, sans-serif;
-	--border-radius: 10px;
+	--border-radius: 6px;
+	/* Hats: the column caps and card stripes. */
+	--hat-sat: var(--speech-sat);
+	--hat-light: 50%;
 	color-scheme: light;
 	-webkit-text-size-adjust: 100%;
 	--speech-sat: 72%;
@@ -15,8 +18,10 @@ body:not(.custom) {
 }
 body.dark {
 	color-scheme: dark;
-	--brand: hsl(var(--accent-hue) 58% 40%);
-	--brand-strong: hsl(var(--accent-hue) 62% 48%);
+	--brand: hsl(var(--accent-hue) 44% 37%);
+	--hat-sat: 50%;
+	--hat-light: 47%;
+	--brand-strong: hsl(var(--accent-hue) 48% 45%);
 }
 body.dark:not(.custom) {
 	--background-back: hsl(228 22% 7%);
@@ -32,8 +37,8 @@ body.dark:not(.custom) {
 	--background-accent-secondary-active: hsl(var(--accent-secondary-hue) 36% 27%);
 	--text: hsl(220 22% 90%);
 	--text-weak: hsl(220 10% 58%);
-	--text-accent: hsl(var(--accent-hue) 85% 76%);
-	--text-accent-secondary: hsl(var(--accent-secondary-hue) 85% 76%);
+	--text-accent: hsl(var(--accent-hue) 58% 73%);
+	--text-accent-secondary: hsl(var(--accent-secondary-hue) 58% 73%);
 	--scrollbar-background: transparent;
 	--scrollbar-thumb: hsl(228 12% 32%);
 }
@@ -41,7 +46,7 @@ body.dark:not(.custom) {
 /* Speech columns stay their natural gray. The Pastel slider softens only the
    "hats" (the column cap and each card's side stripe) and the AC/NC labels. */
 .speech-header {
-	box-shadow: inset 0 3px 0 hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.3%));
+	box-shadow: inset 0 2px 0 hsl(var(--speech-hue) var(--hat-sat) calc(var(--hat-light) + var(--pastel, 0) * 0.3%));
 	font-weight: 700;
 	letter-spacing: 0.03em;
 }
@@ -49,7 +54,7 @@ body.dark:not(.custom) {
 	color: hsl(var(--speech-hue) calc(70% - var(--pastel, 0) * 0.15%) calc(32% + var(--pastel, 0) * 0.26%));
 }
 body.dark .speech-header .top > .text {
-	color: hsl(var(--speech-hue) calc(85% - var(--pastel, 0) * 0.2%) calc(76% + var(--pastel, 0) * 0.12%));
+	color: hsl(var(--speech-hue) calc(62% - var(--pastel, 0) * 0.1%) calc(73% + var(--pastel, 0) * 0.14%));
 }
 body.dark .speech-column {
 	background-image: linear-gradient(
@@ -62,7 +67,7 @@ body.dark .speech-column {
    color from their fill. */
 .box:not(.empty) > .content:not(.root) {
 	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.09), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.09)), var(--background);
-	box-shadow: inset 3px 0 0 hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.3%));
+	box-shadow: inset 2px 0 0 hsl(var(--speech-hue) var(--hat-sat) calc(var(--hat-light) + var(--pastel, 0) * 0.3%));
 }
 .box.childFocus:not(.empty) > .content:not(.root),
 .box.activeMouse:not(.empty) > .content:not(.root):hover {
@@ -163,5 +168,62 @@ body:not(.custom) .box:not(.empty) > .content:not(.root) {
 	body .sidebar .addTab.hasSwitch {
 		gap: 8px;
 		align-items: center;
+	}
+}
+
+/* One type scale: cards and names at the base size, controls a step down,
+   column labels a step below that. */
+body.app button,
+body.app input,
+body.app select,
+body.app textarea {
+	font-family: inherit;
+}
+body.app .box .text,
+body.app .partner-board .text {
+	font-size: 0.875rem;
+	line-height: 1.4;
+}
+body.app .box .text textarea {
+	font-size: inherit;
+	line-height: inherit;
+}
+/* 16px keeps iOS from zooming in when a field is focused. */
+@media (max-width: 700px) {
+	body.app .box .text,
+	body.app .box .text textarea,
+	body.app .partner-board .text {
+		font-size: 16px;
+	}
+}
+body.app .speech-header .text {
+	font-size: 0.8rem;
+	letter-spacing: 0.06em;
+}
+body.app .sidebar .tabs button,
+body.app .sidebar .sides button {
+	font-size: 0.85rem;
+	font-weight: 500;
+}
+body.app .sidebar .tabs button.selected,
+body.app .sidebar .sides button[aria-pressed='true'] {
+	font-weight: 600;
+}
+
+/* Quiet toolbar: flat icons, thin dividers between groups. */
+body.app button.top.notification:not(:hover):not(:active) {
+	background: none;
+}
+@media (max-width: 700px) {
+	body {
+		--padding: 6px !important;
+	}
+}
+@media (max-width: 700px) {
+	body {
+		--button-size: 20px !important;
+	}
+	body.app .box-control .divider {
+		margin: 0;
 	}
 }

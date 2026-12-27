@@ -329,10 +329,10 @@
 </dialog>
 
 <style>
-	dialog { box-sizing:border-box; border:1px solid var(--background-active); background:var(--background); color:var(--text); border-radius:18px; width:min(720px, calc(100vw - 24px)); max-height:min(88dvh, 880px); padding:0; letter-spacing:.01em; }
+	dialog { box-sizing:border-box; border:1px solid var(--background-active); background:var(--background); color:var(--text); border-radius:12px; width:min(720px, calc(100vw - 24px)); max-height:min(88dvh, 880px); padding:0; letter-spacing:.01em; }
 	dialog::backdrop { background:rgba(15,18,34,.54); }
 	header { padding:16px 20px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--background); }
-	header h2 { font-size:1.5rem; font-weight:700; }
+	header h2 { font-size:1.2rem; font-weight:700; }
 	.eyebrow { margin:0 0 4px; font-size:.68rem; font-weight:700; letter-spacing:.16em; color:var(--text-accent); }
 	nav { display:flex; flex-wrap:wrap; padding:0 20px 12px; gap:6px; border-bottom:1px solid var(--background-active); }
 	.body { padding:4px 20px 20px; line-height:1.5; }
@@ -346,7 +346,7 @@
 	label { display:block; font-size:.88rem; margin:6px 0; }
 	.check { display:flex; align-items:flex-start; gap:7px; }
 	.check input { flex:none; margin-top:4px; accent-color:var(--brand); }
-	.dropzone { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:160px; margin:6px 0 0; padding:18px 14px; text-align:center; border:2px dashed var(--brand); border-radius:14px; background:var(--background); cursor:pointer; position:relative; overflow-wrap:anywhere; }
+	.dropzone { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:160px; margin:6px 0 0; padding:18px 14px; text-align:center; border:1.5px dashed var(--brand); border-radius:8px; background:var(--background); cursor:pointer; position:relative; overflow-wrap:anywhere; }
 	.dropzone svg { color:var(--text-accent); }
 	.dropzone strong { font-size:1.1rem; }
 	.dropzone span { font-size:.84rem; opacity:.75; }
@@ -355,7 +355,7 @@
 	.dropzone:focus-within { outline:3px solid var(--text-accent); outline-offset:2px; }
 	.dropzone input[type=file] { position:absolute; width:1px; height:1px; min-height:0; margin:0; padding:0; opacity:0; border:0; }
 	.swap { display:block; margin:4px auto 6px; background:transparent; font-size:.8rem; text-decoration:underline; color:var(--text); opacity:.8; }
-	.card { background:var(--background-secondary); border:1px solid var(--background-active); border-radius:11px; padding:10px 12px; margin:10px 0; }
+	.card { background:var(--background-secondary); border:1px solid var(--background-active); border-radius:8px; padding:10px 12px; margin:10px 0; }
 	.join, .row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 	.join label { flex:1 1 135px; }
 	.row + .row { margin-top:6px; }
@@ -378,7 +378,7 @@
 	.codes button { flex:none; }
 	@media (max-width:700px) {
 		/* Bottom sheet with the tabs under the thumb. */
-		dialog { width:100vw; max-width:100vw; height:92dvh; max-height:92dvh; margin:auto 0 0; border-radius:20px 20px 0 0; border-bottom:0; }
+		dialog { width:100vw; max-width:100vw; height:92dvh; max-height:92dvh; margin:auto 0 0; border-radius:12px 12px 0 0; border-bottom:0; }
 		dialog[open] { display:flex; flex-direction:column; animation:rise var(--transition-speed) ease-out; }
 		header { padding:12px 14px 8px; }
 		.body { order:2; flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:4px 14px 16px; }

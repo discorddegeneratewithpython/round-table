@@ -274,11 +274,14 @@
 
 	let showButtons: ComponentProps<Button>[];
 	let hideButtons: ComponentProps<Button>[];
+	let dividers: number[] = [];
 	function updateButtonLists() {
 		showButtons = [];
 		hideButtons = [];
+		dividers = [];
 		for (let key of Object.keys(buttonGroups)) {
 			if (buttonGroupsShow[key]) {
+				if (showButtons.length) dividers = [...dividers, showButtons.length];
 				showButtons = [...showButtons, ...buttonGroups[key]];
 			} else {
 				hideButtons = [...hideButtons, ...buttonGroups[key]];
@@ -291,7 +294,7 @@
 <!-- svelte-ignore a11y-no-static-element-interactions -->
 <!-- this isn't an actual interaction, its just preventing blur -->
 <div class="top" on:mousedown={preventBlur}>
-	<ButtonBar buttons={[...showButtons, ...hideButtons]} showCount={showButtons.length} />
+	<ButtonBar buttons={[...showButtons, ...hideButtons]} showCount={showButtons.length} {dividers} />
 </div>
 
 <style>

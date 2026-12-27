@@ -101,30 +101,35 @@
 <style>
 	.vibe {
 		display: flex;
-		gap: 6px;
+		gap: 2px;
 		position: relative;
 	}
 	.vibe > button {
-		width: 40px;
-		height: 40px;
+		width: 32px;
+		height: 32px;
 		display: grid;
 		place-items: center;
-		border: 1px solid var(--background-active);
+		padding: 0;
+		border: 0;
 		border-radius: var(--border-radius);
-		background: var(--background-indent);
+		background: none;
 		color: var(--text);
 		cursor: pointer;
 		font-size: 1.1rem;
 	}
+	.vibe > button:hover,
+	.vibe > button[aria-expanded='true'] {
+		background: var(--background-indent);
+	}
 	.dot {
-		width: 18px;
-		height: 18px;
+		width: 16px;
+		height: 16px;
 		border-radius: 50%;
 		background: linear-gradient(135deg, hsl(var(--accent-hue) 70% 48%) 50%, hsl(var(--accent-secondary-hue) 80% 55%) 50%);
 	}
 	.panel {
 		position: absolute;
-		top: 46px;
+		top: 38px;
 		left: 0;
 		z-index: 1200;
 		width: 244px;

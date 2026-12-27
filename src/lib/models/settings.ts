@@ -635,8 +635,8 @@ export const settings: Settings = new Settings({
 	},
 	padding: {
 		name: 'Padding',
-		value: 8,
-		auto: 8,
+		value: 6,
+		auto: 6,
 		type: 'slider',
 		detail: {
 			min: 0,

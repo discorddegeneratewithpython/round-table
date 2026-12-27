@@ -17,12 +17,12 @@
 <style>
 	.sides { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; min-width: 0; }
 	.choices { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-	button { flex: 1 1 auto; min-height: 34px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 10px; border: 1px solid var(--background-active); border-radius: var(--border-radius); background: var(--background-indent); color: var(--text); cursor: pointer; }
+	button { flex: 1 1 auto; min-height: 30px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 10px; border: 1px solid var(--background-active); border-radius: var(--border-radius); background: var(--background-indent); color: var(--text); cursor: pointer; }
 	button[aria-pressed='true'] { background: var(--brand); color: white; border-color: transparent; font-weight: 700; }
 	.waiting { font-size: 0.75rem; opacity: 0.75; }
 	@media (max-width: 700px) {
 		.sides { grid-column: 1 / -1; flex-direction: row; align-items: center; margin: 0; gap: 10px; }
 		.choices { flex: 1; min-width: 0; }
-		button { flex: 0 1 auto; min-height: 40px; min-width: 64px; }
+		button { flex: 0 1 auto; min-height: 34px; min-width: 56px; }
 	}
 </style>
