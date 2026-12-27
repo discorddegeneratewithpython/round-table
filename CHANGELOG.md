@@ -2,8 +2,14 @@
 
 Newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
-## December 27, 2026: after 1.4
+## December 28, 2026: 1.5 Turbo
 
+- One "+ New flow" button on the home screen. Pick the side on the new flow, any time before you write in it
+- The drive is simpler: Recent is gone (sort by Edited or Opened instead), and so is the side filter
+- "What's new" is bigger and leads with the version number
+- Phones: the home screen holds still. The header stays put and only your flows scroll, and only when they don't fit
+- Phones: tapping a text box no longer zooms the page in
+- The help center is cleaned up: grouped, searchable, easier on the eyes
 - Laptops: the ⋯ button and right-click now open a real floating menu, cards lift when you point at them, and buttons press
 - Cmd/Ctrl+K jumps to any saved flow; arrow keys walk the drive (/ still searches)
 - Flow columns stretch to use a wide screen, unless you've set your own width
@@ -83,7 +89,7 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 - Speeches can be about 20 pages now (60,000 characters)
 - Files can be 10 MB each, 25 MB a round
 
-## December 27, 2026: it's purple now
+## December 27, 2026: 1.0, it's purple now
 
 - Purple everything, a new landing page, little chairs around the place
 - Fixed up dark mode, added color pairs for aff and neg, plus pastel and gray card sliders

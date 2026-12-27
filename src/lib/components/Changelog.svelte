@@ -8,8 +8,14 @@
 		.split(/^## /m)
 		.slice(1)
 		.map((part) => {
-			const [title, ...lines] = part.split('\n');
-			return { title, items: lines.filter((l) => l.startsWith('- ')).map((l) => l.slice(2)) };
+			const [heading, ...lines] = part.split('\n');
+			// lead with the version, so it can be found at a glance
+			const [, date, name] = heading.match(/^(.*?\d{4}): (.*)$/) ?? ['', '', heading];
+			return {
+				title: name,
+				date,
+				items: lines.filter((l) => l.startsWith('- ')).map((l) => l.slice(2))
+			};
 		});
 
 	export const closePopup: () => void = () => {};
@@ -21,7 +27,10 @@
 	<div class="scroll">
 		{#each sections as section}
 			<section>
-				<div class="above"><h2>{section.title}</h2></div>
+				<div class="above">
+					<h2>{section.title}</h2>
+					<small>{section.date}</small>
+				</div>
 				<ul>
 					{#each section.items as item}<li>{item}</li>{/each}
 				</ul>
@@ -44,7 +53,7 @@
 
 	.scroll {
 		width: 100%;
-		height: 20rem;
+		height: min(70vh, 36rem);
 		overflow: auto;
 	}
 	section {
@@ -56,6 +65,13 @@
 		gap: var(--padding);
 		color: var(--text);
 		background: var(--background);
+	}
+
+	h2 {
+		margin: 0;
+	}
+	small {
+		color: var(--color-subtle);
 	}
 
 	ul {

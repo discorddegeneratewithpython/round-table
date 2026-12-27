@@ -37,6 +37,7 @@
 	} from '$lib/models/library';
 	import { downloadSelection } from '$lib/models/backup';
 	import { readVersions, addVersion, type Version } from '$lib/models/versions';
+	import { markOpened, readOpened } from '$lib/models/opened';
 	import { nodes, newNodes, sideDocText } from '$lib/models/store';
 	import { selectedFlowId, focusId } from '$lib/models/focus';
 	import { addNewFlow, replaceNodes } from '$lib/models/nodeDecorateAction';
@@ -49,11 +50,10 @@
 	const remembered = (key: string, fallback: string) =>
 		(typeof localStorage !== 'undefined' && localStorage.getItem(key)) || fallback;
 
-	let view: 'mine' | 'recent' | 'starred' | 'trash' = 'mine';
+	let view: 'mine' | 'starred' | 'trash' = 'mine';
 	let history = '';
 	let versions: Version[] = [];
 	let search = '';
-	let side = 'all';
 	let age = 'all';
 	let sort = remembered('librarySort', 'recent');
 	let layout = remembered('libraryLayout', 'grid');
@@ -118,7 +118,7 @@
 			? $openFolder
 			: null;
 	$: query = search.trim().toLowerCase();
-	$: searching = !!query || side !== 'all' || age !== 'all';
+	$: searching = !!query || age !== 'all';
 	$: all = Object.entries($savedNodesDatas).map(([key, data]) => ({
 		key,
 		data,
@@ -135,32 +135,26 @@
 					f.name.toLowerCase().includes(query)
 				);
 			if (f.gone) return false;
-			if (side !== 'all' && !f.data.flowInfos.some((i) => i.invert === (side === 'neg')))
-				return false;
 			if (new Date(f.data.modified).getTime() < since(age)) return false;
 			if (query) return `${f.name} ${textOf(f.key, f.data.modified)}`.toLowerCase().includes(query);
 			if (view === 'starred') return !!$library.stars[f.key];
-			return view === 'recent' || searching || f.at === here;
+			return searching || f.at === here;
 		})
 		.sort((a, b) =>
 			sort === 'name'
 				? a.name.localeCompare(b.name, undefined, { numeric: true })
+				: sort === 'opened'
+				? lastOpened(b) - lastOpened(a)
 				: sort === 'created'
 				? new Date(b.data.created).getTime() - new Date(a.data.created).getTime()
 				: new Date(b.data.modified).getTime() - new Date(a.data.modified).getTime()
 		);
-	$: listed =
-		view === 'recent'
-			? [...files]
-					.sort((a, b) => new Date(b.data.modified).getTime() - new Date(a.data.modified).getTime())
-					.slice(0, 20)
-			: files;
+	$: listed = files;
 	$: folders = Object.entries($library.folders)
 		.filter(([id, f]) => {
 			if (view === 'trash')
 				return !!f.trashed && !inTrash($library, f.parent) && f.name.toLowerCase().includes(query);
-			if (inTrash($library, id) || side !== 'all' || age !== 'all' || (view === 'recent' && !query))
-				return false;
+			if (inTrash($library, id) || age !== 'all') return false;
 			if (query) return f.name.toLowerCase().includes(query);
 			return view === 'starred' ? !!$library.stars[id] : f.parent === here;
 		})
@@ -213,13 +207,13 @@
 		view = 'mine';
 		openFolder.set(id);
 		search = '';
-		side = age = 'all';
+		age = 'all';
 		reset();
 	}
 	function show(which: typeof view) {
 		view = which;
 		search = '';
-		side = age = 'all';
+		age = 'all';
 		reset();
 	}
 	function enter() {
@@ -228,11 +222,15 @@
 		// the title is where typing should go
 		focusId.set(first);
 	}
+	const lastOpened = (f: { key: string; data: SavedNodesData }) =>
+		opened[f.key] ?? new Date(f.data.modified).getTime();
+	const opened = readOpened();
 	function open(key: string) {
 		// never swap away from work the browser couldn't save
 		if (key !== openKey() && !saveOpenWork()) return;
 		if (key !== openKey() || !get(nodes).root.children.length)
 			if (!loadSavedNodes(key, true)) return refreshSaved();
+		markOpened(key);
 		enter();
 	}
 	function create(which: DebateTemplateKey) {
@@ -246,6 +244,7 @@
 		saveNodes(get(nodes), '');
 		const key = openKey();
 		if (key && here) fileFlow(key, here);
+		if (key) markOpened(key);
 		enter();
 	}
 	function duplicate(key: string, name: string) {
@@ -495,8 +494,7 @@
 	<header>
 		<h1>saved flows</h1>
 		<div class="actions make">
-			<button type="button" class="neg" on:click={() => create('secondary')}>+ Neg flow</button>
-			<button type="button" class="aff" on:click={() => create('primary')}>+ Aff flow</button>
+			<button type="button" class="new" on:click={() => create('primary')}>+ New flow</button>
 			<button
 				type="button"
 				on:click={() => {
@@ -509,9 +507,6 @@
 		</div>
 		<div class="actions views" role="group" aria-label="View">
 			<button type="button" aria-pressed={view === 'mine'} on:click={() => go(here)}>Flows</button>
-			<button type="button" aria-pressed={view === 'recent'} on:click={() => show('recent')}
-				>Recent</button
-			>
 			<button type="button" aria-pressed={view === 'starred'} on:click={() => show('starred')}
 				>★ Starred</button
 			>
@@ -546,9 +541,9 @@
 				bind:this={searchBox}
 			/>
 			<select aria-label="Sort by" bind:value={sort}
-				><option value="recent">Edited</option><option value="created">Newest</option><option
-					value="name">Name</option
-				></select
+				><option value="recent">Edited</option><option value="opened">Opened</option><option
+					value="created">Newest</option
+				><option value="name">Name</option></select
 			>
 			{#if view !== 'trash'}<button
 					type="button"
@@ -556,17 +551,12 @@
 					aria-expanded={filtering}
 					on:click={() => {
 						filtering = !filtering;
-						if (!filtering) side = age = 'all';
+						if (!filtering) age = 'all';
 					}}>Filter</button
 				>{/if}
 		</div>
-		{#if view !== 'trash' && (filtering || side !== 'all' || age !== 'all')}
+		{#if view !== 'trash' && (filtering || age !== 'all')}
 			<div class="find filters">
-				<select aria-label="Side" bind:value={side}
-					><option value="all">Any side</option><option value="aff">Aff</option><option value="neg"
-						>Neg</option
-					></select
-				>
 				<select aria-label="Edited" bind:value={age}
 					><option value="all">Any time</option><option value="today">Today</option><option
 						value="week">Past week</option
@@ -835,7 +825,7 @@
 							<small
 								>{when(file.data.modified)}{file.key === openKey() && $nodes.root.children.length
 									? ' · open now'
-									: ''}{(searching || view === 'starred' || view === 'recent') && file.at
+									: ''}{(searching || view === 'starred') && file.at
 									? ` · in ${folderPath($library, file.at)}`
 									: ''}</small
 							>
@@ -1035,6 +1025,7 @@
 	h1 {
 		margin: 0;
 		line-height: 1.1em;
+		white-space: nowrap;
 	}
 	.actions,
 	nav,
@@ -1079,11 +1070,10 @@
 	button:hover {
 		border-color: var(--table-text);
 	}
-	.actions .aff {
-		color: var(--text-accent);
-	}
-	.actions .neg {
-		color: var(--text-accent-secondary);
+	.actions .new {
+		background: var(--brand);
+		color: white;
+		font-weight: 600;
 	}
 	nav button {
 		background: none;
@@ -1255,29 +1245,43 @@
 		padding: 6px 12px;
 		background: var(--background);
 	}
+	/* the header stays put and only the list scrolls, and only when it doesn't fit */
+	.view {
+		min-height: 0;
+		overscroll-behavior: contain;
+	}
+	:global(html:has(.library)),
+	:global(html:has(.library) body) {
+		overflow: hidden;
+		overscroll-behavior: none;
+	}
+	.library {
+		min-height: 0;
+		overflow: hidden;
+	}
+	header {
+		flex: none;
+	}
 	@media (max-width: 700px) {
-		.library {
-			overflow-y: auto;
-		}
-		.library {
-			overscroll-behavior: contain;
-		}
-		/* no rubber-band bounce behind the drive either */
-		:global(html:has(.library)),
-		:global(html:has(.library) body) {
-			overscroll-behavior: none;
-		}
-		.view {
-			flex: none;
-			overflow: visible;
-			padding-bottom: 12px;
-		}
 		header {
 			padding-bottom: 4px;
+		}
+		.view {
+			padding-bottom: 12px;
 		}
 		.toast {
 			position: fixed;
 			bottom: calc(12px + env(safe-area-inset-bottom));
+		}
+	}
+	/* a sideways phone has no room to pin the header, so the whole panel scrolls there */
+	@media (max-height: 520px) {
+		.library {
+			overflow-y: auto;
+		}
+		.view {
+			flex: none;
+			overflow: visible;
 		}
 	}
 	.history {
@@ -1479,6 +1483,12 @@
 			grid-column: span 2;
 			order: 3;
 		}
+		.make .new {
+			grid-column: 1 / -1;
+		}
+		.views button:first-child {
+			grid-column: span 2;
+		}
 		.make .tutorial {
 			grid-column: 4;
 			order: 1;
@@ -1652,6 +1662,7 @@
 		}
 		h1 {
 			flex: 1;
+			white-space: nowrap;
 		}
 		.views .gap {
 			display: none;

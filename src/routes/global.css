@@ -303,3 +303,12 @@ summary:focus-visible {
 	outline: 2px solid var(--brand, #7c3aed);
 	outline-offset: 1px;
 }
+
+/* iOS zooms into any field with text under 16px, so none go under it on touch screens. */
+@media (pointer: coarse) {
+	html body input,
+	html body textarea,
+	html body select {
+		font-size: max(16px, 1em) !important;
+	}
+}

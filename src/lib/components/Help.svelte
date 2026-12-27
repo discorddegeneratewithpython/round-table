@@ -29,7 +29,7 @@
 		[
 			'How do I start flowing?',
 			[
-				'Tap **aff** or **neg** on the left to make a flow. **first / second** swaps who speaks first.',
+				'Tap **+ New flow** on the home screen, then pick a side. Inside a flow, **aff** and **neg** on the left add more.',
 				'Type in a box. Enter adds a box below, Shift+Enter adds a response in the next column.',
 				'Want a different format? Pick your debate style in **Settings** (the gear).'
 			]
@@ -112,22 +112,48 @@
 		['Is there AI?', ['Not right now. It is switched off.']]
 	];
 	const parts = (line: string) => line.split('**');
+
+	// where each group starts in the list above
+	const groups = [
+		{ name: 'The basics', from: 0, to: 4 },
+		{ name: 'Rounds with other people', from: 4, to: 7 },
+		{ name: 'Speeches and timers', from: 7, to: 9 },
+		{ name: 'Your flows and the app', from: 9, to: questions.length }
+	];
+	let search = '';
+	$: wanted = search.trim().toLowerCase();
+	$: shown = groups
+		.map((g) => ({
+			name: g.name,
+			items: questions
+				.slice(g.from, g.to)
+				.filter(([q, a]) => !wanted || [q, ...a].join(' ').toLowerCase().includes(wanted))
+		}))
+		.filter((g) => g.items.length);
 </script>
 
 <div class="top customScrollbar">
-	<div class="questions">
-		{#each questions as [question, answer]}
-			<details>
-				<summary>{question}</summary>
-				{#each answer as line}
-					<p>
-						{#each parts(line) as part, i}{#if i % 2}<strong>{part}</strong
-								>{:else}{part}{/if}{/each}
-					</p>
-				{/each}
-			</details>
-		{/each}
-	</div>
+	<input type="search" bind:value={search} placeholder="Search help" aria-label="Search help" />
+	{#each shown as group (group.name)}
+		<h2>{group.name}</h2>
+		<div class="group">
+			{#each group.items as [question, answer] (question)}
+				<details>
+					<summary>{question}</summary>
+					<div class="answer">
+						{#each answer as line}
+							<p>
+								{#each parts(line) as part, i}{#if i % 2}<strong>{part}</strong
+										>{:else}{part}{/if}{/each}
+							</p>
+						{/each}
+					</div>
+				</details>
+			{/each}
+		</div>
+	{:else}
+		<p class="none">Nothing about that yet.</p>
+	{/each}
 	<section class="palette-plain">
 		<ul>
 			<Button
@@ -171,33 +197,94 @@
 		max-height: min(calc(100dvh - var(--padding) * 4), 680px);
 		box-sizing: border-box;
 		overflow: auto;
-		padding: calc(var(--button-size, 40px) + var(--padding)) var(--padding) var(--padding);
+		padding: calc(var(--button-size, 40px) + var(--padding) + 8px) var(--padding) var(--padding);
 	}
-	details {
-		border-bottom: 1px solid var(--background-active);
+	input {
+		display: block;
+		width: 100%;
+		box-sizing: border-box;
+		font: inherit;
+		font-size: 1rem;
+		color: var(--text);
+		background: var(--background-indent);
+		border: 1px solid transparent;
+		border-radius: 10px;
+		padding: 10px 14px;
+	}
+	input:focus {
+		border-color: var(--table-text);
+		outline: none;
+	}
+	h2 {
+		margin: 18px 4px 6px;
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--table-text);
+	}
+	.group {
+		background: var(--background-indent);
+		border-radius: 12px;
+		overflow: hidden;
+	}
+	details + details {
+		border-top: 1px solid var(--background-active);
 	}
 	summary {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 12px;
+		list-style: none;
 		cursor: pointer;
-		padding: 12px 4px;
-		font-weight: 600;
+		padding: 12px 14px;
+		font-size: 0.95rem;
+		font-weight: 500;
 		line-height: 1.35;
 	}
-	summary:hover {
-		background: var(--background-indent);
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	summary::after {
+		content: '';
+		flex: none;
+		width: 7px;
+		height: 7px;
+		border-right: 2px solid var(--text-weak);
+		border-bottom: 2px solid var(--text-weak);
+		rotate: -45deg;
+		transition: rotate 0.12s;
+	}
+	details[open] summary::after {
+		rotate: 45deg;
+	}
+	summary:hover,
+	details[open] summary {
+		color: var(--table-text);
+	}
+	.answer {
+		padding: 0 14px 6px;
 	}
 	p {
-		margin: 0 4px 10px;
-		line-height: 1.5;
-		font-size: 0.92rem;
+		margin: 0 0 8px;
+		line-height: 1.55;
+		font-size: 0.9rem;
+		color: var(--text-weak);
+	}
+	p strong {
+		color: var(--text);
+	}
+	.none {
+		margin: 18px 4px;
 	}
 	section {
-		margin-top: var(--padding);
+		margin-top: 16px;
 		border-radius: var(--border-radius);
-		padding: var(--padding-small);
 	}
 	ul {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
 		gap: var(--padding-small);
 		margin: 0;
 		padding: 0;

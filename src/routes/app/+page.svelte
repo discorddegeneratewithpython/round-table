@@ -7,6 +7,7 @@
 		unsetFlowKey,
 		saveOpenWork,
 		openKey,
+		saveNodes,
 		refreshSaved,
 		importFlow
 	} from '$lib/models/autoSave';
@@ -34,6 +35,7 @@
 		activeMouse,
 		analyticRequest,
 		flowsChange,
+		newNodes,
 		nodes,
 		pendingAction,
 		sideDocText
@@ -108,6 +110,29 @@
 		roundDesk.generateFor($analyticRequest);
 		$analyticRequest = null;
 	}
+	// A brand new flow starts on the first side and can be switched until something is written.
+	$: current = $selectedFlowId ? $nodes[$selectedFlowId] : undefined;
+	$: flowInvert = current?.value.tag === 'flow' && current.value.invert;
+	$: untouched =
+		current?.value.tag === 'flow' &&
+		$pendingAction?.ownerId !== $selectedFlowId &&
+		$nodes.root.children.length === 1 &&
+		Object.entries($nodes).every(([id, n]) => id === 'root' || !n.value.content?.trim());
+	$: sides = (untouched ? (['primary', 'secondary'] as const) : []).flatMap((which) => {
+		const style = getDebateStyleFlow(which);
+		return style ? [{ which, name: style.name, invert: style.invert }] : [];
+	});
+	function pickSide(which: 'primary' | 'secondary') {
+		const style = getDebateStyleFlow(which);
+		if (!style || style.invert === flowInvert) return;
+		replaceNodes(newNodes());
+		addNewFlow(0, style, false);
+		saveNodes($nodes, $sideDocText);
+		const first = $nodes.root.children[0];
+		$selectedFlowId = first;
+		$focusId = first;
+	}
+
 	$: unsavedChanges = $nodes.root.children.length > 0;
 
 	onMount(() => {
@@ -722,8 +747,19 @@
 		{:else if !atHome}
 			{#if $selectedFlowId != null && $nodes[$selectedFlowId]}
 				{#key $selectedFlowId}
-					<div class="title">
+					<div class="title" class:picking={untouched}>
 						<Title flowId={$selectedFlowId} deleteSelf={() => deleteFlowAndFocus()} />
+						{#if untouched}
+							<div class="side-pick" role="group" aria-label="Side">
+								{#each sides as s}
+									<button
+										type="button"
+										aria-pressed={s.invert === flowInvert}
+										on:click={() => pickSide(s.which)}>{s.name}</button
+									>
+								{/each}
+							</div>
+						{/if}
 					</div>
 					<div class="box-control">
 						<BoxControl flowId={$selectedFlowId} />
@@ -1118,6 +1154,37 @@
 			width: 100%;
 			height: 100%;
 		}
+	}
+	.title.picking {
+		display: flex;
+		gap: var(--gap);
+		min-width: 0;
+	}
+	.title.picking > :global(:first-child) {
+		flex: 1;
+		min-width: 0;
+	}
+	.side-pick {
+		display: flex;
+		gap: 2px;
+		flex: none;
+		align-items: stretch;
+	}
+	.side-pick button {
+		font: inherit;
+		font-weight: 600;
+		font-size: 0.85rem;
+		min-width: 46px;
+		padding: 0 10px;
+		cursor: pointer;
+		color: var(--text);
+		background: var(--background);
+		border: 1px solid transparent;
+		border-radius: var(--border-radius);
+	}
+	.side-pick button[aria-pressed='true'] {
+		border-color: var(--table-text);
+		color: var(--table-text);
 	}
 	/* the drive has its own new-flow buttons, so the sidebar's pair steps back on home */
 	@media (min-width: 701px) {

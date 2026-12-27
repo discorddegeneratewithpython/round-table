@@ -526,7 +526,7 @@ test('saved flows are never auto-deleted, and a full browser says so', async ({ 
 		localStorage.setItem('savedFlows', JSON.stringify(index));
 	});
 	await page.goto(BASE + '/app');
-	await page.getByRole('button', { name: '+ Aff flow' }).click();
+	await page.getByRole('button', { name: '+ New flow' }).click();
 	await page.locator('.flow textarea').first().click();
 	await page.locator('textarea:focus').fill('flow number 31');
 	const count = () =>
@@ -1100,7 +1100,7 @@ test('the home screen files flows into folders without losing any', async ({ pag
 	await lib.getByRole('button', { name: 'Make a copy' }).click();
 	await expect(lib.getByRole('group', { name: 'Flow Quarterfinal (copy)' })).toBeVisible();
 	// a new flow lands in this folder and leaves the others alone
-	await lib.getByRole('button', { name: '+ Aff flow' }).click();
+	await lib.getByRole('button', { name: '+ New flow' }).click();
 	await page.keyboard.type('Second set');
 	await page.keyboard.press('Enter');
 	await home.click();

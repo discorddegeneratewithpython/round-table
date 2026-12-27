@@ -7,6 +7,7 @@
 	import { nodes } from '$lib/models/store';
 	import { selectedFlowId, focusId } from '$lib/models/focus';
 	import { viewing } from '$lib/models/partnerView';
+	import { markOpened } from '$lib/models/opened';
 
 	export let close: () => void;
 
@@ -33,6 +34,7 @@
 		if (key !== openKey() && !saveOpenWork()) return;
 		if (key !== openKey() || !get(nodes).root.children.length)
 			if (!loadSavedNodes(key, true)) return close();
+		markOpened(key);
 		viewing.set(null);
 		const first = get(nodes).root.children[0] ?? null;
 		selectedFlowId.set(first);
