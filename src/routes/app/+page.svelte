@@ -420,10 +420,6 @@
 				<Timers />
 			</div>
 		</div>
-		{#if $viewing || $nodes.root.children.length > 0}
-			<!-- a quiet logo in the corner of the flow board -->
-			<div class="watermark"><TableMark size={64} /></div>
-		{/if}
 		{#if $viewing}
 			<div class="title their-title">
 				<div class="their-name">
@@ -526,7 +522,6 @@
 		padding-bottom: calc(var(--view-height) * 0.6);
 	}
 
-	.watermark { grid-area: flow; align-self: end; justify-self: end; margin: 0 14px 14px 0; z-index: 1; opacity: 0.16; pointer-events: none; }
 	.their-title { grid-column: 2 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; padding: 0 var(--padding); min-width: 0; }
 	.their-name { display: flex; flex-direction: column; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 	.their-name span { font-size: 0.75rem; opacity: 0.7; }

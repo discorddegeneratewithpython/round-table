@@ -2,6 +2,10 @@
 
 Newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 27, 2026: after 1.1
+
+- Took the table watermark off the flow board
+
 ## December 27, 2026: 1.1, send the actual file
 
 - Speech drop reads PDFs now, along with .docx
