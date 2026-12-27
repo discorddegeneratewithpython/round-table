@@ -4,18 +4,18 @@
 
 	let timeline: anime.AnimeTimelineInstance;
 
-	let petalsEl: HTMLElement;
-	let bud: HTMLElement;
+	let chairsEl: HTMLElement;
+	let table: HTMLElement;
 
 	onMount(() => {
 		// let height = addedResponse.clientHeight;
 		timeline = anime.timeline({
 			loop: true
 		});
-		let petals = Array.from(petalsEl.children);
-		petals.reverse();
+		let chairs = Array.from(chairsEl.children);
+		chairs.reverse();
 		timeline.add({
-			targets: petals,
+			targets: chairs,
 			easing: 'easeOutBack',
 			delay: anime.stagger(100),
 			scale: [0, 1],
@@ -23,7 +23,7 @@
 		});
 		timeline.add(
 			{
-				targets: bud,
+				targets: table,
 				easing: 'easeOutBack',
 				scale: [0, 1],
 				duration: 1000
@@ -33,15 +33,15 @@
 		timeline.add({ duration: 8000 });
 		// undo animation
 		timeline.add({
-			targets: bud,
+			targets: table,
 			easing: 'easeInSine',
 			scale: [1, 0],
 			duration: 1000
 		});
-		petals.reverse();
+		chairs.reverse();
 		timeline.add(
 			{
-				targets: petals,
+				targets: chairs,
 				easing: 'easeInSine',
 				delay: anime.stagger(100),
 				scale: [1, 0],
@@ -60,19 +60,21 @@
 	}
 </script>
 
-<div class="top" class:hover role="img">
-	<div class="petals" bind:this={petalsEl}>
-		<div class="petal" style="transform: rotate(0deg)" />
-		<div class="petal" style="transform: rotate(72deg)" />
-		<div class="petal" style="transform: rotate(144deg)" />
-		<div class="petal" style="transform: rotate(216deg)" />
-		<div class="petal" style="transform: rotate(288deg)" />
+<div class="top" class:hover role="img" aria-label="A purple round table">
+	<div class="chairs" bind:this={chairsEl}>
+		{#each [0, 45, 90, 135, 180, 225, 270, 315] as angle}
+			<div class="seat" style="transform: rotate({angle}deg)"><div class="chair" /></div>
+		{/each}
 	</div>
-	<div class="bud" bind:this={bud} />
+	<div class="table" bind:this={table}><div class="top-surface" /></div>
 </div>
 
 <style>
 	.top {
+		--wood: hsl(266, 52%, 58%);
+		--wood-dark: hsl(266, 48%, 50%);
+		--rim: hsl(266, 50%, 42%);
+		--chair: hsl(266, 45%, 68%);
 		width: 0;
 		height: 0;
 		transform-origin: 0 0;
@@ -83,6 +85,12 @@
 		transition: scale var(--transition-speed) ease-in-out;
 		pointer-events: none;
 	}
+	:global(body.dark) .top {
+		--wood: hsl(266, 42%, 42%);
+		--wood-dark: hsl(266, 42%, 36%);
+		--rim: hsl(266, 45%, 56%);
+		--chair: hsl(266, 35%, 32%);
+	}
 	@keyframes rotate {
 		from {
 			rotate: 0deg;
@@ -92,36 +100,38 @@
 		}
 	}
 	.top.hover {
-		scale: 1.1;
+		scale: 1.06;
 	}
 
-	.petal {
-		width: 8rem;
-		height: 17rem;
-		border-radius: 1rem;
-		/* box-shadow: 0 0 10px var(--text) inset; */
-		transform-origin: 0% 0%;
+	.chairs,
+	.seat,
+	.table {
 		position: absolute;
 		top: 0;
 		left: 0;
-		background-color: var(--background-accent-active);
-		transition: background-color var(--transition-speed) ease-in-out;
+		width: 0;
+		height: 0;
+		transform-origin: 0 0;
 	}
-
-	.petals {
+	.chair {
 		position: absolute;
+		width: 4.6rem;
+		height: 2rem;
+		left: -2.3rem;
+		top: -12rem;
+		border-radius: 1.4rem 1.4rem 0.5rem 0.5rem;
+		background: var(--chair);
 	}
-	.bud {
-		--size: 18rem;
+	.top-surface {
+		--size: 19.4rem;
+		position: absolute;
 		width: var(--size);
 		height: var(--size);
-		border-radius: 50%;
-		position: absolute;
 		top: calc(-0.5 * var(--size));
 		left: calc(-0.5 * var(--size));
-		background-color: var(--background-accent-secondary-active);
-		transition: background-color var(--transition-speed) ease-in-out;
-		border: var(--gap) solid var(--background-back);
+		border-radius: 50%;
 		box-sizing: border-box;
+		border: 0.45rem solid var(--rim);
+		background: repeating-conic-gradient(var(--wood) 0deg 45deg, var(--wood-dark) 45deg 90deg);
 	}
 </style>

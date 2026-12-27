@@ -225,7 +225,7 @@
 </script>
 
 <dialog bind:this={dialog} aria-labelledby="round-title">
-	<header><div><p class="eyebrow">FLOWER / ROUND TOOLS</p><h2 id="round-title">Round Desk</h2></div><button class="quiet" type="button" on:click={() => dialog.close()}>Close</button></header>
+	<header><div><p class="eyebrow">ROUND TABLE</p><h2 id="round-title">Round Desk</h2></div><button class="quiet" type="button" on:click={() => dialog.close()}>Close</button></header>
 	<nav aria-label="Round tools">
 		<button class:active={tab === 'room'} on:click={() => tab = 'room'}>Speech drop</button>
 		<button class:active={tab === 'partner'} on:click={() => tab = 'partner'}>Partner flow</button>

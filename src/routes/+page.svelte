@@ -8,7 +8,7 @@
 	import SettingsScene from '$lib/components/scenes/SettingsScene.svelte';
 	import SharingScene from '$lib/components/scenes/SharingScene.svelte';
 
-	import Flower from '$lib/components/scenes/Flower.svelte';
+	import RoundTable from '$lib/components/scenes/RoundTable.svelte';
 
 	let hover = false;
 </script>
@@ -17,12 +17,12 @@
 	<article>
 		<section class="title">
 			<div class="words">
-				<h1>Flower</h1>
+				<h1>Round Table</h1>
 				<p>An easier way to flow.</p>
 				<p>A better way to debate.</p>
 			</div>
 			<a href="./app" class="flowerholder">
-				<Flower {hover} />
+				<RoundTable {hover} />
 				<button
 					on:mouseenter={() => (hover = true)}
 					on:mouseover={() => (hover = true)}
@@ -121,7 +121,7 @@
 		justify-content: space-between;
 		padding: 3rem;
 		width: 100%;
-		height: 30rem;
+		min-height: 30rem;
 		border-radius: var(--border-radius);
 		box-sizing: border-box;
 	}
@@ -155,6 +155,7 @@
 	h1 {
 		font-size: 5rem;
 		font-weight: var(--font-weight-bold);
+		white-space: nowrap;
 	}
 
 	a {
@@ -183,6 +184,20 @@
 		border-radius: calc(var(--border-radius));
 		background: transparent;
 		gap: 1rem;
+	}
+	/* the gray "Try it" disc in the middle of the table */
+	.flowerholder button.tryit {
+		width: 13rem;
+		height: 13rem;
+		padding: 0;
+		justify-content: center;
+		white-space: nowrap;
+		border-radius: 50%;
+		background: hsl(220, 8%, 84%);
+		cursor: pointer;
+	}
+	:global(body.dark) .flowerholder button.tryit {
+		background: hsl(220, 7%, 30%);
 	}
 
 	section.benefits {
@@ -240,12 +255,24 @@
 			font-size: 2rem;
 		}
 		article {
+			padding-top: 2rem;
 			width: calc(100vw - 2rem);
 		}
+		.words h1 {
+			padding-bottom: 1rem;
+		}
+		.words p {
+			line-height: 2.25rem;
+		}
+
+		.flowerholder {
+			margin: 3.5rem 0 3rem;
+		}
+
 		section.title {
 			flex-direction: column;
 			padding: 1rem;
-			gap: 3rem;
+			gap: 2rem;
 		}
 
 		section.tryagain {
