@@ -4,6 +4,8 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.3
 
+- On phones the drive buttons now line up in even rows
+- Fixed "500 Internal Error" from Try it on a page left open across an update: Try it now loads fresh, and a failed load fixes itself
 - On phones, the ⋯ options and version history now slide up as a sheet, like a regular app
 - Version history for every flow (restore an older one, or copy it), a Recent view, and uploading several files at once
 - The drive learned more tricks: Trash with restore and undo, starred, select several at once, move folders, folder colors, search inside your flows, filter by side or date, details, list view, download a folder, and right-click and keyboard shortcuts

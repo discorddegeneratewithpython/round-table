@@ -12,6 +12,14 @@ export default {
 			url.protocol = 'https:';
 			return Response.redirect(url.toString(), 301);
 		}
+		// A missing built file must never be remembered: the header for real ones says "keep for a year".
+		if (pathname.startsWith('/_rt/immutable/')) {
+			const file = await env.ASSETS.fetch(request);
+			return file.status === 404 ? new Response(null, { status: 404, headers: { 'cache-control': 'no-store' } }) : file;
+		}
+		// Tabs from before the move to /_rt ask here whether there's a new version. Saying yes makes them load fresh.
+		if (pathname === '/_app/version.json') return Response.json({ version: 'moved' }, { headers: { 'cache-control': 'no-store' } });
+		if (pathname.startsWith('/_app/')) return new Response(null, { status: 404, headers: { 'cache-control': 'no-store' } });
 		const api = pathname.startsWith('/api/');
 		// /down is a preview of the page; MAINTENANCE=on puts it up for everyone.
 		if (env.MAINTENANCE === 'on') return downResponse(api);

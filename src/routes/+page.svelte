@@ -26,7 +26,7 @@
 				<p>An easier way to flow.</p>
 				<p>A better way to debate.</p>
 			</div>
-			<a href="./app" class="flowerholder">
+			<a href="./app" class="flowerholder" data-sveltekit-reload>
 				<RoundTable {hover} />
 				<button
 					on:mouseenter={() => (hover = true)}
@@ -96,6 +96,7 @@
 		</section>
 		<a
 			href="./app"
+			data-sveltekit-reload
 			on:mouseenter={() => (hoverBottom = true)}
 			on:mouseleave={() => (hoverBottom = false)}
 			on:focus={() => (hoverBottom = true)}

@@ -27,9 +27,9 @@ sw.addEventListener('install', (event) => {
 sw.addEventListener('activate', (event) => {
 	event.waitUntil(
 		(async () => {
-			// The version before this one stays, for tabs that are still running it.
+			// The last few versions stay, for tabs that are still running it.
 			const old = (await caches.keys()).filter((k) => k.startsWith('round-table-') && k !== CACHE);
-			await Promise.all(old.slice(0, -1).map((k) => caches.delete(k)));
+			await Promise.all(old.slice(0, -3).map((k) => caches.delete(k)));
 			await sw.clients.claim();
 		})()
 	);

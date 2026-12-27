@@ -372,12 +372,12 @@
 	{#if menu}<button type="button" class="backdrop" tabindex="-1" aria-label="Close options" on:click|stopPropagation={() => (menu = history = details = '')} />{/if}
 	<header>
 		<h1>saved flows</h1>
-		<div class="actions">
+		<div class="actions make">
 			<button type="button" class="neg" on:click={() => create('secondary')}>+ Neg flow</button>
 			<button type="button" class="aff" on:click={() => create('primary')}>+ Aff flow</button>
 			<button type="button" on:click={() => { show('mine'); startNaming('new', ''); }}>+ Folder</button>
 			<button type="button" on:click={upload}>Upload</button>
-			<button type="button" on:click={tutorial}>Tutorial</button>
+			<button type="button" class="tutorial" on:click={tutorial}>Tutorial</button>
 		</div>
 		<div class="actions views" role="group" aria-label="View">
 			<button type="button" aria-pressed={view === 'mine'} on:click={() => go(here)}>Flows</button>
@@ -385,13 +385,13 @@
 			<button type="button" aria-pressed={view === 'starred'} on:click={() => show('starred')}>★ Starred</button>
 			<button type="button" aria-pressed={view === 'trash'} on:click={() => show('trash')}>Trash</button>
 			<span class="gap" />
-			<button type="button" aria-pressed={selecting} on:click={() => { selecting = !selecting; picked = []; menu = ''; }}>Select</button>
-			<button type="button" on:click={() => (layout = layout === 'grid' ? 'list' : 'grid')}>{layout === 'grid' ? 'List view' : 'Grid view'}</button>
+			<button type="button" class="tool" aria-pressed={selecting} on:click={() => { selecting = !selecting; picked = []; menu = ''; }}>Select</button>
+			<button type="button" class="tool" aria-label={layout === 'grid' ? 'List view' : 'Grid view'} on:click={() => (layout = layout === 'grid' ? 'list' : 'grid')}>{layout === 'grid' ? 'List' : 'Grid'}<span class="wide"> view</span></button>
 		</div>
 		<div class="find">
 			<input type="search" aria-label="Search flows" placeholder="Search names and what's inside" bind:value={search} bind:this={searchBox} />
-			<select aria-label="Sort by" bind:value={sort}><option value="recent">Last edited</option><option value="created">Newest</option><option value="name">Name</option></select>
-			{#if view !== 'trash'}<button type="button" aria-expanded={filtering} on:click={() => { filtering = !filtering; if (!filtering) side = age = 'all'; }}>Filter</button>{/if}
+			<select aria-label="Sort by" bind:value={sort}><option value="recent">Edited</option><option value="created">Newest</option><option value="name">Name</option></select>
+			{#if view !== 'trash'}<button type="button" class="filter" aria-expanded={filtering} on:click={() => { filtering = !filtering; if (!filtering) side = age = 'all'; }}>Filter</button>{/if}
 		</div>
 		{#if view !== 'trash' && (filtering || side !== 'all' || age !== 'all')}
 			<div class="find filters">
@@ -639,6 +639,28 @@
 		.version span.narrow { display: inline; flex: none; min-width: 0; }
 		.version button { flex: none; border-radius: 999px; padding: 7px 14px; font-size: 0.9rem; color: var(--table-text); }
 		dl { font-size: 0.95rem; gap: 8px 14px; margin: 14px 4px; }
+	}
+	/* phones: every control sits on one four-column grid */
+	@media (max-width: 700px) {
+		header { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+		header > * { grid-column: 1 / -1; order: 8; margin: 0; }
+		header > h1 { grid-column: 1 / 4; order: 1; align-self: center; }
+		.make, .views, header > .find:not(.filters) { display: contents; }
+		header button, header select, header input { width: 100%; min-width: 0; height: 44px; padding: 0 4px; white-space: nowrap; text-align: center; }
+		.make button { grid-column: span 2; order: 3; }
+		.make .tutorial { grid-column: 4; order: 1; height: 36px; background: none; color: var(--table-text); }
+		.views button { order: 4; }
+		.views .gap { display: none; }
+		.find input[type='search'] { grid-column: 1 / -1; order: 5; text-align: left; padding: 0 12px; }
+		.find select[aria-label='Sort by'] { order: 6; text-align-last: center; }
+		.find .filter { order: 6; }
+		.views .tool { order: 6; }
+		.tool .wide { display: none; }
+		.filters { order: 7; }
+		.filters select { flex: 1; }
+		.bulk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.bulk strong { align-self: center; }
+		.bulk button, .bulk select { width: 100%; height: 44px; }
 	}
 	@keyframes rise { from { transform: translateY(100%); } }
 	@media (prefers-reduced-motion: reduce) { .menu { animation: none !important; } }
