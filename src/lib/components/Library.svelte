@@ -10,6 +10,8 @@
 		copySaved,
 		saveNodes,
 		refreshSaved,
+		restoreVersion,
+		importFlow,
 		type SavedNodesData
 	} from '$lib/models/autoSave';
 	import {
@@ -34,6 +36,7 @@
 		type Library
 	} from '$lib/models/library';
 	import { downloadSelection } from '$lib/models/backup';
+	import { readVersions, addVersion, type Version } from '$lib/models/versions';
 	import { nodes, newNodes, sideDocText } from '$lib/models/store';
 	import { selectedFlowId, focusId } from '$lib/models/focus';
 	import { addNewFlow, replaceNodes } from '$lib/models/nodeDecorateAction';
@@ -46,7 +49,10 @@
 	const remembered = (key: string, fallback: string) =>
 		(typeof localStorage !== 'undefined' && localStorage.getItem(key)) || fallback;
 
-	let view: 'mine' | 'starred' | 'trash' = 'mine';
+	let view: 'mine' | 'recent' | 'starred' | 'trash' = 'mine';
+	// whose version history is open
+	let history = '';
+	let versions: Version[] = [];
 	let search = '';
 	let side = 'all';
 	let age = 'all';
@@ -119,7 +125,7 @@
 			// a search looks everywhere, not just in this folder
 			if (query) return `${f.name} ${textOf(f.key, f.data.modified)}`.toLowerCase().includes(query);
 			if (view === 'starred') return !!$library.stars[f.key];
-			return searching || f.at === here;
+			return view === 'recent' || searching || f.at === here;
 		})
 		.sort((a, b) =>
 			sort === 'name'
@@ -128,10 +134,11 @@
 					? new Date(b.data.created).getTime() - new Date(a.data.created).getTime()
 					: new Date(b.data.modified).getTime() - new Date(a.data.modified).getTime()
 		);
+	$: listed = view === 'recent' ? [...files].sort((a, b) => new Date(b.data.modified).getTime() - new Date(a.data.modified).getTime()).slice(0, 20) : files;
 	$: folders = Object.entries($library.folders)
 		.filter(([id, f]) => {
 			if (view === 'trash') return !!f.trashed && !inTrash($library, f.parent) && f.name.toLowerCase().includes(query);
-			if (inTrash($library, id) || side !== 'all' || age !== 'all') return false;
+			if (inTrash($library, id) || side !== 'all' || age !== 'all' || (view === 'recent' && !query)) return false;
 			if (query) return f.name.toLowerCase().includes(query);
 			return view === 'starred' ? !!$library.stars[id] : f.parent === here;
 		})
@@ -147,7 +154,7 @@
 		return steps;
 	})();
 	// only what is on screen can stay picked
-	$: shown = [...folders.map(([id]) => id), ...files.map((f) => f.key)];
+	$: shown = [...folders.map(([id]) => id), ...listed.map((f) => f.key)];
 	$: chosen = picked.filter((id) => shown.includes(id));
 	$: used = all.reduce((n, f) => n + (typeof localStorage === 'undefined' ? 0 : (localStorage.getItem(f.key)?.length ?? 0)), 0);
 	const count = (l: Library, id: string, list: { at: string | null; gone: boolean }[]) =>
@@ -163,7 +170,7 @@
 	const size = (chars: number) => (chars < 1024 ? `${chars} B` : chars < 1048576 ? `${Math.round(chars / 1024)} KB` : `${(chars / 1048576).toFixed(1)} MB`);
 
 	function reset() {
-		menu = naming = details = '';
+		menu = naming = details = history = '';
 		picked = [];
 		selecting = false;
 	}
@@ -212,6 +219,30 @@
 		renameFlow(copy, `${name} (copy)`);
 		fileFlow(copy, $library.place[key] ?? null);
 		menu = '';
+	}
+	function showHistory(key: string) {
+		history = history === key ? '' : key;
+		details = '';
+		if (history && saveOpenWork()) versions = readVersions(key);
+	}
+	function saveVersion(key: string) {
+		if (!saveOpenWork()) return;
+		const data = localStorage.getItem(key);
+		if (data) addVersion(key, data, true);
+		versions = readVersions(key);
+	}
+	function restore(key: string, at: string) {
+		if (!saveOpenWork() || !restoreVersion(key, at)) return;
+		versions = readVersions(key);
+		done = { text: 'Restored. What you had is now the top version.', undo: () => restoreVersion(key, versions[0].at) };
+		reset();
+	}
+	function copyVersion(key: string, name: string, data: string) {
+		const copy = importFlow(data);
+		if (!copy) return;
+		renameFlow(copy, `${name} (old version)`);
+		fileFlow(copy, $library.place[key] ?? null);
+		reset();
 	}
 	// the board must not keep saving into something that was just thrown out
 	function letGo(gone: (key: string) => boolean) {
@@ -349,6 +380,7 @@
 		</div>
 		<div class="actions views" role="group" aria-label="View">
 			<button type="button" aria-pressed={view === 'mine'} on:click={() => go(here)}>Flows</button>
+			<button type="button" aria-pressed={view === 'recent'} on:click={() => show('recent')}>Recent</button>
 			<button type="button" aria-pressed={view === 'starred'} on:click={() => show('starred')}>★ Starred</button>
 			<button type="button" aria-pressed={view === 'trash'} on:click={() => show('trash')}>Trash</button>
 			<span class="gap" />
@@ -446,7 +478,7 @@
 				{/if}
 			</div>
 		{/each}
-		{#each files as file (file.key)}
+		{#each listed as file (file.key)}
 			<div class="card" class:chosen={chosen.includes(file.key)} data-id={file.key} role="group" aria-label="Flow {file.name}" draggable={view !== 'trash' && naming !== file.key} on:dragstart={(e) => drag(e, file.key)} on:contextmenu={(e) => context(e, file.key)}>
 				{#if naming === file.key}
 					<form on:submit|preventDefault={saveName}><input aria-label="New name" bind:value={typed} use:focus /><button type="submit">Save</button></form>
@@ -455,7 +487,7 @@
 						{#if selecting}<input type="checkbox" aria-label="Select {file.name}" checked={chosen.includes(file.key)} on:change={() => toggle(file.key)} />{/if}
 						<button type="button" class="main" on:click={() => (selecting ? toggle(file.key) : view === 'trash' ? (menu = file.key) : open(file.key))}>
 							<strong>{file.name}{#if $library.stars[file.key]} <span class="star" aria-label="Starred">★</span>{/if}</strong>
-							<small>{when(file.data.modified)}{file.key === openKey() && $nodes.root.children.length ? ' · open now' : ''}{(searching || view === 'starred') && file.at ? ` · in ${folderPath($library, file.at)}` : ''}</small>
+							<small>{when(file.data.modified)}{file.key === openKey() && $nodes.root.children.length ? ' · open now' : ''}{(searching || view === 'starred' || view === 'recent') && file.at ? ` · in ${folderPath($library, file.at)}` : ''}</small>
 							{#if query && !file.name.toLowerCase().includes(query)}<small class="excerpt">{excerpt(textOf(file.key, file.data.modified), query)}</small>{/if}
 							<span class="tabs">{#each file.data.flowInfos.slice(0, 6) as info}<span class:palette-accent={!info.invert} class:palette-accent-secondary={info.invert}>{info.content.trim() || (info.invert ? 'Neg' : 'Aff')}</span>{/each}{#if file.data.flowInfos.length > 6}<span>+{file.data.flowInfos.length - 6}</span>{/if}</span>
 						</button>
@@ -477,8 +509,19 @@
 								</label>
 								<button type="button" on:click={() => duplicate(file.key, file.name)}>Make a copy</button>
 								<button type="button" on:click={() => download([file.key])}>Download</button>
-								<button type="button" aria-expanded={details === file.key} on:click={() => (details = details ? '' : file.key)}>Details</button>
+								<button type="button" aria-expanded={details === file.key} on:click={() => { details = details ? '' : file.key; history = ''; }}>Details</button>
+								<button type="button" aria-expanded={history === file.key} on:click={() => showHistory(file.key)}>Version history</button>
 								<button type="button" on:click={() => trash([file.key])}>Move to trash</button>
+								{#if history === file.key}
+									<div class="history" role="group" aria-label="Versions of {file.name}">
+										<button type="button" on:click={() => saveVersion(file.key)}>Save a version now</button>
+										{#each versions as version (version.at)}
+											<div class="version"><span>{new Date(version.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span><button type="button" on:click={() => restore(file.key, version.at)}>Restore</button><button type="button" on:click={() => copyVersion(file.key, file.name, version.data)}>Make a copy of this</button></div>
+										{:else}
+											<small>No older versions yet. One is kept as you edit, about every 10 minutes.</small>
+										{/each}
+									</div>
+								{/if}
 								{#if details === file.key}
 									<dl>
 										<dt>Where</dt><dd>{folderPath($library, file.at) || 'My flows'}</dd>
@@ -494,8 +537,8 @@
 				{/if}
 			</div>
 		{/each}
-		{#if !folders.length && !files.length && naming !== 'new'}
-			<p class="empty">{searching ? 'Nothing matches that.' : view === 'trash' ? 'Trash is empty.' : view === 'starred' ? 'Nothing starred yet. Use ⋯ on a flow or folder.' : 'This folder is empty.'}</p>
+		{#if !folders.length && !listed.length && naming !== 'new'}
+			<p class="empty">{searching ? 'Nothing matches that.' : view === 'trash' ? 'Trash is empty.' : view === 'recent' ? 'No flows yet.' : view === 'starred' ? 'Nothing starred yet. Use ⋯ on a flow or folder.' : 'This folder is empty.'}</p>
 		{/if}
 		<p class="note">{view === 'trash' ? 'Trash keeps things until you delete them for good.' : 'Kept in this browser until you delete them. Clearing site data erases them, so download the ones that matter.'} Flows use {size(used)} of about 5 MB.</p>
 	</div>
@@ -562,6 +605,9 @@
 		header { padding-bottom: 4px; }
 		.toast { position: fixed; bottom: calc(12px + env(safe-area-inset-bottom)); }
 	}
+	.history { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+	.version { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.85rem; }
+	.version span { flex: 1; min-width: 8em; }
 	.empty, .note { grid-column: 1 / -1; color: var(--text-weak); margin: 4px 0; }
 	.note { font-size: 0.8rem; }
 </style>

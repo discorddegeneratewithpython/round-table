@@ -4,6 +4,7 @@ import { writable, derived } from "svelte/store";
 import { getJson, loadNodes, downloadString } from "./file";
 import { getNode, isNodesWorthSaving, type Nodes } from "./node";
 import { replaceNodes } from "./nodeDecorateAction";
+import { addVersion, dropVersions, dropAllVersions, readVersions } from "./versions";
 
 let flowKey: NodeKey | null = null;
 const savedNodesDatasMut: Writable<SavedNodesDatas> = writable(
@@ -206,6 +207,7 @@ export function deleteNodes(key: NodeKey) {
 	savedNodesDatasMut.set(getSavedNodesDatas());
 
 	localStorage.removeItem(key);
+	dropVersions(key);
 	if (Object.hasOwn($savedNodesDatasMut, key)) {
 		delete $savedNodesDatasMut[key];
 		savedNodesDatasMut.set($savedNodesDatasMut);
@@ -249,9 +251,20 @@ export function saveNodes(nodes: Nodes, sideDocText: string) {
 			}),
 		},
 	};
-	try {
+	const before = isNew || unchanged ? null : localStorage.getItem(key);
+	if (before) addVersion(key, before);
+	const write = () => {
 		localStorage.setItem(key, data);
 		localStorage.setItem("savedFlows", JSON.stringify(index));
+	};
+	try {
+		try {
+			write();
+		} catch {
+			// old versions are the first thing to give up for room
+			dropAllVersions();
+			write();
+		}
 	} catch {
 		if (isNew) localStorage.removeItem(key);
 		storageWarning.set(
@@ -272,6 +285,62 @@ export function saveNodes(nodes: Nodes, sideDocText: string) {
 
 export const fileName = (name: string) =>
 	`${name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "flow"}.json`;
+
+// Puts an earlier state back. What was there becomes a version too, so this can
+// be undone.
+export function restoreVersion(key: NodeKey, at: string) {
+	const version = readVersions(key).find((v) => v.at === at);
+	const current = localStorage.getItem(key);
+	const index = getSavedNodesDatas();
+	if (!version || !current || !index[key]) return false;
+	try {
+		const { nodes } = loadNodes(JSON.parse(version.data));
+		addVersion(key, current, true);
+		localStorage.setItem(key, version.data);
+		index[key] = {
+			...index[key],
+			modified: new Date().toISOString(),
+			flowInfos: nodes.root.children.map((id) => {
+				const value = getNode(nodes, id).unwrap().value;
+				return { content: value.content, invert: value.invert };
+			}),
+		};
+		localStorage.setItem("savedFlows", JSON.stringify(index));
+	} catch {
+		return false;
+	}
+	savedNodesDatasMut.set(index);
+	// the board is showing what was just replaced
+	if (flowKey === key) loadSavedNodes(key, true);
+	return true;
+}
+
+// Files a flow from a file without putting it on the board.
+export function importFlow(data: string) {
+	const { nodes, sideDocText } = loadNodes(JSON.parse(data));
+	const key = newNodeKey();
+	const now = new Date().toISOString();
+	const index: SavedNodesDatas = {
+		...getSavedNodesDatas(),
+		[key]: {
+			created: now,
+			modified: now,
+			flowInfos: nodes.root.children.map((id) => {
+				const value = getNode(nodes, id).unwrap().value;
+				return { content: value.content, invert: value.invert };
+			}),
+		},
+	};
+	try {
+		localStorage.setItem(key, getJson(nodes, sideDocText));
+		localStorage.setItem("savedFlows", JSON.stringify(index));
+	} catch {
+		localStorage.removeItem(key);
+		return null;
+	}
+	savedNodesDatasMut.set(index);
+	return key;
+}
 
 export function downloadSavedNodes(key: NodeKey, name = "") {
 	const raw = localStorage.getItem(key);

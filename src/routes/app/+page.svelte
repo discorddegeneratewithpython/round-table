@@ -1,6 +1,6 @@
 <script lang="ts">
 	let online = true;
-	import { keepOpenWork, restoreOpenWork, storageWarning, unsetFlowKey, saveOpenWork, openKey, refreshSaved } from '$lib/models/autoSave';
+	import { keepOpenWork, restoreOpenWork, storageWarning, unsetFlowKey, saveOpenWork, openKey, refreshSaved, importFlow } from '$lib/models/autoSave';
 	import { openFolder, fileFlow, renameFlow, refreshLibrary } from '$lib/models/library';
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
 	import Flow from '$lib/components/Flow.svelte';
@@ -346,6 +346,8 @@
 		if (file == undefined) {
 			return;
 		}
+		const files = [...(e.dataTransfer?.files ?? [])];
+		if (files.length > 1) return void uploadMany(files);
 
 		let reader: FileReader = new FileReader();
 		reader.onload = function (fileLoadedEvent) {
@@ -368,6 +370,11 @@
 	function readUpload() {
 		const fileInput = document.getElementById('uploadId') as HTMLInputElement;
 		if (!fileInput?.files?.length) return;
+		if (fileInput.files.length > 1) {
+			const files = [...fileInput.files];
+			fileInput.value = '';
+			return void uploadMany(files);
+		}
 		const file = fileInput.files[0];
 
 		let reader: FileReader = new FileReader();
@@ -383,6 +390,34 @@
 
 	function preventDefault(e: { preventDefault: () => void }) {
 		e.preventDefault();
+	}
+
+	// Several files at once go straight into the folder on screen.
+	async function uploadMany(files: File[]) {
+		let added = 0;
+		for (const file of files) {
+			try {
+				const text = await file.text();
+				const data = JSON.parse(text);
+				if (data?.isBackup) {
+					added += restoreEverything(data);
+					refreshSaved();
+				} else {
+					const key = importFlow(text);
+					if (!key) continue;
+					if ($openFolder) fileFlow(key, $openFolder);
+					const name = typeof data.name === 'string' ? data.name : file.name.replace(/\.json$/i, '');
+					if (name !== 'flow') renameFlow(key, name.slice(0, 80));
+					added++;
+				}
+			} catch {
+				// not a flow: counted as skipped
+			}
+		}
+		const skipped = files.length - added;
+		openTopPopup(Message, 'File Message', {
+			message: `Added ${added} flow${added === 1 ? '' : 's'}${skipped > 0 ? `, skipped ${skipped} that didn't read as flows` : ''}.`
+		});
 	}
 
 	async function handleUpload(data: string) {
@@ -490,7 +525,7 @@
 	on:drop={readUploadDragged}
 />
 <main class:activeMouse class:presenting={$presenting} class="palette-plain">
-	<input id="uploadId" type="file" hidden on:change={readUpload} />
+	<input id="uploadId" type="file" multiple hidden on:change={readUpload} />
 	{#if !online}
 		<div class="offline-note" role="status">Offline. Your flow still saves on this device.</div>
 	{/if}
