@@ -5,7 +5,7 @@
 	import { newBoxId, newFlowId } from '$lib/models/node';
 	import { doActionBundle, type ActionBundle } from '$lib/models/nodeAction';
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
-	import { askPrep, documentText, BLOCK_LIMITS, warmReaders, NeedsReload, SPEECH_FILE, makeOutline, splitBlocks, summarize, type Note } from '$lib/models/roundPrep';
+	import { askPrep, documentText, BLOCK_LIMITS, warmReaders, NeedsReload, SPEECH_FILE, splitBlocks, summarize, type Note } from '$lib/models/roundPrep';
 
 	import { boardsOf, inTeam, myName, outbox, partnerKey, partners as boardPartners, viewing, type Board, type Edit } from '$lib/models/partnerView';
 	import { applyPartnerEdits } from '$lib/models/partnerEdits';
@@ -38,6 +38,8 @@
 	let preflow = '', preflowDoc = '';
 	let analyticsText = '', analyticsTarget = '';
 	import { verbatimCards, spokenCard, wordCount } from '$lib/models/verbatim';
+	import SpeechOrder from './SpeechOrder.svelte';
+	import { answersOf, syncItems, composeSpeech, type Answer, type Card, type Item } from '$lib/models/speechOrder';
 	let reading = false, blockSearch = '';
 	// Verbatim files mark their own cards and the words to read; see verbatim.ts
 	let verbatim = typeof localStorage === 'undefined' || localStorage.getItem('rt-verbatim') !== 'off';
@@ -58,11 +60,34 @@
 	$: if ($viewing && !partners.some((p) => p.boards && partnerKey(p) === $viewing?.key)) viewing.set(null);
 	$: notes = summarize($nodes);
 	$: scoped = notes.filter((n) => n.prep === 'extend' || n.prep === 'read');
-	$: localOutline = makeOutline(notes, blocks, selected);
+	// The speech in reading order. Ticked cards land under the answer they back.
+	let speech: Item[] = [], removed = new Set<string>(), cardTarget = '';
+	$: answers = answersOf($nodes);
+	$: cards = [...selected].filter((i) => blocks[i] !== undefined).map((i) => ({ key: `b:${blockName}:${i}`, index: i, text: blocks[i], section: cardInfo[i]?.where }));
+	$: refresh(answers, cards, removed);
+	function refresh(a: Answer[], c: Card[], hidden: Set<string>) {
+		speech = syncItems(speech, a, c, hidden, cardTarget);
+	}
+	function resort() {
+		const wording = new Map(speech.map((i) => [i.key, i]));
+		const lines = speech.filter((i) => i.kind === 'line');
+		speech = [...syncItems([], answers, cards, removed, '').map((i) => wording.get(i.key) ?? i), ...lines];
+	}
+	function addLine() {
+		speech = [...speech, { key: `l:${crypto.randomUUID()}`, kind: 'line', source: '', text: '' }];
+		draft = '';
+	}
+	function removeItem(item: Item) {
+		if (item.kind === 'card' && item.index !== undefined) toggleBlock(item.index);
+		else if (item.kind === 'line') speech = speech.filter((i) => i.key !== item.key);
+		else removed = new Set([...removed, item.key]);
+		draft = '';
+	}
+	$: localOutline = composeSpeech(speech);
 	// A real block file runs to thousands of blocks, too many to put on screen at once.
 	$: matches = blocks.map((_, i) => i).filter((i) => !blockSearch.trim() || (cardInfo[i]?.search ?? blocks[i].toLowerCase()).includes(blockSearch.trim().toLowerCase()));
 	// headings and the (AR): labels in the outline are not said out loud
-	$: speechWords = wordCount((draft || localOutline).replace(/^SPEECH DRAFT.*$|^READ SELECTED BLOCKS$|^• (Read|Extend) \([^)]*\):|\(nothing highlighted in this card\)/gm, ''));
+	$: speechWords = wordCount((draft || localOutline).replace(/^SPEECH DRAFT.*$|^▸ CARD$|^Extend:|\(nothing highlighted in this card\)/gm, ''));
 	const clock = (minutes: number) => `${Math.floor(minutes)}:${String(Math.round((minutes % 1) * 60) % 60).padStart(2, '0')}`;
 	$: shown = [...new Set([...selected, ...matches.slice(0, 40)])].sort((a, b) => a - b);
 
@@ -438,6 +463,8 @@
 		<div class="card"><strong>{scoped.length} flow note{scoped.length === 1 ? '' : 's'} selected</strong><label class="check"><input type="checkbox" bind:checked={verbatim} on:change={setVerbatim} /> Verbatim formatting (.docx): use its cards and highlighting</label><label>Upload a block file (PDF, .docx, .txt or .md)<input type="file" accept=".pdf,.docx,.txt,.md" on:change={(e) => loadFile(e, 'blocks')} /></label>
 		{#if blockName}<small>{blockName}.{#if !cardInfo.length} Blank lines or lines of three dashes separate blocks.{/if}</small>{/if}
 		{#if blockNote}<p class="muted" role="status">{blockNote}</p>{/if}
+		{#if blocks.length && answers.length}<label>Put the next ticked card under
+			<select bind:value={cardTarget}><option value="">Best match</option>{#each answers as a (a.key)}<option value={a.key}>{a.text.slice(0, 70)}</option>{/each}<option value="end">The end</option></select></label>{/if}
 		{#if cardInfo.length && blocks.length <= 200}<div class="row"><button type="button" on:click={() => { selected = new Set(cardInfo.flatMap((c, i) => (c.read ? [i] : []))); draft = ''; }}>Tick every highlighted card</button><button type="button" on:click={() => { selected = new Set(); draft = ''; }}>Untick all</button></div>{/if}
 		{#if reading}<p class="muted" role="status">Reading the file. A long one takes a little while.</p>{/if}
 		{#if blocks.length > 40}
@@ -447,8 +474,15 @@
 		{#each shown as i (i)}
 			<label class="check block"><input type="checkbox" checked={selected.has(i)} on:change={() => toggleBlock(i)} /> <span>{#if cardInfo[i]}<small>{cardInfo[i].where}{cardInfo[i].where ? ' · ' : ''}{cardInfo[i].read ? `${cardInfo[i].read} words read` : cardInfo[i].analytic ? 'analytic' : 'nothing highlighted'}</small><br />{/if}{blocks[i].length > 600 ? blocks[i].slice(0, 600) + '…' : blocks[i]}</span></label>
 		{/each}</div>
-		{#if localOutline}
-			<div class="card"><h3>{draft ? 'AI speech draft' : 'Local speech outline'}</h3><textarea aria-label="Speech draft" rows="10" value={draft || localOutline} readonly></textarea><p class="muted">About {speechWords.toLocaleString()} words to say. {clock(speechWords / 150)} at a slow 150 a minute, {clock(speechWords / 200)} at a quick 200.</p><div class="row"><button on:click={() => copy(draft || localOutline)}>Copy draft</button><button on:click={() => save(new Blob([draft || localOutline], { type: 'text/plain' }), 'speech-draft.txt')}>Download draft</button><button disabled={aiBusy || !access || !aiAllowed} class="primary" on:click={generateSpeech}>Generate AI speech</button></div></div>
+		{#if localOutline || speech.length}
+			<div class="card"><h3>{draft ? 'AI speech draft' : 'Your speech, in reading order'}</h3>
+				{#if !draft}
+					<p class="muted">Drag ⠿ or use the arrows to reorder. Type in any box to change the wording.</p>
+					<SpeechOrder bind:items={speech} on:remove={(e) => removeItem(e.detail)} />
+					<div class="row"><button type="button" on:click={addLine}>Add a line</button><button type="button" on:click={resort}>Re-sort by flow</button>{#if removed.size}<button type="button" on:click={() => (removed = new Set())}>Put back {removed.size} removed</button>{/if}</div>
+					<h3>Full draft</h3>
+				{/if}
+				<textarea aria-label="Speech draft" rows="10" value={draft || localOutline} readonly></textarea><p class="muted">About {speechWords.toLocaleString()} words to say. {clock(speechWords / 150)} at a slow 150 a minute, {clock(speechWords / 200)} at a quick 200.</p><div class="row"><button on:click={() => copy(draft || localOutline)}>Copy draft</button><button on:click={() => save(new Blob([draft || localOutline], { type: 'text/plain' }), 'speech-draft.txt')}>Download draft</button><button disabled={aiBusy || !access || !aiAllowed} class="primary" on:click={generateSpeech}>Generate AI speech</button></div></div>
 		{/if}
 		{#if prepError}<p class="error" role="alert">{prepError}</p>{/if}
 	{:else}
@@ -488,6 +522,7 @@
 	input:not([type=checkbox]), textarea { display:block; box-sizing:border-box; width:100%; padding:7px 9px; border:1px solid var(--background-active); border-radius:7px; color:var(--text); background:var(--background); margin:3px 0 7px; }
 	textarea { resize:vertical; }
 	label { display:block; font-size:.88rem; margin:6px 0; }
+	select { display:block; box-sizing:border-box; width:100%; padding:7px 9px; border:1px solid var(--background-active); border-radius:7px; color:var(--text); background:var(--background); margin:3px 0 7px; }
 	.check { display:flex; align-items:flex-start; gap:7px; }
 	.check input { flex:none; margin-top:4px; accent-color:var(--brand); }
 	.dropzone { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:160px; margin:6px 0 0; padding:18px 14px; text-align:center; border:1.5px dashed var(--brand); border-radius:8px; background:var(--background); cursor:pointer; position:relative; overflow-wrap:anywhere; }

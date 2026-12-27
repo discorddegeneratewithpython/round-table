@@ -49,7 +49,8 @@ export function toCards(paragraphs: Paragraph[]): Card[] {
 			tag: card.tag,
 			cite: cite ? shortCite(cite.text, spoken(cite.read)) : '',
 			read,
-			analytic: !read && !cite && words(rest) <= 120 ? rest : null,
+			// Anything with a link or a bracketed source note is evidence, never an analytic.
+			analytic: !read && !cite && words(rest) <= 120 && !/https?:\/\/|^\[/m.test(rest) ? rest : null,
 			full: [card.tag, cite?.text ?? '', ...body.map((p) => p.text)].join('\n')
 		});
 		card = null;
@@ -126,6 +127,10 @@ export async function verbatimCards(file: File) {
 	return toCards(paragraphs);
 }
 
-// What goes into the speech for one card.
+// What goes into the speech for one card: the tag and cite, to be read slowly,
+// then a marker, then only the highlighted words.
+export const CARD_MARK = '▸ CARD';
 export const spokenCard = (c: Card) =>
-	[c.tag, c.cite, c.analytic ?? (c.read || '(nothing highlighted in this card)')].filter(Boolean).join('\n');
+	[c.tag, c.cite, ...(c.analytic !== null ? [c.analytic] : [CARD_MARK, c.read || '(nothing highlighted in this card)'])]
+		.filter(Boolean)
+		.join('\n');

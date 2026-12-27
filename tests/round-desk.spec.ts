@@ -629,7 +629,7 @@ test('a folder backup is written, and a download of everything can be opened aga
 	await expect.poll(() => page.evaluate(() => localStorage.getItem('savedFlows'))).toContain('Backed up');
 });
 
-test('a Verbatim block file is read by its cards and highlighting', async ({ page }) => {
+async function blockFile() {
 	const { default: JSZip } = await import('jszip');
 	const style = (id: number) => `<w:style w:type="paragraph" w:styleId="Heading${id}"><w:name w:val="heading ${id}"/></w:style>`;
 	const run = (text: string, lit = false) => `<w:r>${lit ? '<w:rPr><w:highlight w:val="cyan"/></w:rPr>' : ''}<w:t xml:space="preserve">${text}</w:t></w:r>`;
@@ -647,13 +647,17 @@ test('a Verbatim block file is read by its cards and highlighting', async ({ pag
 		para(run('Costs were ') + run('half as high', true) + run(' per rider.')),
 		para(run('No link: the plan is narrow.'), 4)
 	].join('')}</w:body></w:document>`);
+	return { name: 'blocks.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: await zip.generateAsync({ type: 'nodebuffer' }) };
+}
+
+test('a Verbatim block file is read by its cards and highlighting', async ({ page }) => {
 	await page.goto(BASE + '/app');
 	await page.getByRole('button', { name: 'Round Table' }).click();
 	await page.getByRole('button', { name: 'Speech builder' }).click();
-	await page.getByLabel(/Upload a block file/).setInputFiles({ name: 'blocks.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: await zip.generateAsync({ type: 'nodebuffer' }) });
+	await page.getByLabel(/Upload a block file/).setInputFiles(await blockFile());
 	await expect(page.getByText('Read as Verbatim: 3 cards.')).toBeVisible();
 	await page.getByRole('button', { name: 'Tick every highlighted card' }).click();
-	await expect(page.getByLabel('Speech draft')).toHaveValue(/Trains cut traffic\nRivera 25\nridership rose roads cleared\n\nBuses are cheaper\nOkafor 24\nhalf as high/);
+	await expect(page.getByLabel('Speech draft')).toHaveValue(/Trains cut traffic\nRivera 25\n▸ CARD\nridership rose roads cleared\n\nBuses are cheaper\nOkafor 24\n▸ CARD\nhalf as high/);
 	// an analytic has no evidence under it: the tag is the whole thing
 	await page.getByLabel(/No link/).check();
 	await expect(page.getByLabel('Speech draft')).toHaveValue(/No link: the plan is narrow\./);
@@ -661,4 +665,45 @@ test('a Verbatim block file is read by its cards and highlighting', async ({ pag
 	const download = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Download draft' }).click();
 	expect((await download).suggestedFilename()).toMatch(/\.txt$/);
+});
+
+test('cards sit under the answer they back, and the order and wording are mine to change', async ({ page }) => {
+	await page.goto(BASE + '/app');
+	await page.locator('button.palette-accent-secondary').filter({ hasText: /neg/i }).first().click();
+	await page.keyboard.type('Their case');
+	await page.keyboard.press('Enter');
+	const answers = ['Ridership proves trains work', 'Buses cost far less per rider'];
+	for (const [i, text] of answers.entries()) {
+		if (i) await page.keyboard.press('Enter');
+		await page.keyboard.type(text);
+		await page.waitForTimeout(150);
+	}
+	for (const text of answers) {
+		const at = await page.locator('textarea').evaluateAll((all, v) => all.findIndex((t) => (t as HTMLTextAreaElement).value === v), text);
+		await page.locator('textarea').nth(at).click({ button: 'right' });
+		await page.getByRole('button', { name: 'Read in speech' }).click();
+	}
+	await page.getByRole('button', { name: 'Round Table' }).click();
+	await page.getByRole('button', { name: 'Speech builder' }).click();
+	await page.getByLabel(/Upload a block file/).setInputFiles(await blockFile());
+	await page.getByRole('button', { name: 'Tick every highlighted card' }).click();
+	const draft = page.getByRole('textbox', { name: 'Speech draft' });
+	await expect(draft).toHaveValue(/Ridership proves trains work\n\nTrains cut traffic[^]*▸ CARD\nridership rose roads cleared\n\nBuses cost far less per rider\n\nBuses are cheaper/);
+	await expect(draft).not.toHaveValue(/EVIDENCE|SELECTED BLOCKS|A long study/);
+	await page.getByLabel('Answer 1 text').fill('First, ridership.');
+	// drag the second answer's card to the top
+	const grip = page.getByRole('button', { name: 'Drag Card 4' });
+	await grip.scrollIntoViewIfNeeded();
+	await page.setViewportSize({ width: 1280, height: 1100 });
+	const from = (await grip.boundingBox())!;
+	const top = (await page.getByRole('list', { name: 'Speech order' }).locator('li').first().boundingBox())!;
+	await page.mouse.move(from.x + 8, from.y + 8);
+	await page.mouse.down();
+	await page.mouse.move(from.x + 8, top.y + 5, { steps: 25 });
+	await page.mouse.up();
+	await expect(draft).toHaveValue(/review before reading\n\nBuses are cheaper[^]*First, ridership\./);
+	await page.getByRole('button', { name: 'Move Card 1 down' }).click();
+	await expect(draft).toHaveValue(/review before reading\n\nFirst, ridership\.\n\nBuses are cheaper/);
+	await page.getByRole('button', { name: 'Remove Card 2' }).click();
+	await expect(draft).not.toHaveValue(/Buses are cheaper/);
 });

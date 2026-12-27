@@ -31,17 +31,6 @@ export function splitBlocks(input: string) {
 	return input.replace(/\r/g, '').trim().split(/\n[ \t]*\n+|\n[ \t]*-{3,}[ \t]*\n/).map(x => x.trim()).filter(Boolean);
 }
 
-export function makeOutline(notes: Note[], blocks: string[], selected: Set<number>) {
-	const sections = ['SPEECH DRAFT | review before reading'];
-	for (const tab of new Set(notes.map(n => n.tab))) {
-		const entries = notes.filter(n => n.tab === tab && (n.prep === 'read' || n.prep === 'extend'));
-		if (entries.length) sections.push(`${tab.toUpperCase()}\n${entries.map(n => `• ${n.prep === 'extend' ? 'Extend' : 'Read'} (${n.speech}): ${n.text}`).join('\n')}`);
-	}
-	const chosen = blocks.filter((_, i) => selected.has(i));
-	if (chosen.length) sections.push('READ SELECTED BLOCKS\n' + chosen.join('\n\n'));
-	return sections.length < 2 ? '' : sections.join('\n\n');
-}
-
 export const SPEECH_FILE = /\.(pdf|docx|txt|md)$/i;
 
 // A browser remembers a failed download of code until the page is reloaded.
