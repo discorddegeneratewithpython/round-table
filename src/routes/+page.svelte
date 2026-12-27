@@ -45,7 +45,7 @@
 			/>
 			<Benefit
 				title="Optimal Organization"
-				detail="Organize and rearrange your flow sheets quickly with with color-coded and renamable tabs. "
+				detail="Organize and rearrange your flow sheets quickly with color-coded and renamable tabs. "
 				component={TabScene}
 			/>
 			<Benefit
@@ -55,7 +55,7 @@
 			/>
 			<Benefit
 				title="Fabulous Files"
-				detail="Convert your flow to a Excel file with the click of a button, or save it as JSON file to edit later."
+				detail="Convert your flow to an Excel file with the click of a button, or save it as JSON file to edit later."
 				component={ConvertScene}
 			/>
 			<Benefit
@@ -64,7 +64,7 @@
 				component={KeyboardScene}
 			/>
 			<Benefit
-				title="Percise Personalization"
+				title="Precise Personalization"
 				detail="Change the color theme, font, accent colors, spacing, and more to customize your flow."
 				component={SettingsScene}
 			/>
