@@ -1,6 +1,6 @@
 <script lang="ts">
 	import './global.css';
-	import '@fontsource-variable/inter';
+	import './fonts.css';
 	import './overhaul.css';
 	import { settings } from '$lib/models/settings';
 	import { popups, closePopup, openPopup, type Popup as PopupType } from '$lib/models/popup';
@@ -25,6 +25,8 @@
 		document.body.classList.add('dark');
 	}
 	settings.init();
+	// iOS only shows a button's pressed look once something is listening for touches.
+	document.addEventListener('touchstart', () => {}, { passive: true });
 	// The browser bar and the status bar follow whatever the page background is.
 	const paintBar = () =>
 		document

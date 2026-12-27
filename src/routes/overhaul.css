@@ -292,3 +292,35 @@ body.app .partner-board {
 		min-width: 40px !important;
 	}
 }
+
+/* Feels native: a button gives the instant a finger lands, and screens ease in. */
+@media (hover: none) {
+	body.app button {
+		transition-property: background, color, opacity, scale;
+		transition-duration: 0.12s;
+	}
+	body.app button:active:not(:disabled) {
+		scale: 0.96;
+		opacity: 0.85;
+		transition: none;
+	}
+}
+@keyframes screen-in {
+	from {
+		opacity: 0;
+		translate: 0 8px;
+	}
+}
+@keyframes fade-in {
+	from {
+		opacity: 0.3;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	body.app .library {
+		animation: screen-in 0.18s ease-out;
+	}
+	body.app main > .grid .flow {
+		animation: fade-in 0.14s ease-out;
+	}
+}

@@ -19,7 +19,7 @@
 	import { base } from '$app/paths';
 	import { openPopup, openTopPopup } from '$lib/models/popup';
 	import type { FlowId, Nodes } from '$lib/models/node';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import { activeMouse, analyticRequest, flowsChange, nodes, pendingAction, sideDocText } from '$lib/models/store';
 	import { createKeyDownHandler } from '$lib/models/key';
 	import Prelude from '$lib/components/Prelude.svelte';
@@ -29,7 +29,7 @@
 	import Shortcuts from '$lib/components/Shortcuts.svelte';
 	import { settings } from '$lib/models/settings';
 	import SideDoc from '$lib/components/SideDoc.svelte';
-	import RoundDesk from '$lib/components/RoundDesk.svelte';
+	import type RoundDesk from '$lib/components/RoundDesk.svelte';
 	import VibePicker from '$lib/components/VibePicker.svelte';
 	import { history } from '$lib/models/history';
 	import { focusId, lastFocusIds, selectedFlowId } from '$lib/models/focus';
@@ -47,6 +47,18 @@
 	import { partners, viewing, partnerKey, outbox, previewEdits, sendEdit, type Edit } from '$lib/models/partnerView';
 
 	let roundDesk: RoundDesk;
+	// The round desk is half of the app's own code. The board paints first and it follows right behind.
+	let Desk: typeof RoundDesk;
+	const loadDesk = () =>
+		import('$lib/components/RoundDesk.svelte').then((m) => (Desk = m.default)).catch(() => null);
+	onMount(() => {
+		void loadDesk();
+	});
+	async function openDesk() {
+		if (!roundDesk && !(await loadDesk())) return window.alert("Couldn't load the Round Table panel. Reload the page and try again.");
+		await tick();
+		roundDesk.open();
+	}
 	let partnerTab = 0;
 	$: watching = $viewing ? $partners.find((p) => partnerKey(p) === $viewing?.key) : undefined;
 	// Their flow as it will look once my waiting changes reach their device.
@@ -591,7 +603,7 @@
 				/>
 			</div>
 			<div class="tools">
-				<button class="round-desk" type="button" on:click={() => roundDesk.open()} aria-label="Round Table"><span>Round Table</span><img src="{base}/favicon.png?v=3" alt="" width="34" height="34" /></button>
+				<button class="round-desk" type="button" on:click={openDesk} aria-label="Round Table"><span>Round Table</span><img src="{base}/favicon.png?v=3" alt="" width="34" height="34" /></button>
 				<VibePicker />
 			</div>
 			<button class="home" type="button" aria-label="Home" class:current={atHome} on:click={goHome}><Icon name="home" /><span>Home</span></button>
@@ -658,7 +670,7 @@
 		{/if}
 	</div>
 </main>
-<RoundDesk bind:this={roundDesk} />
+{#if Desk}<svelte:component this={Desk} bind:this={roundDesk} />{/if}
 
 <style>
 	.tools { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:2px 0 8px; }

@@ -2,6 +2,11 @@
 
 Newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 27, 2026: after 1.4
+
+- Much quicker to open: the spreadsheet export and the Round Table panel now load after the board (or when you ask), and fonts and icons are lighter
+- Feels more like an app: buttons give under your finger, screens ease in, and animations are twice as quick (Settings, Transition duration, if you liked them slow)
+
 ## December 27, 2026: 1.4, hyperdrive
 
 - Phones: the drive no longer scrolls when everything already fits

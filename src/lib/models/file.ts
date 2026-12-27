@@ -1,4 +1,4 @@
-import { Workbook, type Buffer } from "exceljs";
+import type { Workbook, Buffer } from "exceljs";
 import {
 	type BoxId,
 	type FlowId,
@@ -162,8 +162,11 @@ function addSideDocToXlsxWorbook(wb: Workbook, sideDocText: string) {
 	colA.alignment = { wrapText: true, vertical: "top" };
 }
 
-export function downloadXlsx(nodes: Nodes, sideDocText: string) {
-	const wb: Workbook = new Workbook();
+export async function downloadXlsx(nodes: Nodes, sideDocText: string) {
+	// The spreadsheet library is most of the app's weight, so it only loads when asked for.
+	const excel = await import("exceljs").catch(() => null);
+	if (!excel) return window.alert("Couldn't load the spreadsheet export. Reload the page and try again.");
+	const wb: Workbook = new (excel.Workbook ?? (excel as any).default.Workbook)();
 
 	let unnamedIterator = 1;
 	for (const flowId of nodes.root.children) {

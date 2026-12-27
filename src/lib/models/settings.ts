@@ -541,8 +541,8 @@ export const settings: Settings = new Settings({
 	transitionSpeed: {
 		name: 'Transition duration',
 		type: 'slider',
-		value: 300,
-		auto: 300,
+		value: 150,
+		auto: 150,
 		detail: {
 			min: 0,
 			max: 1000,
