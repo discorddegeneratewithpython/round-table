@@ -38,10 +38,10 @@ body.dark:not(.custom) {
 	--scrollbar-thumb: hsl(228 12% 32%);
 }
 
-/* Speech columns: the header carries the color, the column a wash. The Pastel
-   slider changes only these two, turning them into soft pale fills. */
+/* Speech columns: a colored cap on top. Header and column stay their natural
+   gray until the Pastel slider fills them with a soft color. */
 .speech-header {
-	box-shadow: inset 0 3px 0 hsl(var(--speech-hue) var(--speech-sat) calc(48% + var(--pastel, 0) * 0.3%));
+	box-shadow: inset 0 3px 0 hsl(var(--speech-hue) var(--speech-sat) 50%);
 	background-image: linear-gradient(
 		hsl(var(--speech-hue) 75% 80% / calc(var(--pastel, 0) * 0.0075)),
 		hsl(var(--speech-hue) 75% 80% / calc(var(--pastel, 0) * 0.0075))
@@ -54,8 +54,8 @@ body.dark:not(.custom) {
 }
 .speech-column {
 	background-image: linear-gradient(
-		hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.3%) / calc(0.045 + var(--pastel, 0) * 0.0033)),
-		hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.3%) / calc(0.015 + var(--pastel, 0) * 0.0028))
+		hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.3%) / calc(var(--pastel, 0) * 0.0038)),
+		hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.3%) / calc(var(--pastel, 0) * 0.0029))
 	);
 }
 body.dark .speech-header {
@@ -69,8 +69,8 @@ body.dark .speech-header .top > .text {
 }
 body.dark .speech-column {
 	background-image: linear-gradient(
-		hsl(var(--speech-hue) 60% calc(50% + var(--pastel, 0) * 0.28%) / calc(0.045 + var(--pastel, 0) * 0.0012)),
-		hsl(var(--speech-hue) 60% calc(50% + var(--pastel, 0) * 0.28%) / calc(0.015 + var(--pastel, 0) * 0.0011))
+		hsl(var(--speech-hue) 60% calc(50% + var(--pastel, 0) * 0.28%) / calc(var(--pastel, 0) * 0.00165)),
+		hsl(var(--speech-hue) 60% calc(50% + var(--pastel, 0) * 0.28%) / calc(var(--pastel, 0) * 0.00125))
 	);
 }
 
@@ -94,16 +94,16 @@ body.dark .box.focus:not(.empty) > .content:not(.root) {
 }
 /* Light mode boxes keep their own near-white fill, whatever the column behind them does. */
 body:not(.dark):not(.custom) .box:not(.empty) > .content:not(.root) {
-	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.035), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.035)),
+	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09)),
 		var(--background);
 }
 body:not(.dark):not(.custom) .box.childFocus:not(.empty) > .content:not(.root),
 body:not(.dark):not(.custom) .box.activeMouse:not(.empty) > .content:not(.root):hover {
-	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09)),
+	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.14), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.14)),
 		var(--background);
 }
 body:not(.dark):not(.custom) .box.focus:not(.empty) > .content:not(.root) {
-	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.16), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.16)),
+	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.19), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.19)),
 		var(--background);
 }
 .box > .content:not(.root) > .barcontainer > .text {
