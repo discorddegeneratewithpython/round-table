@@ -38,46 +38,30 @@ body.dark:not(.custom) {
 	--scrollbar-thumb: hsl(228 12% 32%);
 }
 
-/* Speech columns: a colored cap on top. Header and column stay their natural
-   gray until the Pastel slider fills them with a soft color. */
+/* Speech columns stay their natural gray. The Pastel slider softens only the
+   "hats" (the column cap and each card's side stripe) and the AC/NC labels. */
 .speech-header {
-	box-shadow: inset 0 3px 0 hsl(var(--speech-hue) var(--speech-sat) 50%);
-	background-image: linear-gradient(
-		hsl(var(--speech-hue) 75% 80% / calc(var(--pastel, 0) * 0.0075)),
-		hsl(var(--speech-hue) 75% 80% / calc(var(--pastel, 0) * 0.0075))
-	) !important;
+	box-shadow: inset 0 3px 0 hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.3%));
 	font-weight: 700;
 	letter-spacing: 0.03em;
 }
 .speech-header .top > .text {
-	color: hsl(var(--speech-hue) 70% calc(32% - var(--pastel, 0) * 0.08%));
-}
-.speech-column {
-	background-image: linear-gradient(
-		hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.3%) / calc(var(--pastel, 0) * 0.0038)),
-		hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.3%) / calc(var(--pastel, 0) * 0.0029))
-	);
-}
-body.dark .speech-header {
-	background-image: linear-gradient(
-		hsl(var(--speech-hue) 65% 76% / calc(var(--pastel, 0) * 0.0026)),
-		hsl(var(--speech-hue) 65% 76% / calc(var(--pastel, 0) * 0.0026))
-	) !important;
+	color: hsl(var(--speech-hue) calc(70% - var(--pastel, 0) * 0.15%) calc(32% + var(--pastel, 0) * 0.26%));
 }
 body.dark .speech-header .top > .text {
-	color: hsl(var(--speech-hue) 85% calc(76% + var(--pastel, 0) * 0.12%));
+	color: hsl(var(--speech-hue) calc(85% - var(--pastel, 0) * 0.2%) calc(76% + var(--pastel, 0) * 0.12%));
 }
 body.dark .speech-column {
 	background-image: linear-gradient(
-		hsl(var(--speech-hue) 60% calc(50% + var(--pastel, 0) * 0.28%) / calc(0.045 + var(--pastel, 0) * 0.0012)),
-		hsl(var(--speech-hue) 60% calc(50% + var(--pastel, 0) * 0.28%) / calc(0.015 + var(--pastel, 0) * 0.0011))
+		hsl(var(--speech-hue) 60% 50% / 0.045),
+		hsl(var(--speech-hue) 60% 50% / 0.015)
 	);
 }
 
 /* Argument boxes read as tagged cards. */
 .box:not(.empty) > .content:not(.root) {
 	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09)), var(--background);
-	box-shadow: inset 3px 0 0 hsl(var(--speech-hue) var(--speech-sat) 50%);
+	box-shadow: inset 3px 0 0 hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.3%));
 }
 .box.childFocus:not(.empty) > .content:not(.root),
 .box.activeMouse:not(.empty) > .content:not(.root):hover {

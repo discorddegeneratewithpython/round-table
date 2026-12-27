@@ -81,7 +81,7 @@
 				<input type="range" min="0" max="360" value={neg} on:input={(e) => pick(aff, Number(e.currentTarget.value))} />
 			</label>
 			<label>
-				Pastel columns
+				Pastel
 				<input type="range" min="0" max="100" value={pastel} on:input={(e) => setPastel(Number(e.currentTarget.value))} />
 			</label>
 		</div>

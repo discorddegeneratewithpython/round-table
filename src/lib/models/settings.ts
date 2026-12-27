@@ -502,7 +502,7 @@ export const settings: Settings = new Settings({
 			max: 100,
 			step: 1
 		},
-		info: 'Slide right for soft pastel column backgrounds',
+		info: 'Slide right to soften the column caps, card stripes and speech labels',
 		visibilityCondition: () => {
 			return settings.data.colorTheme.value != 3;
 		}
