@@ -266,7 +266,7 @@
 		}
 
 		.flowerholder {
-			margin: 3.5rem 0 3rem;
+			margin: 7rem 0 3rem;
 		}
 
 		section.title {
