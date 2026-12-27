@@ -102,11 +102,11 @@
 			on:blur={() => (hoverBottom = false)}
 		>
 			<section class="tryagain">
-				<span class="stacked"><span>Try</span> <span>it</span></span>
 				<span class="minitable">
 					<RoundTable hover={hoverBottom} size="var(--mini)" />
 					<span class="disc"><Icon name="arrowRight" size="3.5rem" /></span>
 				</span>
+				<span>Take a seat</span>
 			</section>
 		</a>
 		<section class="footer">
@@ -260,11 +260,13 @@
 		transition: background var(--transition-speed) ease-in-out;
 	}
 	section.tryagain {
-		gap: 2rem;
-		padding: 1rem;
-		--mini: 15rem;
-		font-size: 6.5rem;
-		line-height: 1;
+		flex-direction: column;
+		gap: 1.25rem;
+		padding: 2rem 1rem;
+		--mini: 14rem;
+		font-size: 3rem;
+		line-height: 1.1;
+		letter-spacing: -0.02em;
 		font-weight: var(--font-weight-bold);
 	}
 	.minitable {
@@ -274,11 +276,6 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-	}
-	.stacked {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
 	}
 	.disc {
 		position: relative;
@@ -342,9 +339,8 @@
 		}
 
 		section.tryagain {
-			gap: 1rem;
-			--mini: 12rem;
-			font-size: 5rem;
+			--mini: 13rem;
+			font-size: 2.75rem;
 		}
 	}
 </style>
