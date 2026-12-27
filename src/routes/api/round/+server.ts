@@ -82,9 +82,30 @@ async function act(data: Record<string, unknown>, token: string, rooms: RoomName
 			return fail('Invalid flow summary.');
 		const boards = data.boards ?? null;
 		if (boards !== null && !validBoards(boards)) return fail('Invalid flow.');
-		return send(await room.snapshot(token, flow, flow === null ? null : boards));
+		const ack = Array.isArray(data.ack) ? data.ack.filter((a): a is string => typeof a === 'string').slice(0, 100) : [];
+		return send(await room.snapshot(token, flow, flow === null ? null : boards, ack));
+	}
+	if (data.action === 'edit') {
+		const edit = cleanEdit(data.edit);
+		if (!edit || typeof data.to !== 'string') return fail('Invalid change.');
+		return send(await room.edit(token, data.to, edit));
 	}
 	return fail('Unknown action.');
+}
+
+// Only known fields are kept, and ids must be UUIDs.
+function cleanEdit(value: unknown) {
+	if (!value || typeof value !== 'object') return null;
+	const e = value as Record<string, unknown>;
+	const uuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/.test(v);
+	const text = (v: unknown): v is string => typeof v === 'string' && v.length <= 4000;
+	const { oid, k, id } = e;
+	if (!uuid(oid) || !uuid(id)) return null;
+	if (k === 'set' && text(e.was) && text(e.t)) return { oid, k, id, was: e.was, t: e.t };
+	if (k === 'del' && text(e.was)) return { oid, k, id, was: e.was };
+	if (k === 'cross' && typeof e.v === 'boolean') return { oid, k, id, v: e.v };
+	if (k === 'add' && uuid(e.parent)) return { oid, k, id, parent: e.parent, after: uuid(e.after) ? e.after : undefined };
+	return null;
 }
 
 function validNote(value: unknown) {

@@ -11,7 +11,9 @@ export type Member = {
 export type State = {
 	version: string;
 	docs: Doc[];
-	partners: { id?: string; name: string; flow: unknown; boards?: unknown; updated: number }[];
+	partners: { id?: string; name: string; flow: unknown; boards?: unknown; updated: number; edits?: unknown[] }[];
+	// Partners' changes to my flow that I have not applied yet.
+	edits?: unknown[];
 };
 export type Failure = { error: string; status: number };
 export type Joined = State & { teamCode: string };
@@ -23,7 +25,8 @@ export interface RoomStub {
 	join(token: string, name: string, teamCode: string): Promise<Joined | Failure>;
 	view(token: string, version: string): Promise<View | Failure>;
 	drop(token: string, id: string, name: string, text: string): Promise<State | Failure>;
-	snapshot(token: string, flow: unknown, boards: unknown): Promise<State | Failure>;
+	snapshot(token: string, flow: unknown, boards: unknown, ack?: string[]): Promise<State | Failure>;
+	edit(token: string, to: string, edit: { oid: string }): Promise<State | Failure>;
 	leave(token: string): Promise<{ ok: true } | Failure>;
 }
 export type RoomNamespace = { getByName(name: string): RoomStub };

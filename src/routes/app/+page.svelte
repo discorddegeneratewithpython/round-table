@@ -35,11 +35,17 @@
 
 	import PartnerBoard from '$lib/components/PartnerBoard.svelte';
 	import PartnerSwitch from '$lib/components/PartnerSwitch.svelte';
-	import { partners, viewing, partnerKey } from '$lib/models/partnerView';
+	import { partners, viewing, partnerKey, outbox, previewEdits, sendEdit, type Edit } from '$lib/models/partnerView';
 
 	let roundDesk: RoundDesk;
 	let partnerTab = 0;
-	$: theirs = ($viewing && $partners.find((p) => partnerKey(p) === $viewing?.key)?.boards) || null;
+	$: watching = $viewing ? $partners.find((p) => partnerKey(p) === $viewing?.key) : undefined;
+	// Their flow as it will look once my waiting changes reach their device.
+	$: waiting = [
+		...(watching?.edits ?? []),
+		...$outbox.filter((o) => o.to === watching?.id && !watching?.edits?.some((e) => e.oid === o.edit.oid)).map((o) => o.edit)
+	] as Edit[];
+	$: theirs = watching?.boards?.map((b) => previewEdits(b, waiting)) ?? null;
 	$: theirBoard = theirs?.[Math.min(partnerTab, theirs.length - 1)];
 	let watched: string | null = null;
 	$: if (($viewing?.key ?? null) !== watched) switched($viewing?.key ?? null);
@@ -416,11 +422,11 @@
 			<div class="title their-title">
 				<div class="their-name">
 					<strong>{theirBoard ? theirBoard.title || (theirBoard.invert ? 'Neg' : 'Aff') : 'No flows yet'}</strong>
-					<span>{$viewing.name}'s flow, view only</span>
+					<span>{$viewing.name}'s flow{waiting.length ? `, ${waiting.length} change${waiting.length === 1 ? '' : 's'} sending` : ', you can edit'}</span>
 				</div>
 			</div>
 			<div class="flow" class:customScrollbar={settings.data.customScrollbar.value}>
-				{#if theirBoard}<PartnerBoard board={theirBoard} />{/if}
+				{#if theirBoard && watching?.id}{#key `${watching.id}/${theirBoard.id}`}<PartnerBoard board={theirBoard} to={watching.id} />{/key}{/if}
 			</div>
 		{:else if $nodes.root.children.length > 0}
 			{#if $selectedFlowId != null && $nodes[$selectedFlowId]}

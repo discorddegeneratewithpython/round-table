@@ -32,14 +32,21 @@ export class RoomObject extends DurableObject {
 		const members = me.team
 			? await this.ctx.storage.list<Member>({ prefix: 'member:' })
 			: new Map<string, Member>();
+		// Keys sort by room version, so changes come back in the order they were made.
+		const waiting = me.team
+			? await this.ctx.storage.list<{ oid: string }>({ prefix: 'edit:' })
+			: new Map<string, { oid: string }>();
+		const editsFor = (id?: string) =>
+			[...waiting].filter(([key]) => key.startsWith(`edit:${id}:`)).map(([, edit]) => edit);
 		return {
+			edits: editsFor(me.id),
 			version: String(meta.version),
 			docs: [...docs.values()]
 				.sort((a, b) => a.order - b.order)
 				.map(({ id, author, name, text }) => ({ id, author, name, text })),
 			partners: [...members]
 				.filter(([key, m]) => m.team && key !== `member:${token}` && m.flow !== null)
-				.map(([, { id, name, flow, boards, updated }]) => ({ id, name, flow, boards, updated }))
+				.map(([, { id, name, flow, boards, updated }]) => ({ id, name, flow, boards, updated, edits: editsFor(id) }))
 		};
 	}
 
@@ -47,7 +54,7 @@ export class RoomObject extends DurableObject {
 		const open = await this.ctx.storage.list<number>({ prefix: 'room:' });
 		const old = [...open].filter(([, until]) => until <= Date.now()).map(([key]) => key);
 		for (const key of old) await this.ctx.storage.delete(key);
-		if (open.size - old.length >= 80) return false;
+		if (open.size - old.length >= 200) return false;
 		await this.ctx.storage.put(`room:${code}`, expires);
 		return true;
 	}
@@ -92,7 +99,24 @@ export class RoomObject extends DurableObject {
 		return this.state(meta, token, me);
 	}
 
-	async snapshot(token: string, flow: unknown, boards: unknown): Promise<State | Failure> {
+	async edit(token: string, to: string, edit: { oid: string }): Promise<State | Failure> {
+		const meta = await this.meta();
+		const me = meta && (await this.member(token));
+		if (!meta || !me) return denied();
+		if (!me.team) return { error: 'A partner code is required.', status: 401 };
+		const members = await this.ctx.storage.list<Member>({ prefix: 'member:' });
+		if (![...members.values()].some((m) => m.team && m.id === to && m.id !== me.id))
+			return { error: 'That partner has left.', status: 409 };
+		const waiting = await this.ctx.storage.list<{ oid: string }>({ prefix: `edit:${to}:` });
+		if (![...waiting.values()].some((e) => e.oid === edit.oid)) {
+			if (waiting.size >= 100) return { error: 'Too many changes are waiting for your partner to open the app.', status: 409 };
+			await this.ctx.storage.put(`edit:${to}:${String(meta.version).padStart(9, '0')}`, edit);
+			await this.bump(meta);
+		}
+		return this.state(meta, token, me);
+	}
+
+	async snapshot(token: string, flow: unknown, boards: unknown, ack: string[] = []): Promise<State | Failure> {
 		const meta = await this.meta();
 		const me = meta && (await this.member(token));
 		if (!meta || !me) return denied();
@@ -101,13 +125,18 @@ export class RoomObject extends DurableObject {
 		me.boards = boards;
 		me.updated = Date.now();
 		await this.ctx.storage.put(`member:${token}`, me);
+		const waiting = await this.ctx.storage.list<{ oid: string }>({ prefix: `edit:${me.id}:` });
+		for (const [key, edit] of waiting) if (ack.includes(edit.oid)) await this.ctx.storage.delete(key);
 		await this.bump(meta);
 		return this.state(meta, token, me);
 	}
 
 	async leave(token: string): Promise<{ ok: true } | Failure> {
 		const meta = await this.meta();
-		if (!meta || !(await this.member(token))) return denied();
+		const me = meta && (await this.member(token));
+		if (!meta || !me) return denied();
+		const waiting = await this.ctx.storage.list({ prefix: `edit:${me.id}:` });
+		for (const key of waiting.keys()) await this.ctx.storage.delete(key);
 		await this.ctx.storage.delete(`member:${token}`);
 		await this.bump(meta);
 		return { ok: true };

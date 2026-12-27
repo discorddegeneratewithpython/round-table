@@ -177,10 +177,9 @@ test('a partner flow can be viewed on the main board without touching my own', a
 	await sam.getByRole('button', { name: 'Close', exact: true }).click();
 	const sides = me.getByRole('group', { name: 'Whose flow' });
 	await sides.getByRole('button', { name: 'Sam' }).click({ timeout: 10000 });
-	await expect(me.locator('.partner-board')).toContainText('Sam case');
-	await expect(me.locator('.partner-board textarea')).toHaveCount(0);
+	await expect(me.locator('.partner-board textarea').first()).toHaveValue('Sam case');
 	await me.getByRole('button', { name: 'Neg', exact: true }).click();
-	await expect(me.locator('.partner-board')).toContainText('Sam turn');
+	await expect(me.locator('.partner-board textarea').first()).toHaveValue('Sam turn');
 	await me.keyboard.press('Control+n');
 	await sides.getByRole('button', { name: 'Mine' }).click();
 	await expect(me.locator('.flow textarea')).toHaveValue('Mine only');
@@ -189,4 +188,65 @@ test('a partner flow can be viewed on the main board without touching my own', a
 	await sam.getByRole('button', { name: 'Leave round' }).click();
 	await expect(me.locator('.flow textarea')).toHaveValue('Mine only', { timeout: 10000 });
 	await expect(sides.getByRole('button', { name: 'Sam' })).toHaveCount(0);
+});
+
+test('partners can edit each other and neither side loses words', async ({ browser }) => {
+	const [me, sam] = await Promise.all([browser.newPage(), browser.newPage()]);
+	const errors: string[] = [];
+	for (const page of [me, sam]) {
+		page.on('pageerror', (e) => errors.push(e.message));
+		await page.goto(BASE + '/app');
+		await page.getByRole('button', { name: 'aff', exact: true }).click();
+		await page.locator('.flow textarea').first().click();
+		await page.locator('textarea:focus').fill(page === me ? 'Mine' : 'Sam case');
+	}
+	await me.getByRole('button', { name: 'Round Desk' }).click();
+	await me.getByLabel('Display name').fill('Alex');
+	await me.getByRole('button', { name: 'Create round' }).click();
+	const code = await me.locator('dialog code').nth(0).innerText();
+	const team = await me.locator('dialog code').nth(1).innerText();
+	await me.getByRole('button', { name: 'Close', exact: true }).click();
+	await sam.getByRole('button', { name: 'Round Desk' }).click();
+	await sam.getByLabel('Display name').fill('Sam');
+	await sam.getByLabel('Round code', { exact: true }).fill(code);
+	await sam.getByLabel('Partner code').fill(team);
+	await sam.getByRole('button', { name: 'Join round' }).click();
+	await sam.getByRole('button', { name: 'Close', exact: true }).click();
+	await sam.locator('body').click({ position: { x: 3, y: 3 } });
+	await me.getByRole('group', { name: 'Whose flow' }).getByRole('button', { name: 'Sam' }).click({ timeout: 10000 });
+	const theirs = me.locator('.partner-board textarea');
+	const samBoxes = sam.locator('.flow textarea');
+	await theirs.first().fill('Sam case, edited');
+	await theirs.first().blur();
+	await expect(samBoxes.first()).toHaveValue('Sam case, edited', { timeout: 10000 });
+	// reply, then argument below
+	await theirs.first().click();
+	await me.keyboard.press('Shift+Enter');
+	await expect(theirs).toHaveCount(2);
+	await me.keyboard.type('my response');
+	await expect(samBoxes).toHaveCount(2, { timeout: 10000 });
+	await expect(samBoxes.nth(1)).toHaveValue('my response', { timeout: 10000 });
+	await theirs.first().click();
+	await me.keyboard.press('Enter');
+	await me.keyboard.type('second argument');
+	await expect(samBoxes).toHaveCount(3, { timeout: 10000 });
+	await expect(samBoxes.nth(2)).toHaveValue('second argument', { timeout: 10000 });
+	// the owner changes a box while I have it open: both versions survive
+	await theirs.nth(2).click();
+	await samBoxes.nth(2).fill('owner words');
+	await sam.locator('body').click({ position: { x: 3, y: 3 } });
+	await me.keyboard.press('End');
+	await me.keyboard.type(' plus mine');
+	await me.getByRole('group', { name: 'Whose flow' }).getByRole('button', { name: 'Sam' }).click();
+	await theirs.nth(2).blur();
+	await expect(samBoxes.nth(2)).toHaveValue(/owner words.*plus mine/, { timeout: 10000 });
+	await expect(theirs.nth(2)).toHaveValue(/owner words.*plus mine/, { timeout: 10000 });
+	// delete
+	await theirs.nth(2).click();
+	await me.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(samBoxes).toHaveCount(2, { timeout: 10000 });
+	// my own flow is untouched
+	await me.getByRole('group', { name: 'Whose flow' }).getByRole('button', { name: 'Mine' }).click();
+	await expect(me.locator('.flow textarea')).toHaveValue('Mine');
+	expect(errors).toEqual([]);
 });

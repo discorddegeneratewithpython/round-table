@@ -7,10 +7,13 @@
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
 	import { askPrep, documentText, makeOutline, splitBlocks, summarize, type Note } from '$lib/models/roundPrep';
 
-	import { boardsOf, inTeam, partnerKey, partners as boardPartners, viewing, type Board } from '$lib/models/partnerView';
+	import { boardsOf, inTeam, outbox, partnerKey, partners as boardPartners, viewing, type Board, type Edit } from '$lib/models/partnerView';
+	import { applyPartnerEdits } from '$lib/models/partnerEdits';
 	type Doc = { id: string; author: string; name: string; text: string };
-	type Partner = { id?: string; name: string; flow: Note[]; boards?: Board[] | null; updated: number };
-	type RoomState = { code?: string; token?: string; teamCode?: string; docs: Doc[]; partners: Partner[]; ownId?: string; error?: string; version?: string; unchanged?: boolean };
+	type Partner = { id?: string; name: string; flow: Note[]; boards?: Board[] | null; updated: number; edits?: Edit[] };
+	type RoomState = { code?: string; token?: string; teamCode?: string; docs: Doc[]; partners: Partner[]; ownId?: string; error?: string; version?: string; unchanged?: boolean; edits?: Edit[] };
+	let inbox: Edit[] = [], sending = false;
+	$: if ($outbox.length) void flush();
 	let dialog: HTMLDialogElement;
 	let tab: 'room' | 'partner' | 'prep' | 'analytics' = 'room';
 	let code = '', token = '', team = '', joinCode = '', joinTeam = '', name = '';
@@ -63,7 +66,28 @@
 		version = state.version ?? '';
 		docs = state.docs;
 		partners = state.partners;
+		// Set now, so a change never drops off the board before the new copy is on it.
+		boardPartners.set(partners);
+		inbox = state.edits ?? [];
 		if (state.ownId) ownIds.add(state.ownId);
+	}
+	// My changes to a partner's flow go up one at a time, in the order I made them.
+	async function flush() {
+		if (sending || !token) return;
+		sending = true;
+		const session = token;
+		try {
+			while ($outbox.length && session === token) {
+				const next = $outbox[0];
+				try { apply(await api('edit', { to: next.to, edit: next.edit })); roomError = ''; }
+				catch (e) {
+					const status = (e as { status?: number }).status;
+					if (status !== 400 && status !== 409) { failed(e); break; }
+					roomError = (e as Error).message;
+				}
+				$outbox = $outbox.filter((o) => o !== next);
+			}
+		} finally { sending = false; }
 	}
 	async function join(create: boolean) {
 		busy = true; roomError = ''; roomStatus = '';
@@ -79,17 +103,19 @@
 		if (!token || polling || busy) return;
 		// A hidden page only calls the server if a partner is following its flow.
 		if (document.hidden && !team) return;
+		if ($outbox.length) void flush();
 		const session = token;
 		polling = true;
 		try {
 			// Partners (same partner code) always see each other's flows.
 			if (team) resolvePendingAction($nodes);
+			const ack = team ? applyPartnerEdits(inbox) : [];
 			const flow = team ? summarize($nodes) : null;
 			const boards = team ? boardsOf($nodes) : null;
 			const snap = JSON.stringify({ flow, boards });
 			if (team && new TextEncoder().encode(snap).byteLength > 350_000) throw new Error('This flow is too large to share live.');
-			const update = Boolean(team && snap !== lastSnapshot);
-			const state = await (update ? api('snapshot', { flow, boards }) : api());
+			const update = Boolean(team && (snap !== lastSnapshot || ack.length));
+			const state = await (update ? api('snapshot', { flow, boards, ack }) : api());
 			if (session !== token) return;
 			if (update) lastSnapshot = snap;
 			apply(state); roomError = '';
@@ -99,6 +125,8 @@
 			}
 		} catch (e) { if (session === token) failed(e); }
 		finally { polling = false; }
+		// Changes that just arrived from a partner go onto my flow right away.
+		if (team && inbox.length) setTimeout(tickRoom, 300);
 	}
 	// Phones reload background tabs, so the seat in the room is kept for this tab.
 	const SEAT = 'flower-round';
@@ -130,11 +158,11 @@
 	function reset() {
 		code = ''; token = ''; version = ''; team = ''; docs = []; partners = []; auto = false;
 		lastSnapshot = ''; joinCode = ''; joinTeam = ''; preflow = ''; preflowDoc = ''; activeDoc = '';
-		seen = new Set(); ownIds = new Set(); dropName = ''; dropText = ''; dropError = ''; dropMode = 'file';
+		inbox = []; $outbox = []; seen = new Set(); ownIds = new Set(); dropName = ''; dropText = ''; dropError = ''; dropMode = 'file';
 	}
 	onMount(() => {
 		void resume();
-		const timer = setInterval(tickRoom, 3000);
+		const timer = setInterval(tickRoom, 1500);
 		return () => clearInterval(timer);
 	});
 	async function leave() {
@@ -235,7 +263,7 @@
 	<div class="body">
 	{#if tab === 'room'}
 		{#if !code}
-			<p>Open one room for this round. Everyone with the round code can read dropped speeches. People who also enter the partner code see each other's flows automatically.</p>
+			<p>Open one room for this round. Everyone with the round code can read dropped speeches. People who also enter the partner code see and edit each other's flows.</p>
 			<label>Display name <input bind:value={name} maxlength="30" placeholder="e.g. Alex" /></label>
 			{#if !name.trim()}<p class="needs">Type a display name above to create or join a round.</p>{/if}
 			<button class="primary" disabled={busy || !name.trim()} on:click={() => join(true)}>Create round</button>
@@ -289,7 +317,7 @@
 	{:else if tab === 'partner'}
 		{#if !team}<p>Join your round with the partner code to see team-only notes. The round code alone only shares speech documents.</p>
 		{:else}
-			<p class="muted">Read-only notes refresh about every three seconds while your partner's app is open. A possible gap means no response was entered in the next column, not that a speech dropped the argument.</p>
+			<p class="muted">Notes refresh every couple of seconds while your partner's app is open. To edit, tap View on board. A possible gap means no response was entered in the next column, not that a speech dropped the argument.</p>
 			{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
 			{#if !partners.length}<p>No partner has joined yet.</p>{/if}
 			{#each partners as partner}

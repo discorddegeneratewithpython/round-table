@@ -5,10 +5,76 @@
 
 <script lang="ts">
 	import Icon from './Icon.svelte';
+	import { onDestroy, tick } from 'svelte';
+	import { sendEdit } from '$lib/models/partnerView';
+	export let to: string;
+	export let parent: string;
+	export let columns: number;
+	export let add: (parent: string, after?: string) => void;
+	export let focusNext: string;
 	export let node: Tree;
 	export let invert: boolean;
 	export let first = false;
 	$: palette = !!((node.d - 1) % 2) === invert ? 'accent' : 'accent-secondary';
+
+	let area: HTMLTextAreaElement | undefined;
+	let focused = false;
+	let draft = node.t;
+	let base = node.t; // the text my next change is measured against
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	$: follow(node.t);
+	// Show their newest text unless I am in the middle of changing it.
+	function follow(t: string) {
+		if (!focused || draft === base) draft = base = t;
+		void grow();
+	}
+	async function grow() {
+		await tick();
+		if (!area) return;
+		area.style.height = '0px';
+		area.style.height = area.scrollHeight + 'px';
+	}
+	function commit() {
+		clearTimeout(timer);
+		if (!node.id || draft === base) return;
+		sendEdit(to, { oid: crypto.randomUUID(), k: 'set', id: node.id, was: base, t: draft });
+		base = draft;
+	}
+	function typed() {
+		draft = draft.replace(/[\r\n]/g, '');
+		void grow();
+		clearTimeout(timer);
+		timer = setTimeout(commit, 1200);
+	}
+	onDestroy(commit);
+	const reply = () => { commit(); if (node.id && node.d < columns) add(node.id); };
+	const below = () => { commit(); if (node.id) add(parent, node.id); };
+	const cross = () => { if (node.id) sendEdit(to, { oid: crypto.randomUUID(), k: 'cross', id: node.id, v: !node.c }); };
+	function remove() {
+		clearTimeout(timer);
+		if (!node.id || node.kids.length) return;
+		sendEdit(to, { oid: crypto.randomUUID(), k: 'del', id: node.id, was: base });
+		draft = base;
+		area?.blur();
+	}
+	function keys(e: KeyboardEvent) {
+		if (e.key === 'Enter') {
+			e.preventDefault();
+			if (e.shiftKey) reply();
+			else below();
+		} else if (e.key === 'Backspace' && !draft && !node.kids.length) {
+			e.preventDefault();
+			// The box may still hold text on their side until my last change lands.
+			commit();
+			remove();
+		} else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'x') {
+			e.preventDefault();
+			cross();
+		}
+	}
+	function focusIfNew(el: HTMLTextAreaElement) {
+		if (node.id === focusNext) el.focus();
+	}
 </script>
 
 <div class={`box palette-${palette}`} class:empty={node.e} style={`--speech-hue:var(--${palette}-hue)`}>
@@ -19,17 +85,35 @@
 			<div class="barcontainer">
 				<div class="line" />
 				<div class="text" class:hasPrep={node.p} class:crossed={node.c} class:bold={node.b}>
-					{node.t}
+					{#if node.x || !node.id}{node.t}{:else}
+						<textarea
+							rows="1" maxlength="4000" spellcheck="false" aria-label="Partner's argument"
+							bind:this={area} bind:value={draft}
+							on:input={typed} on:keydown={keys}
+							on:focus={() => (focused = true)}
+							on:blur={() => { commit(); focused = false; }}
+							use:focusIfNew
+						/>
+					{/if}
 					{#if node.x}<span class="arrow"><Icon name="arrowRightThroughCircle" size="1.2em" /></span>{/if}
 					{#if node.p}<span class="prep-button marked" data-prep={node.p} title={`Speech prep: ${node.p}`}>{node.p[0].toUpperCase()}</span>{/if}
 				</div>
 				<div class="line" />
 			</div>
+			{#if focused}
+				<!-- pointerdown is cancelled so the box keeps focus and the keyboard stays up -->
+				<div class="actions" role="toolbar" aria-label="Box actions" tabindex="-1" on:pointerdown|preventDefault on:mousedown|preventDefault>
+					{#if node.d < columns}<button type="button" on:click={reply}>Reply</button>{/if}
+					<button type="button" on:click={below}>Below</button>
+					<button type="button" on:click={cross}>Cross</button>
+					{#if !node.kids.length}<button type="button" on:click={remove}>Delete</button>{/if}
+				</div>
+			{/if}
 		</div>
 	{/if}
 	<div class="children">
-		{#each node.kids as kid, i}
-			<svelte:self node={kid} {invert} first={i === 0 && !node.e} />
+		{#each node.kids as kid, i (kid.id)}
+			<svelte:self node={kid} {invert} first={i === 0 && !node.e} {to} {add} {focusNext} parent={node.id ?? ''} {columns} />
 		{/each}
 	</div>
 </div>
@@ -49,4 +133,8 @@
 	.prep-button { position: absolute; top: 4px; right: 3px; width: 24px; height: 24px; display: grid; place-items: center; }
 	.line { height: var(--line-width); margin: 0 var(--padding); background: var(--background-indent); border-radius: var(--border-radius-small); }
 	.children { width: max-content; }
+	textarea { display: block; width: 100%; box-sizing: border-box; resize: none; overflow: hidden; border: 0; outline: 0; margin: 0; padding: 0; background: none; color: inherit; font: inherit; text-decoration: inherit; line-height: 1.45em; min-height: 1.45em; }
+	.actions { position: absolute; top: 100%; left: 0; z-index: 20; display: flex; gap: 2px; padding: 3px; background: var(--background); border: 1px solid var(--background-active); border-radius: var(--border-radius); }
+	.actions button { border: 0; background: var(--background-indent); color: var(--text); border-radius: var(--border-radius); padding: 6px 8px; font-size: 0.75rem; white-space: nowrap; cursor: pointer; }
+	@media (max-width: 700px) { textarea { font-size: 16px; } .actions button { min-height: 36px; } }
 </style>
