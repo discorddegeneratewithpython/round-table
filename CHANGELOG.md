@@ -4,6 +4,7 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.3
 
+- Drive bug hunt: two open tabs stay in step (one could overwrite the other's list), a damaged list or a looped folder can't hide your flows, downloads are named after the flow and keep that name when reopened, and a full browser no longer swaps away unsaved work
 - The button at the bottom of the front page now says "Take a seat", under its own little table
 - The front page now lists the drive, speech builder, Speech drop, partner flow and offline mode
 

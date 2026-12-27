@@ -1,7 +1,7 @@
 <script lang="ts">
 	let online = true;
-	import { keepOpenWork, restoreOpenWork, storageWarning, unsetFlowKey, saveOpenWork, openKey } from '$lib/models/autoSave';
-	import { openFolder, fileFlow } from '$lib/models/library';
+	import { keepOpenWork, restoreOpenWork, storageWarning, unsetFlowKey, saveOpenWork, openKey, refreshSaved } from '$lib/models/autoSave';
+	import { openFolder, fileFlow, renameFlow, refreshLibrary } from '$lib/models/library';
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
 	import Flow from '$lib/components/Flow.svelte';
 	import Title from '$lib/components/Title.svelte';
@@ -404,8 +404,9 @@
 			} catch {
 				return reject();
 			}
+			refreshSaved();
 			openTopPopup(Message, 'File Message', {
-				message: `Brought back ${added} saved flow${added === 1 ? '' : 's'}. Reload to see them.`
+				message: `Brought back ${added} saved flow${added === 1 ? '' : 's'}.`
 			});
 			return;
 		}
@@ -424,6 +425,8 @@
 			if (!unsavedChanges || confirm('Open this file? What you have open now moves to saved flows.')) {
 				// save what's open first, so the file gets its own saved flow
 				resolvePendingAction($nodes);
+				// never swap away from work the browser couldn't save
+				if (!saveOpenWork()) return;
 				keepOpenWork();
 				unsetFlowKey();
 				blurFlow();
@@ -435,6 +438,7 @@
 				if (saveOpenWork()) {
 					const key = openKey();
 					if (key && $openFolder) fileFlow(key, $openFolder);
+					if (key && typeof dataObj.name === 'string') renameFlow(key, dataObj.name.slice(0, 80));
 				}
 			}
 		}
@@ -476,7 +480,7 @@
 	// add capitalization
 </script>
 
-<svelte:window bind:online />
+<svelte:window bind:online on:storage={() => { refreshSaved(); refreshLibrary(); }} />
 
 <svelte:body
 	on:keydown={handleKeydown}

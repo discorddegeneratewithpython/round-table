@@ -8,6 +8,7 @@
 		saveOpenWork,
 		unsetFlowKey,
 		copySaved,
+		refreshSaved,
 		saveNodes,
 		type SavedNodesData
 	} from '$lib/models/autoSave';
@@ -96,7 +97,8 @@
 	function open(key: string) {
 		// never swap away from work the browser couldn't save
 		if (key !== openKey() && !saveOpenWork()) return;
-		if (key !== openKey() || !get(nodes).root.children.length) loadSavedNodes(key, true);
+		if (key !== openKey() || !get(nodes).root.children.length)
+			if (!loadSavedNodes(key, true)) return refreshSaved();
 		enter();
 	}
 	function create(which: DebateTemplateKey) {
@@ -163,6 +165,11 @@
 		node.select();
 	};
 </script>
+
+<svelte:window
+	on:keydown={(e) => e.key === 'Escape' && (menu || naming) && (menu = naming = '')}
+	on:click={(e) => menu && e.target instanceof Element && e.target.isConnected && !e.target.closest('.card') && (menu = '')}
+/>
 
 <div class="library">
 	<header>
@@ -238,7 +245,7 @@
 								</select>
 							</label>
 							<button type="button" on:click={() => duplicate(file.key, file.name)}>Make a copy</button>
-							<button type="button" on:click={() => downloadSavedNodes(file.key)}>Download</button>
+							<button type="button" on:click={() => downloadSavedNodes(file.key, file.name)}>Download</button>
 							<button type="button" on:click={() => remove(file.key, file.name)}>Delete</button>
 						</div>
 					{/if}

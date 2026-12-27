@@ -45,8 +45,11 @@ sideDocText.subscribe((sideDocText) => {
 });
 
 let $savedNodesDatasMut: SavedNodesDatas;
+let reading = false;
 savedNodesDatasMut.subscribe((value) => {
 	$savedNodesDatasMut = value;
+	// only reading what another tab wrote: writing it back could undo a newer change
+	if (reading) return;
 	try {
 		localStorage.setItem("savedFlows", JSON.stringify(value));
 	} catch {
@@ -137,20 +140,65 @@ export function getSavedNodesDatas(): SavedNodesDatas {
 		localStorage.setItem("savedFlows", JSON.stringify({}));
 		return {};
 	}
-	return JSON.parse(raw);
+	try {
+		const index = JSON.parse(raw) as SavedNodesDatas;
+		if (!index || typeof index !== "object" || Array.isArray(index)) throw 0;
+		for (const [key, entry] of Object.entries(index))
+			if (!Array.isArray(entry?.flowInfos)) delete index[key];
+		return index;
+	} catch {
+		return rebuildIndex(raw);
+	}
 }
+
+// A damaged list must not take the flows with it: list them again from their own data.
+function rebuildIndex(damaged: string): SavedNodesDatas {
+	const index: SavedNodesDatas = {};
+	const now = new Date().toISOString();
+	for (let i = 0; i < localStorage.length; i++) {
+		const key = localStorage.key(i) ?? "";
+		if (!key.startsWith("flow:")) continue;
+		try {
+			const { nodes } = loadNodes(JSON.parse(localStorage.getItem(key) ?? ""));
+			index[key] = {
+				created: now,
+				modified: now,
+				flowInfos: nodes.root.children.map((id) => {
+					const value = getNode(nodes, id).unwrap().value;
+					return { content: value.content, invert: value.invert };
+				}),
+			};
+		} catch {
+			// unreadable, left where it is
+		}
+	}
+	try {
+		localStorage.setItem("savedFlows-damaged", damaged);
+		localStorage.setItem("savedFlows", JSON.stringify(index));
+	} catch {
+		// full: the rebuilt list still works for this visit
+	}
+	return index;
+}
+
+// for when another tab, or a restored backup, changed the list
+export const refreshSaved = () => {
+	reading = true;
+	savedNodesDatasMut.set(getSavedNodesDatas());
+	reading = false;
+};
 
 export function loadSavedNodes(key: NodeKey, modifyOriginal = false) {
 	const raw = localStorage.getItem(key);
-	if (!raw) return;
+	if (!raw) return false;
 	const nodesObj = JSON.parse(raw);
-	if (raw === null) return [];
 	const loaded = loadNodes(nodesObj);
 	const newNodes: Nodes = loaded.nodes;
 	// set before replacing, so a save can't land on the flow that was open
 	flowKey = modifyOriginal ? key : null;
 	sideDocText.set(loaded.sideDocText);
 	replaceNodes(newNodes);
+	return true;
 }
 
 export function deleteNodes(key: NodeKey) {
@@ -222,9 +270,13 @@ export function saveNodes(nodes: Nodes, sideDocText: string) {
 	return true;
 }
 
-export function downloadSavedNodes(key: NodeKey) {
+export const fileName = (name: string) =>
+	`${name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "flow"}.json`;
+
+export function downloadSavedNodes(key: NodeKey, name = "") {
 	const raw = localStorage.getItem(key);
 	if (raw === null) return;
+	// the name travels with the file, so opening it again keeps it
 	const data = JSON.parse(raw);
-	downloadString(JSON.stringify(data), "flow.json");
+	downloadString(JSON.stringify(name ? { ...data, name } : data), fileName(name));
 }

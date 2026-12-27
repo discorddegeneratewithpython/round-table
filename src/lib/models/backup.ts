@@ -125,11 +125,18 @@ export function restoreEverything(data: { index?: object; flows?: { [key: string
 	for (const [key, flow] of Object.entries(data.flows ?? {})) {
 		// only our own keys, and never over something already here
 		if (!key.startsWith('flow:') || typeof flow !== 'string' || !Array.isArray((theirs[key] as { flowInfos?: unknown })?.flowInfos) || index[key]) continue;
-		localStorage.setItem(key, flow);
-		index[key] = theirs[key];
+		try {
+			localStorage.setItem(key, flow);
+			index[key] = theirs[key];
+			// saved one at a time, so running out of room keeps what fitted
+			localStorage.setItem('savedFlows', JSON.stringify(index));
+		} catch {
+			localStorage.removeItem(key);
+			delete index[key];
+			break;
+		}
 		added++;
 	}
-	localStorage.setItem('savedFlows', JSON.stringify(index));
 	mergeLibrary(data.library);
 	return added;
 }

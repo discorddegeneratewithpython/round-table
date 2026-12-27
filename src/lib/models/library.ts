@@ -14,11 +14,36 @@ const empty = (): Library => ({ folders: {}, place: {}, names: {} });
 
 export function readLibrary(): Library {
 	try {
-		return { ...empty(), ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+		return tidy({ ...empty(), ...JSON.parse(localStorage.getItem(KEY) || '{}') });
 	} catch {
 		return empty();
 	}
 }
+
+// A folder pointing at a missing parent, or round in a circle, would vanish with
+// everything in it. Bring it back to the top instead.
+function tidy(l: Library) {
+	l.folders ||= {};
+	l.place ||= {};
+	l.names ||= {};
+	for (const [id, folder] of Object.entries(l.folders)) {
+		if (typeof folder?.name !== 'string') {
+			delete l.folders[id];
+			continue;
+		}
+		const seen = new Set([id]);
+		for (let up = folder.parent; up; up = l.folders[up].parent) {
+			if (!l.folders[up] || seen.has(up)) {
+				folder.parent = null;
+				break;
+			}
+			seen.add(up);
+		}
+	}
+	return l;
+}
+
+export const refreshLibrary = () => library.set(readLibrary());
 
 export const library = writable<Library>(typeof localStorage === 'undefined' ? empty() : readLibrary());
 // the folder on screen, where new and uploaded flows land
@@ -47,14 +72,18 @@ export const renameFolder = (id: string, name: string) =>
 
 // Removing a folder never removes flows: everything in it moves up a level.
 export function removeFolder(id: string) {
+	let up: string | null = null;
 	change((l) => {
-		const up = l.folders[id]?.parent ?? null;
+		up = l.folders[id]?.parent ?? null;
 		for (const folder of Object.values(l.folders)) if (folder.parent === id) folder.parent = up;
 		for (const [key, at] of Object.entries(l.place))
-			if (at === id) up ? (l.place[key] = up) : delete l.place[key];
+			if (at === id) {
+				if (up) l.place[key] = up;
+				else delete l.place[key];
+			}
 		delete l.folders[id];
 	});
-	if (get(openFolder) === id) openFolder.set(null);
+	if (get(openFolder) === id) openFolder.set(up);
 }
 
 export const fileFlow = (key: string, folder: string | null) =>
