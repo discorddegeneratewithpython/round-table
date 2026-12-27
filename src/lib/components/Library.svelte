@@ -332,7 +332,7 @@
 		if (event.target instanceof HTMLInputElement) return;
 		event.preventDefault();
 		menu = id;
-		details = '';
+		details = history = '';
 	}
 	function keys(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
@@ -369,6 +369,7 @@
 />
 
 <div class="library">
+	{#if menu}<button type="button" class="backdrop" tabindex="-1" aria-label="Close options" on:click|stopPropagation={() => (menu = history = details = '')} />{/if}
 	<header>
 		<h1>saved flows</h1>
 		<div class="actions">
@@ -407,7 +408,7 @@
 				{/each}
 			</nav>
 		{:else if view === 'trash' && shown.length}
-			<div class="actions"><button type="button" on:click={() => destroy(shown)}>Empty trash</button></div>
+			<div class="actions"><button type="button" class="danger" on:click={() => destroy(shown)}>Empty trash</button></div>
 		{/if}
 	</header>
 
@@ -453,9 +454,10 @@
 					</div>
 					{#if menu === id}
 						<div class="menu">
+							<div class="sheet-head"><strong>{folder.name}</strong><button type="button" on:click={() => (menu = '')}>Done</button></div>
 							{#if view === 'trash'}
 								<button type="button" on:click={() => { restoreItems([id]); reset(); }}>Restore</button>
-								<button type="button" on:click={() => destroy([id])}>Delete forever</button>
+								<button type="button" class="danger" on:click={() => destroy([id])}>Delete forever</button>
 							{:else}
 								<button type="button" on:click={() => startNaming(id, folder.name)}>Rename</button>
 								<button type="button" on:click={() => { starItems([id], !$library.stars[id]); menu = ''; }}>{$library.stars[id] ? 'Unstar' : 'Star'}</button>
@@ -471,7 +473,7 @@
 								</div>
 								<button type="button" on:click={() => download([id])}>Download folder</button>
 								<button type="button" on:click={() => { removeFolder(id); menu = ''; }}>Remove folder, keep flows</button>
-								<button type="button" on:click={() => trash([id])}>Move to trash</button>
+								<button type="button" class="danger" on:click={() => trash([id])}>Move to trash</button>
 							{/if}
 						</div>
 					{/if}
@@ -491,13 +493,18 @@
 							{#if query && !file.name.toLowerCase().includes(query)}<small class="excerpt">{excerpt(textOf(file.key, file.data.modified), query)}</small>{/if}
 							<span class="tabs">{#each file.data.flowInfos.slice(0, 6) as info}<span class:palette-accent={!info.invert} class:palette-accent-secondary={info.invert}>{info.content.trim() || (info.invert ? 'Neg' : 'Aff')}</span>{/each}{#if file.data.flowInfos.length > 6}<span>+{file.data.flowInfos.length - 6}</span>{/if}</span>
 						</button>
-						<button type="button" class="more" aria-label="Options for {file.name}" aria-expanded={menu === file.key} on:click={() => { menu = menu === file.key ? '' : file.key; details = ''; }}>⋯</button>
+						<button type="button" class="more" aria-label="Options for {file.name}" aria-expanded={menu === file.key} on:click={() => { menu = menu === file.key ? '' : file.key; details = history = ''; }}>⋯</button>
 					</div>
 					{#if menu === file.key}
-						<div class="menu">
+						<div class="menu" class:drill={history === file.key}>
+							<div class="sheet-head">
+								{#if history === file.key}<button type="button" class="back" on:click={() => (history = '')}>‹ Back</button>{/if}
+								<strong>{history === file.key ? 'Version history' : file.name}</strong>
+								<button type="button" on:click={() => (menu = history = details = '')}>Done</button>
+							</div>
 							{#if view === 'trash'}
 								<button type="button" on:click={() => { restoreItems([file.key]); reset(); }}>Restore</button>
-								<button type="button" on:click={() => destroy([file.key])}>Delete forever</button>
+								<button type="button" class="danger" on:click={() => destroy([file.key])}>Delete forever</button>
 							{:else}
 								<button type="button" on:click={() => startNaming(file.key, file.name)}>Rename</button>
 								<button type="button" on:click={() => { starItems([file.key], !$library.stars[file.key]); menu = ''; }}>{$library.stars[file.key] ? 'Unstar' : 'Star'}</button>
@@ -511,12 +518,12 @@
 								<button type="button" on:click={() => download([file.key])}>Download</button>
 								<button type="button" aria-expanded={details === file.key} on:click={() => { details = details ? '' : file.key; history = ''; }}>Details</button>
 								<button type="button" aria-expanded={history === file.key} on:click={() => showHistory(file.key)}>Version history</button>
-								<button type="button" on:click={() => trash([file.key])}>Move to trash</button>
+								<button type="button" class="danger" on:click={() => trash([file.key])}>Move to trash</button>
 								{#if history === file.key}
 									<div class="history" role="group" aria-label="Versions of {file.name}">
 										<button type="button" on:click={() => saveVersion(file.key)}>Save a version now</button>
 										{#each versions as version (version.at)}
-											<div class="version"><span>{new Date(version.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span><button type="button" on:click={() => restore(file.key, version.at)}>Restore</button><button type="button" on:click={() => copyVersion(file.key, file.name, version.data)}>Make a copy of this</button></div>
+											<div class="version"><span>{new Date(version.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span><button type="button" on:click={() => restore(file.key, version.at)}>Restore</button><button type="button" on:click={() => copyVersion(file.key, file.name, version.data)}><span class="wide">Make a copy of this</span><span class="narrow">Copy</span></button></div>
 										{:else}
 											<small>No older versions yet. One is kept as you edit, about every 10 minutes.</small>
 										{/each}
@@ -607,7 +614,34 @@
 	}
 	.history { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 	.version { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.85rem; }
-	.version span { flex: 1; min-width: 8em; }
+	.version > span { flex: 1; min-width: 8em; }
+	.sheet-head, .backdrop, .version .narrow { display: none; }
+	/* on a phone the options are a sheet from the bottom, like any app */
+	@media (max-width: 700px) {
+		.backdrop { display: block; position: fixed; inset: 0; z-index: 19; border: 0; border-radius: 0; padding: 0; background: rgba(0, 0, 0, 0.55); }
+		.backdrop:hover { border: 0; }
+		.menu { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; max-height: 75vh; max-height: 75dvh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; margin: 0; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); background: var(--background); border-top: 1px solid var(--background-active); border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.35); animation: rise 0.22s ease-out; }
+		.menu > * { flex: none; }
+		.sheet-head { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 1; padding: 14px 0 10px; background: var(--background); }
+		.sheet-head strong { flex: 1; min-width: 0; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+		.sheet-head button { background: none; border: 0; color: var(--table-text); font-weight: 600; font-size: 1rem; padding: 6px 2px; }
+		.menu > button, .menu > label, .history > button { width: 100%; min-height: 50px; display: flex; align-items: center; justify-content: space-between; text-align: left; font-size: 1.05rem; padding: 0 4px; background: none; border: 0; border-bottom: 1px solid var(--background-active); border-radius: 0; }
+		.menu > label select { max-width: 60%; font-size: 1rem; }
+		.menu > .danger { color: #ef4444; }
+		.swatches { justify-content: space-between; width: auto; padding: 12px 2px; border-bottom: 1px solid var(--background-active); }
+		.swatch { width: 34px; height: 34px; }
+		.drill > :not(.history):not(.sheet-head) { display: none !important; }
+		.history { gap: 0; }
+		.history > button { color: var(--table-text); }
+		.history > small { padding: 14px 4px; }
+		.version { flex-wrap: nowrap; min-height: 56px; gap: 8px; font-size: 1rem; padding: 0 4px; border-bottom: 1px solid var(--background-active); }
+		.version span.wide { display: none; }
+		.version span.narrow { display: inline; flex: none; min-width: 0; }
+		.version button { flex: none; border-radius: 999px; padding: 7px 14px; font-size: 0.9rem; color: var(--table-text); }
+		dl { font-size: 0.95rem; gap: 8px 14px; margin: 14px 4px; }
+	}
+	@keyframes rise { from { transform: translateY(100%); } }
+	@media (prefers-reduced-motion: reduce) { .menu { animation: none !important; } }
 	.empty, .note { grid-column: 1 / -1; color: var(--text-weak); margin: 4px 0; }
 	.note { font-size: 0.8rem; }
 </style>

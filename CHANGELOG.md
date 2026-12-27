@@ -4,6 +4,7 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.3
 
+- On phones, the ⋯ options and version history now slide up as a sheet, like a regular app
 - Version history for every flow (restore an older one, or copy it), a Recent view, and uploading several files at once
 - The drive learned more tricks: Trash with restore and undo, starred, select several at once, move folders, folder colors, search inside your flows, filter by side or date, details, list view, download a folder, and right-click and keyboard shortcuts
 - Drive bug hunt: two open tabs stay in step (one could overwrite the other's list), a damaged list or a looped folder can't hide your flows, downloads are named after the flow and keep that name when reopened, and a full browser no longer swaps away unsaved work
