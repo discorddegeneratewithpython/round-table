@@ -4,8 +4,15 @@ import { randomBytes } from 'node:crypto';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:8888';
 
-test('room exchanges docs, gates partner notes and respects prep markings', async ({ browser, request }) => {
-	const pages = await Promise.all([browser.newPage(), browser.newPage(), browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })]);
+test('room exchanges docs, gates partner notes and respects prep markings', async ({
+	browser,
+	request
+}) => {
+	const pages = await Promise.all([
+		browser.newPage(),
+		browser.newPage(),
+		browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
+	]);
 	const [host, partner, opponent] = pages;
 	for (const page of pages) {
 		await page.goto(BASE + '/app');
@@ -16,7 +23,10 @@ test('room exchanges docs, gates partner notes and respects prep markings', asyn
 	await expect(host.getByRole('button', { name: 'Copy partner code' })).toBeVisible();
 	const code = await host.locator('dialog code').nth(0).innerText();
 	const team = await host.locator('dialog code').nth(1).innerText();
-	for (const [page, name] of [[partner, 'Partner'], [opponent, 'Opponent']] as const) {
+	for (const [page, name] of [
+		[partner, 'Partner'],
+		[opponent, 'Opponent']
+	] as const) {
 		await page.getByLabel('Display name').fill(name);
 		await page.getByLabel('Round code', { exact: true }).fill(code);
 		if (name === 'Partner') await page.getByLabel('Partner code').fill(team);
@@ -39,32 +49,57 @@ test('room exchanges docs, gates partner notes and respects prep markings', asyn
 	await box.fill('Our independent warrant');
 	await box.click({ button: 'right' });
 	await expect(host.getByRole('button', { name: 'Extend in speech' })).toBeVisible();
-	if (process.env.FLOWER_SCREENSHOTS) await host.screenshot({ path: 'test-results/flower-box-prep.png' });
+	if (process.env.FLOWER_SCREENSHOTS)
+		await host.screenshot({ path: 'test-results/flower-box-prep.png' });
 	await host.getByRole('button', { name: 'Extend in speech' }).click();
 	await host.getByRole('button', { name: 'Round Table' }).click();
 	await host.getByRole('button', { name: 'Speech builder' }).click();
-	await host.getByLabel('Upload a block file').setInputFiles({ name: 'blocks.txt', mimeType: 'text/plain', buffer: Buffer.from('One block\n\nTwo block') });
+	await host
+		.getByLabel('Upload a block file')
+		.setInputFiles({
+			name: 'blocks.txt',
+			mimeType: 'text/plain',
+			buffer: Buffer.from('One block\n\nTwo block')
+		});
 	await host.getByLabel('Two block').check();
-	await expect(host.getByRole('textbox', { name: 'Speech draft' })).toHaveValue(/Extend.*Our independent warrant[\s\S]*Two block/);
+	await expect(host.getByRole('textbox', { name: 'Speech draft' })).toHaveValue(
+		/Extend.*Our independent warrant[\s\S]*Two block/
+	);
 	await expect(host.getByRole('textbox', { name: 'Speech draft' })).not.toHaveValue(/One block/);
-	if (process.env.FLOWER_SCREENSHOTS) await host.screenshot({ path: 'test-results/flower-speech-builder.png' });
+	if (process.env.FLOWER_SCREENSHOTS)
+		await host.screenshot({ path: 'test-results/flower-speech-builder.png' });
 	await host.getByRole('button', { name: 'Partner flow' }).click();
 	await partner.getByRole('button', { name: 'Partner flow' }).click();
-	await expect(partner.getByText('Our independent warrant', { exact: false })).toBeVisible({ timeout: 10000 });
+	await expect(partner.getByText('Our independent warrant', { exact: false })).toBeVisible({
+		timeout: 10000
+	});
 	await expect(partner.getByText('Possible gap', { exact: true })).toBeVisible();
 	await opponent.getByRole('button', { name: 'Partner flow' }).click();
 	await expect(opponent.getByText('Our independent warrant', { exact: false })).toHaveCount(0);
-	if (process.env.FLOWER_SCREENSHOTS) await opponent.screenshot({ path: 'test-results/flower-mobile.png' });
+	if (process.env.FLOWER_SCREENSHOTS)
+		await opponent.screenshot({ path: 'test-results/flower-mobile.png' });
 	const anonymous = await request.get(BASE + '/api/round', { headers: { 'x-round-code': code } });
 	expect(anonymous.status()).toBe(401);
-	const aiOff = await request.post(BASE + '/api/debate-ai', { headers: { origin: BASE }, data: { task: 'analytics', text: 'synthetic argument' } });
+	const aiOff = await request.post(BASE + '/api/debate-ai', {
+		headers: { origin: BASE },
+		data: { task: 'analytics', text: 'synthetic argument' }
+	});
 	expect(aiOff.status()).toBe(503);
 });
 
-test('AI UI reviews and imports a synthetic provider response without a real API call', async ({ page }) => {
+test('AI UI reviews and imports a synthetic provider response without a real API call', async ({
+	page
+}) => {
 	await page.route('**/api/debate-ai', async (route) => {
 		const body = route.request().postDataJSON();
-		await route.fulfill({ json: { text: body.task === 'preflow' ? 'TRANSIT: Ridership rose\nCOST: Grant funds the pilot' : 'Compare baseline ridership.' } });
+		await route.fulfill({
+			json: {
+				text:
+					body.task === 'preflow'
+						? 'TRANSIT: Ridership rose\nCOST: Grant funds the pilot'
+						: 'Compare baseline ridership.'
+			}
+		});
 	});
 	await page.goto(BASE + '/app');
 	await page.getByRole('button', { name: 'Round Table' }).click();
@@ -95,7 +130,9 @@ test('AI UI reviews and imports a synthetic provider response without a real API
 	await expect(page.getByLabel('Generated analytics')).toHaveValue('Compare baseline ridership.');
 });
 
-test('unchanged rooms are not resent, and bad codes and full rooms are refused', async ({ request }) => {
+test('unchanged rooms are not resent, and bad codes and full rooms are refused', async ({
+	request
+}) => {
 	const post = (data: object, token = '') =>
 		request.post(BASE + '/api/round', { headers: { origin: BASE, 'x-round-token': token }, data });
 	const host = await (await post({ action: 'create', name: 'Host' })).json();
@@ -121,9 +158,14 @@ test('simultaneous writes to one room are all kept', async ({ request }) => {
 		Array.from({ length: 11 }, (_, i) => post({ action: 'join', name: `P${i}`, code: host.code }))
 	);
 	expect(joins.map((r) => r.status())).toEqual(Array(11).fill(200));
-	const tokens = [host.token, ...(await Promise.all(joins.map((r) => r.json()))).map((r) => r.token)];
+	const tokens = [
+		host.token,
+		...(await Promise.all(joins.map((r) => r.json()))).map((r) => r.token)
+	];
 	const drops = await Promise.all(
-		tokens.map((token, i) => post({ action: 'drop', code: host.code, name: `Doc ${i}`, text: 'x' }, token))
+		tokens.map((token, i) =>
+			post({ action: 'drop', code: host.code, name: `Doc ${i}`, text: 'x' }, token)
+		)
 	);
 	expect(drops.map((r) => r.status())).toEqual(Array(12).fill(200));
 	const headers = { 'x-round-code': host.code, 'x-round-token': host.token };
@@ -131,7 +173,10 @@ test('simultaneous writes to one room are all kept', async ({ request }) => {
 	expect(room.docs).toHaveLength(12);
 });
 
-test('a reload keeps the flow and the seat, and an ended round says so', async ({ page, request }) => {
+test('a reload keeps the flow and the seat, and an ended round says so', async ({
+	page,
+	request
+}) => {
 	await page.goto(BASE + '/app');
 	await page.getByRole('button', { name: 'aff', exact: true }).click();
 	await page.getByPlaceholder('type here').fill('Survives a reload');
@@ -153,7 +198,9 @@ test('a reload keeps the flow and the seat, and an ended round says so', async (
 	await expect(page.getByRole('button', { name: 'Create round' })).toBeVisible();
 });
 
-test('a partner flow can be viewed on the main board without touching my own', async ({ browser }) => {
+test('a partner flow can be viewed on the main board without touching my own', async ({
+	browser
+}) => {
 	const [me, sam] = await Promise.all([browser.newPage(), browser.newPage()]);
 	const type = async (page: typeof me, text: string) => page.locator('textarea:focus').fill(text);
 	for (const page of [me, sam]) await page.goto(BASE + '/app');
@@ -166,7 +213,10 @@ test('a partner flow can be viewed on the main board without touching my own', a
 	const code = await me.locator('dialog code').nth(0).innerText();
 	const team = await me.locator('dialog code').nth(1).innerText();
 	await me.getByRole('button', { name: 'Close', exact: true }).click();
-	for (const [flow, text] of [['aff', 'Sam case'], ['neg', 'Sam turn']]) {
+	for (const [flow, text] of [
+		['aff', 'Sam case'],
+		['neg', 'Sam turn']
+	]) {
 		await sam.getByRole('button', { name: flow, exact: true }).click();
 		await sam.locator('.flow textarea').first().click();
 		await type(sam, text);
@@ -217,7 +267,10 @@ test('partners can edit each other and neither side loses words', async ({ brows
 	await sam.getByRole('button', { name: 'Join round' }).click();
 	await sam.getByRole('button', { name: 'Close', exact: true }).click();
 	await sam.locator('body').click({ position: { x: 3, y: 3 } });
-	await me.getByRole('group', { name: 'Whose flow' }).getByRole('button', { name: 'Sam' }).click({ timeout: 10000 });
+	await me
+		.getByRole('group', { name: 'Whose flow' })
+		.getByRole('button', { name: 'Sam' })
+		.click({ timeout: 10000 });
 	const theirs = me.locator('.partner-board textarea');
 	const samBoxes = sam.locator('.flow textarea');
 	await theirs.first().fill('Sam case, edited');
@@ -245,11 +298,9 @@ test('partners can edit each other and neither side loses words', async ({ brows
 	await theirs.nth(2).blur();
 	await expect(samBoxes.nth(2)).toHaveValue(/owner words.*plus mine/, { timeout: 10000 });
 	await expect(theirs.nth(2)).toHaveValue(/owner words.*plus mine/, { timeout: 10000 });
-	// delete
 	await theirs.nth(2).click();
 	await me.getByRole('button', { name: 'Delete', exact: true }).click();
 	await expect(samBoxes).toHaveCount(2, { timeout: 10000 });
-	// my own flow is untouched
 	await me.getByRole('group', { name: 'Whose flow' }).getByRole('button', { name: 'Alex' }).click();
 	await expect(me.locator('.flow textarea')).toHaveValue('Mine');
 	expect(errors).toEqual([]);
@@ -276,7 +327,10 @@ test('speech drop reads PDFs and Word files', async ({ page }) => {
 	const download = page.waitForEvent('download');
 	await pdf.getByRole('button', { name: 'Download text' }).click();
 	expect((await download).suggestedFilename()).toBe('round-sample.txt');
-	for (const [file, label] of [['round-sample.pdf', 'Download PDF'], ['round-sample.docx', 'Download Word file']]) {
+	for (const [file, label] of [
+		['round-sample.pdf', 'Download PDF'],
+		['round-sample.docx', 'Download Word file']
+	]) {
 		const got = page.waitForEvent('download');
 		await page.locator('article', { hasText: file }).getByRole('button', { name: label }).click();
 		const saved = await got;
@@ -285,22 +339,31 @@ test('speech drop reads PDFs and Word files', async ({ page }) => {
 	}
 });
 
-test('original files stay inside the round, survive chunking and have a room limit', async ({ request }) => {
+test('original files stay inside the round, survive chunking and have a room limit', async ({
+	request
+}) => {
 	const post = async (data: object, headers: Record<string, string> = {}) =>
-		(await request.post(BASE + '/api/round', { headers: { origin: BASE, ...headers }, data })).json();
+		(
+			await request.post(BASE + '/api/round', { headers: { origin: BASE, ...headers }, data })
+		).json();
 	const host = await post({ action: 'create', name: 'Host' });
 	const other = await post({ action: 'create', name: 'Other' });
 	const drop = (name: string, content: Buffer) =>
 		request.post(BASE + '/api/round', {
 			headers: { origin: BASE, 'x-round-token': host.token },
-			multipart: { data: JSON.stringify({ action: 'drop', code: host.code, name, text: 'words' }), file: { name, mimeType: 'application/pdf', buffer: content } }
+			multipart: {
+				data: JSON.stringify({ action: 'drop', code: host.code, name, text: 'words' }),
+				file: { name, mimeType: 'application/pdf', buffer: content }
+			}
 		});
 	const big = Buffer.concat([Buffer.from('%PDF-1.4\n'), randomBytes(9_000_000)]);
 	const first = await drop('big.pdf', big);
 	expect(first.status()).toBe(200);
 	const id = (await first.json()).ownId;
 	const get = (room: { code: string; token: string }) =>
-		request.get(BASE + '/api/round/file?id=' + id, { headers: { 'x-round-code': room.code, 'x-round-token': room.token } });
+		request.get(BASE + '/api/round/file?id=' + id, {
+			headers: { 'x-round-code': room.code, 'x-round-token': room.token }
+		});
 	const got = await get(host);
 	expect(got.headers()['content-disposition']).toContain('big.pdf');
 	expect((await got.body()).equals(big)).toBe(true);
@@ -308,7 +371,9 @@ test('original files stay inside the round, survive chunking and have a room lim
 	expect((await get(other)).status()).toBe(404);
 	expect((await drop('fake.pdf', Buffer.from('<html>'))).status()).toBe(400);
 	expect((await drop('page.html', Buffer.from('%PDF'))).status()).toBe(400);
-	expect((await drop('huge.pdf', Buffer.concat([big, randomBytes(2_000_000)]))).status()).toBeGreaterThanOrEqual(400);
+	expect(
+		(await drop('huge.pdf', Buffer.concat([big, randomBytes(2_000_000)]))).status()
+	).toBeGreaterThanOrEqual(400);
 	expect((await drop('two.pdf', big)).status()).toBe(200);
 	const third = await drop('three.pdf', big);
 	expect((await third.json()).error).toContain('out of file space');
@@ -320,7 +385,11 @@ test('a speech can be up to 200,000 characters', async ({ page }) => {
 	await page.getByLabel('Display name').fill('Alex');
 	await page.getByRole('button', { name: 'Create round' }).click();
 	const input = page.getByLabel('Choose a speech file');
-	const file = (length: number) => ({ name: 'long.txt', mimeType: 'text/plain', buffer: Buffer.from('a'.repeat(length)) });
+	const file = (length: number) => ({
+		name: 'long.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('a'.repeat(length))
+	});
 	await input.setInputFiles(file(200_001));
 	await expect(page.getByText('200,001 of 200,000 characters', { exact: false })).toBeVisible();
 	await input.setInputFiles(file(200_000));
@@ -353,20 +422,38 @@ test('deleting a written flow asks first and can be undone', async ({ page }) =>
 	await expect(page.locator('.flow textarea').first()).toHaveValue('whole aff case');
 });
 
-test('a wrong file leaves the flows alone, and blank names are refused', async ({ page, request }) => {
+test('a wrong file leaves the flows alone, and blank names are refused', async ({
+	page,
+	request
+}) => {
 	await page.goto(BASE + '/app');
 	await page.getByRole('button', { name: 'aff', exact: true }).click();
 	await page.locator('.flow textarea').first().click();
 	await page.locator('textarea:focus').fill('keep me');
 	page.on('dialog', (d) => d.accept());
-	for (const content of ['not json', '{"x":1}', '{"nodes":null,"version":1}', '{"nodes":{},"version":1}', '[]']) {
-		await page.locator('#uploadId').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from(content) });
+	for (const content of [
+		'not json',
+		'{"x":1}',
+		'{"nodes":null,"version":1}',
+		'{"nodes":{},"version":1}',
+		'[]'
+	]) {
+		await page
+			.locator('#uploadId')
+			.setInputFiles({
+				name: 'bad.json',
+				mimeType: 'application/json',
+				buffer: Buffer.from(content)
+			});
 		await expect(page.getByText("That file isn't a flow", { exact: false })).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(page.locator('.flow textarea').first()).toHaveValue('keep me');
 	}
 	for (const name of ['\u200b\u200b', '\u3164', '  ']) {
-		const res = await request.post(BASE + '/api/round', { headers: { origin: BASE }, data: { action: 'create', name } });
+		const res = await request.post(BASE + '/api/round', {
+			headers: { origin: BASE },
+			data: { action: 'create', name }
+		});
 		expect(res.status()).toBe(400);
 	}
 });
@@ -391,14 +478,20 @@ test('partners typing in one card do not double it', async ({ browser }) => {
 	await sam.getByLabel('Partner code').fill(team);
 	await sam.getByRole('button', { name: 'Join round' }).click();
 	await sam.getByRole('button', { name: 'Close', exact: true }).click();
-	await me.getByRole('group', { name: 'Whose flow' }).getByRole('button', { name: 'Sam' }).click({ timeout: 10000 });
+	await me
+		.getByRole('group', { name: 'Whose flow' })
+		.getByRole('button', { name: 'Sam' })
+		.click({ timeout: 10000 });
 	const theirs = me.locator('.partner-board textarea').first();
 	const own = sam.locator('.flow textarea').first();
 	await theirs.click();
 	await own.click();
 	await me.keyboard.press('End');
 	await sam.keyboard.press('End');
-	await Promise.all([me.keyboard.type(' jobs go up', { delay: 180 }), sam.keyboard.type(' is strong', { delay: 180 })]);
+	await Promise.all([
+		me.keyboard.type(' jobs go up', { delay: 180 }),
+		sam.keyboard.type(' is strong', { delay: 180 })
+	]);
 	await me.locator('body').click({ position: { x: 3, y: 3 } });
 	await sam.locator('body').click({ position: { x: 3, y: 3 } });
 	await me.waitForTimeout(9000);
@@ -406,12 +499,16 @@ test('partners typing in one card do not double it', async ({ browser }) => {
 	expect(final.match(/Econ/g)).toHaveLength(1);
 	for (const word of ['strong', 'jobs']) expect(final).toContain(word);
 	await expect(theirs).toHaveValue(final);
-	console.log('merged card:', final);
 });
 
 test('one device cannot keep making rounds', async ({ request }) => {
 	const make = async () =>
-		(await request.post(BASE + '/api/round', { headers: { origin: BASE, 'x-device': 'spam-test' }, data: { action: 'create', name: 'x' } })).status();
+		(
+			await request.post(BASE + '/api/round', {
+				headers: { origin: BASE, 'x-device': 'spam-test' },
+				data: { action: 'create', name: 'x' }
+			})
+		).status();
 	const results = [];
 	for (let i = 0; i < 7; i++) results.push(await make());
 	expect(results).toEqual([200, 200, 200, 200, 200, 429, 429]);
@@ -432,7 +529,8 @@ test('saved flows are never auto-deleted, and a full browser says so', async ({ 
 	await page.getByRole('button', { name: '+ Aff flow' }).click();
 	await page.locator('.flow textarea').first().click();
 	await page.locator('textarea:focus').fill('flow number 31');
-	const count = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('savedFlows')!)).length);
+	const count = () =>
+		page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('savedFlows')!)).length);
 	await page.waitForTimeout(5500);
 	await page.locator('textarea:focus').fill('flow number 31, more');
 	await page.keyboard.press('Enter'); // a new box, which is when the app saves
@@ -450,14 +548,20 @@ test('saved flows are never auto-deleted, and a full browser says so', async ({ 
 	await page.waitForTimeout(5500);
 	await page.locator('.flow textarea').first().fill('typed while the browser is full '.repeat(20));
 	await page.keyboard.press('Enter');
-	await expect(page.getByText('Not saved: this browser is out of space', { exact: false })).toBeVisible();
+	await expect(
+		page.getByText('Not saved: this browser is out of space', { exact: false })
+	).toBeVisible();
 	page.on('dialog', (d) => d.accept());
 	await page.reload();
-	await expect(page.locator('.flow textarea').first()).toHaveValue(/typed while the browser is full/);
+	await expect(page.locator('.flow textarea').first()).toHaveValue(
+		/typed while the browser is full/
+	);
 	expect(await count()).toBe(31);
 });
 
-test('a running timer shows while the clock is closed, and the beep is opt-in', async ({ page }) => {
+test('a running timer shows while the clock is closed, and the beep is opt-in', async ({
+	page
+}) => {
 	await page.addInitScript(() => {
 		const w = window as unknown as { tones: number };
 		w.tones = 0;
@@ -533,7 +637,9 @@ test('desktop shortcuts run the clocks, switch flows and save', async ({ page })
 	await expect(page.getByText('Start or pause the speech timer')).toBeVisible();
 });
 
-test('shift-click picks cards to move and delete, and one undo brings them back', async ({ page }) => {
+test('shift-click picks cards to move and delete, and one undo brings them back', async ({
+	page
+}) => {
 	await page.goto(BASE + '/app');
 	await page.locator('button.palette-accent').filter({ hasText: /aff/i }).first().click();
 	await page.keyboard.press('Enter');
@@ -553,13 +659,18 @@ test('shift-click picks cards to move and delete, and one undo brings them back'
 	await expect.poll(values).toEqual(['one', 'two', 'three']);
 	await cards.nth(0).click({ modifiers: ['Shift'] });
 	await cards.nth(1).click({ modifiers: ['Shift'] });
-	await page.getByRole('toolbar', { name: 'Picked cards' }).getByRole('button', { name: 'Delete' }).click();
+	await page
+		.getByRole('toolbar', { name: 'Picked cards' })
+		.getByRole('button', { name: 'Delete' })
+		.click();
 	await expect.poll(values).toEqual(['three']);
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect.poll(values).toEqual(['one', 'two', 'three']);
 });
 
-test('columns resize, presentation hides the tools, backups restore, the timer pops out', async ({ page }) => {
+test('columns resize, presentation hides the tools, backups restore, the timer pops out', async ({
+	page
+}) => {
 	await page.goto(BASE + '/app');
 	await page.locator('button.palette-accent').filter({ hasText: /aff/i }).first().click();
 	await page.keyboard.type('Keep me');
@@ -573,7 +684,9 @@ test('columns resize, presentation hides the tools, backups restore, the timer p
 	await page.mouse.move(handle.x + 124, handle.y + 10, { steps: 5 });
 	await page.mouse.up();
 	await expect.poll(async () => (await header.boundingBox())!.width).toBeGreaterThan(wide + 100);
-	expect((await page.locator('.speech-column').first().boundingBox())!.width).toBeGreaterThan(wide + 100);
+	expect((await page.locator('.speech-column').first().boundingBox())!.width).toBeGreaterThan(
+		wide + 100
+	);
 	expect((await page.locator('.flow textarea').boundingBox())!.width).toBeGreaterThan(wide + 60);
 	await header.locator('.resize').dblclick();
 	await expect.poll(async () => (await header.boundingBox())!.width).toBeLessThan(wide + 5);
@@ -585,7 +698,9 @@ test('columns resize, presentation hides the tools, backups restore, the timer p
 
 	await page.locator('.timer .buttons button').first().click();
 	const popup = page.waitForEvent('popup');
-	await page.evaluate(() => Object.defineProperty(window, 'documentPictureInPicture', { value: undefined }));
+	await page.evaluate(() =>
+		Object.defineProperty(window, 'documentPictureInPicture', { value: undefined })
+	);
 	await page.getByRole('button', { name: 'Pop out timer' }).click();
 	const small = await popup;
 	await small.getByRole('button', { name: /AC/ }).click();
@@ -593,7 +708,9 @@ test('columns resize, presentation hides the tools, backups restore, the timer p
 	await expect(page).toHaveTitle(/AC - Round Table/);
 });
 
-test('a folder backup is written, and a download of everything can be opened again', async ({ page }) => {
+test('a folder backup is written, and a download of everything can be opened again', async ({
+	page
+}) => {
 	// the browser's private file system stands in for the folder picker
 	await page.addInitScript(() => {
 		(window as unknown as { showDirectoryPicker: unknown }).showDirectoryPicker = () =>
@@ -604,21 +721,28 @@ test('a folder backup is written, and a download of everything can be opened aga
 	await page.keyboard.type('Backed up');
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('a card');
-	const file = page.locator('button').filter({ has: page.locator('svg') }).nth(2);
+	const file = page
+		.locator('button')
+		.filter({ has: page.locator('svg') })
+		.nth(2);
 	await file.click();
 	await page.getByRole('button', { name: 'Back up to a folder...' }).click();
 	const read = () =>
 		page.evaluate(async () => {
 			const root = await navigator.storage.getDirectory();
 			const all: string[] = [];
-			for await (const [name, handle] of (root as unknown as { entries(): AsyncIterable<[string, FileSystemFileHandle]> }).entries())
+			for await (const [name, handle] of (
+				root as unknown as { entries(): AsyncIterable<[string, FileSystemFileHandle]> }
+			).entries())
 				if (name.startsWith('round-table')) all.push(await (await handle.getFile()).text());
 			return all.join();
 		});
 	await expect.poll(read, { timeout: 10000 }).toContain('a card');
 	await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
 	await page.reload();
-	await expect.poll(() => page.evaluate(() => localStorage.getItem('savedFlows'))).toContain('Backed up');
+	await expect
+		.poll(() => page.evaluate(() => localStorage.getItem('savedFlows')))
+		.toContain('Backed up');
 	await file.click();
 	const saved = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Download all saved flows' }).click();
@@ -626,28 +750,47 @@ test('a folder backup is written, and a download of everything can be opened aga
 	await page.evaluate(() => localStorage.clear());
 	await page.locator('#uploadId').setInputFiles(path!);
 	await expect(page.getByText(/Brought back 1 saved flow\./)).toBeVisible();
-	await expect.poll(() => page.evaluate(() => localStorage.getItem('savedFlows'))).toContain('Backed up');
+	await expect
+		.poll(() => page.evaluate(() => localStorage.getItem('savedFlows')))
+		.toContain('Backed up');
 });
 
 async function blockFile() {
 	const { default: JSZip } = await import('jszip');
-	const style = (id: number) => `<w:style w:type="paragraph" w:styleId="Heading${id}"><w:name w:val="heading ${id}"/></w:style>`;
-	const run = (text: string, lit = false) => `<w:r>${lit ? '<w:rPr><w:highlight w:val="cyan"/></w:rPr>' : ''}<w:t xml:space="preserve">${text}</w:t></w:r>`;
-	const para = (runs: string, level = 0) => `<w:p>${level ? `<w:pPr><w:pStyle w:val="Heading${level}"/></w:pPr>` : ''}${runs}</w:p>`;
+	const style = (id: number) =>
+		`<w:style w:type="paragraph" w:styleId="Heading${id}"><w:name w:val="heading ${id}"/></w:style>`;
+	const run = (text: string, lit = false) =>
+		`<w:r>${
+			lit ? '<w:rPr><w:highlight w:val="cyan"/></w:rPr>' : ''
+		}<w:t xml:space="preserve">${text}</w:t></w:r>`;
+	const para = (runs: string, level = 0) =>
+		`<w:p>${level ? `<w:pPr><w:pStyle w:val="Heading${level}"/></w:pPr>` : ''}${runs}</w:p>`;
 	const ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 	const zip = new JSZip();
 	zip.file('word/styles.xml', `<w:styles ${ns}>${[1, 2, 3, 4].map(style).join('')}</w:styles>`);
-	zip.file('word/document.xml', `<w:document ${ns}><w:body>${[
-		para(run('Contention one'), 2),
-		para(run('Trains cut traffic'), 4),
-		para(run('Rivera 25, professor of planning, https://example.org/a')),
-		para(run('A long study found that ') + run('ridership rose', true) + run(' in most cities and ') + run('roads cleared', true)),
-		para(run('Buses are cheaper'), 1),
-		para(run('Okafor 24, transit analyst, https://example.org/b')),
-		para(run('Costs were ') + run('half as high', true) + run(' per rider.')),
-		para(run('No link: the plan is narrow.'), 4)
-	].join('')}</w:body></w:document>`);
-	return { name: 'blocks.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: await zip.generateAsync({ type: 'nodebuffer' }) };
+	zip.file(
+		'word/document.xml',
+		`<w:document ${ns}><w:body>${[
+			para(run('Contention one'), 2),
+			para(run('Trains cut traffic'), 4),
+			para(run('Rivera 25, professor of planning, https://example.org/a')),
+			para(
+				run('A long study found that ') +
+					run('ridership rose', true) +
+					run(' in most cities and ') +
+					run('roads cleared', true)
+			),
+			para(run('Buses are cheaper'), 1),
+			para(run('Okafor 24, transit analyst, https://example.org/b')),
+			para(run('Costs were ') + run('half as high', true) + run(' per rider.')),
+			para(run('No link: the plan is narrow.'), 4)
+		].join('')}</w:body></w:document>`
+	);
+	return {
+		name: 'blocks.docx',
+		mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+		buffer: await zip.generateAsync({ type: 'nodebuffer' })
+	};
 }
 
 test('a Verbatim block file is read by its cards and highlighting', async ({ page }) => {
@@ -657,7 +800,9 @@ test('a Verbatim block file is read by its cards and highlighting', async ({ pag
 	await page.getByLabel(/Upload a block file/).setInputFiles(await blockFile());
 	await expect(page.getByText('Read as Verbatim: 3 cards.')).toBeVisible();
 	await page.getByRole('button', { name: 'Tick every highlighted card' }).click();
-	await expect(page.getByLabel('Speech draft')).toHaveValue(/Trains cut traffic\nRivera 25\n\nridership rose roads cleared\n\n\nBuses are cheaper\nOkafor 24\n\nhalf as high/);
+	await expect(page.getByLabel('Speech draft')).toHaveValue(
+		/Trains cut traffic\nRivera 25\n\nridership rose roads cleared\n\n\nBuses are cheaper\nOkafor 24\n\nhalf as high/
+	);
 	// an analytic has no evidence under it: the tag is the whole thing
 	await page.getByLabel(/No link/).check();
 	await expect(page.getByLabel('Speech draft')).toHaveValue(/No link: the plan is narrow\./);
@@ -667,7 +812,9 @@ test('a Verbatim block file is read by its cards and highlighting', async ({ pag
 	expect((await download).suggestedFilename()).toMatch(/\.txt$/);
 });
 
-test('cards sit under the answer they back, and the order and wording are mine to change', async ({ page }) => {
+test('cards sit under the answer they back, and the order and wording are mine to change', async ({
+	page
+}) => {
 	await page.goto(BASE + '/app');
 	await page.locator('button.palette-accent-secondary').filter({ hasText: /neg/i }).first().click();
 	await page.keyboard.type('Their case');
@@ -679,7 +826,9 @@ test('cards sit under the answer they back, and the order and wording are mine t
 		await page.waitForTimeout(150);
 	}
 	for (const text of answers) {
-		const at = await page.locator('textarea').evaluateAll((all, v) => all.findIndex((t) => (t as HTMLTextAreaElement).value === v), text);
+		const at = await page
+			.locator('textarea')
+			.evaluateAll((all, v) => all.findIndex((t) => (t as HTMLTextAreaElement).value === v), text);
 		await page.locator('textarea').nth(at).click({ button: 'right' });
 		await page.getByRole('button', { name: 'Read in speech' }).click();
 	}
@@ -688,7 +837,9 @@ test('cards sit under the answer they back, and the order and wording are mine t
 	await page.getByLabel(/Upload a block file/).setInputFiles(await blockFile());
 	await page.getByRole('button', { name: 'Tick every highlighted card' }).click();
 	const draft = page.getByRole('textbox', { name: 'Speech draft' });
-	await expect(draft).toHaveValue(/Ridership proves trains work\n+Trains cut traffic\nRivera 25\n\nridership rose roads cleared\n+Buses cost far less per rider\n+Buses are cheaper/);
+	await expect(draft).toHaveValue(
+		/Ridership proves trains work\n+Trains cut traffic\nRivera 25\n\nridership rose roads cleared\n+Buses cost far less per rider\n+Buses are cheaper/
+	);
 	await expect(draft).not.toHaveValue(/EVIDENCE|SELECTED BLOCKS|A long study/);
 	await page.getByLabel('Answer 1 text').fill('First, ridership.');
 	// drag the second answer's card to the top
@@ -696,12 +847,18 @@ test('cards sit under the answer they back, and the order and wording are mine t
 	await grip.scrollIntoViewIfNeeded();
 	await page.setViewportSize({ width: 1280, height: 1100 });
 	const from = (await grip.boundingBox())!;
-	const top = (await page.getByRole('list', { name: 'Speech order' }).locator('li').first().boundingBox())!;
+	const top = (await page
+		.getByRole('list', { name: 'Speech order' })
+		.locator('li')
+		.first()
+		.boundingBox())!;
 	await page.mouse.move(from.x + 8, from.y + 8);
 	await page.mouse.down();
 	await page.mouse.move(from.x + 8, top.y + 5, { steps: 25 });
 	await page.mouse.up();
-	await expect(draft).toHaveValue(/review before reading\n+Buses are cheaper[^]*First, ridership\./);
+	await expect(draft).toHaveValue(
+		/review before reading\n+Buses are cheaper[^]*First, ridership\./
+	);
 	await page.getByRole('button', { name: 'Move Card 1 down' }).click();
 	await expect(draft).toHaveValue(/review before reading\n+First, ridership\.\n+Buses are cheaper/);
 	await page.getByRole('button', { name: 'Remove Card 2' }).click();
@@ -754,27 +911,60 @@ test('the app opens and works with no signal, and catches up afterwards', async 
 	await expect(page.getByText('round-sample.docx.', { exact: false })).toBeVisible();
 	await page.getByRole('button', { name: 'Speech drop' }).click();
 	await context.setOffline(false);
-	await expect(page.locator('article').getByText('Offline speech', { exact: true })).toBeVisible({ timeout: 15000 });
+	await expect(page.locator('article').getByText('Offline speech', { exact: true })).toBeVisible({
+		timeout: 15000
+	});
 	await context.close();
 });
 
 async function docx(body: string[]) {
 	const { default: JSZip } = await import('jszip');
 	const zip = new JSZip();
-	zip.file('word/document.xml', `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join('')}</w:body></w:document>`);
-	zip.file('word/styles.xml', `<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${[1, 2, 3, 4].map((n) => `<w:style w:styleId="Heading${n}"><w:name w:val="heading ${n}"/></w:style>`).join('')}</w:styles>`);
-	return { name: 'big.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: await zip.generateAsync({ type: 'nodebuffer' }) };
+	zip.file(
+		'word/document.xml',
+		`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join(
+			''
+		)}</w:body></w:document>`
+	);
+	zip.file(
+		'word/styles.xml',
+		`<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${[1, 2, 3, 4]
+			.map((n) => `<w:style w:styleId="Heading${n}"><w:name w:val="heading ${n}"/></w:style>`)
+			.join('')}</w:styles>`
+	);
+	return {
+		name: 'big.docx',
+		mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+		buffer: await zip.generateAsync({ type: 'nodebuffer' })
+	};
 }
-const r = (text: string, lit = false) => `<w:r>${lit ? '<w:rPr><w:highlight w:val="yellow"/></w:rPr>' : ''}<w:t xml:space="preserve">${text}</w:t></w:r>`;
-const par = (runs: string, level = 0) => `<w:p>${level ? `<w:pPr><w:pStyle w:val="Heading${level}"/></w:pPr>` : ''}${runs}</w:p>`;
+const r = (text: string, lit = false) =>
+	`<w:r>${
+		lit ? '<w:rPr><w:highlight w:val="yellow"/></w:rPr>' : ''
+	}<w:t xml:space="preserve">${text}</w:t></w:r>`;
+const par = (runs: string, level = 0) =>
+	`<w:p>${level ? `<w:pPr><w:pStyle w:val="Heading${level}"/></w:pPr>` : ''}${runs}</w:p>`;
 
-test('a big block file ticks in full, reads cut words whole, skips the front page and survives a reload', async ({ page }) => {
+test('a big block file ticks in full, reads cut words whole, skips the front page and survives a reload', async ({
+	page
+}) => {
 	const body = [par(r('INTERNAL USE ONLY')), par(r('AT: Economy---2NC 35')), par(r('Block'), 1)];
 	for (let i = 1; i <= 250; i++)
 		body.push(
 			par(r(`Point ${i}`), 4),
 			par(r('Rivera 25, professor, https://example.org/a')),
-			par(r('The ') + r('U', true) + r('nited ') + r('S', true) + r('tates ') + r('econ', true) + r('omy ') + r('grew', true) + r(` in 20`) + r('26', true))
+			par(
+				r('The ') +
+					r('U', true) +
+					r('nited ') +
+					r('S', true) +
+					r('tates ') +
+					r('econ', true) +
+					r('omy ') +
+					r('grew', true) +
+					r(` in 20`) +
+					r('26', true)
+			)
 		);
 	await page.goto(BASE + '/app');
 	await page.getByRole('button', { name: 'Round Table' }).click();
@@ -849,17 +1039,41 @@ test('home goes to the start screen and keeps the flows', async ({ page }) => {
 	await expect(page.getByPlaceholder('type here')).toHaveValue('Still here');
 	// and so does the saved list
 	await page.getByRole('button', { name: 'Home', exact: true }).click();
-	await page.locator('.prelude').getByRole('button', { name: /^Keep me/ }).click();
+	await page
+		.locator('.prelude')
+		.getByRole('button', { name: /^Keep me/ })
+		.click();
 	await expect(page.getByPlaceholder('type here')).toHaveValue('Still here');
 	// opening a file leaves the old flow in the saved list
-	const file = { nodes: { root: { value: { tag: 'root' }, level: -1, parent: null, children: ['f'] }, f: { value: { tag: 'flow', content: 'From a file', invert: false, columns: ['AC', 'NC'] }, level: 0, parent: 'root', children: [] } }, version: 1 };
+	const file = {
+		nodes: {
+			root: { value: { tag: 'root' }, level: -1, parent: null, children: ['f'] },
+			f: {
+				value: { tag: 'flow', content: 'From a file', invert: false, columns: ['AC', 'NC'] },
+				level: 0,
+				parent: 'root',
+				children: []
+			}
+		},
+		version: 1
+	};
 	page.on('dialog', (d) => d.accept());
 	await page.waitForTimeout(5500);
-	await page.locator('#uploadId').setInputFiles({ name: 'flow.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
-	await expect(page.locator('.sidebar').getByRole('button', { name: 'From a file', exact: true })).toBeVisible();
+	await page
+		.locator('#uploadId')
+		.setInputFiles({
+			name: 'flow.json',
+			mimeType: 'application/json',
+			buffer: Buffer.from(JSON.stringify(file))
+		});
+	await expect(
+		page.locator('.sidebar').getByRole('button', { name: 'From a file', exact: true })
+	).toBeVisible();
 	await page.getByRole('button', { name: 'Home', exact: true }).click();
 	await expect(page.locator('.prelude').getByRole('button', { name: /^Keep me \d/ })).toBeVisible();
-	await expect(page.locator('.prelude').getByRole('button', { name: /^From a file \d/ })).toBeVisible();
+	await expect(
+		page.locator('.prelude').getByRole('button', { name: /^From a file \d/ })
+	).toBeVisible();
 });
 
 test('the home screen files flows into folders without losing any', async ({ page }) => {

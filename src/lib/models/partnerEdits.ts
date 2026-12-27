@@ -12,9 +12,14 @@ let typedAt = 0;
 // A change that was applied but not yet confirmed comes round again; once is enough.
 const applied = new Set<string>();
 if (typeof document !== 'undefined')
-	document.addEventListener('input', (e) => {
-		if (e.target instanceof HTMLTextAreaElement && !e.target.closest('.partner-board')) typedAt = Date.now();
-	}, true);
+	document.addEventListener(
+		'input',
+		(e) => {
+			if (e.target instanceof HTMLTextAreaElement && !e.target.closest('.partner-board'))
+				typedAt = Date.now();
+		},
+		true
+	);
 
 // Returns the ids of the changes that are finished with. A change to the box I am
 // typing in right now waits until I pause.
@@ -51,7 +56,13 @@ function apply($nodes: Nodes, edit: Edit) {
 		if (!flow.some || parent.level + 1 > flow.val.value.columns.length) return;
 		const after = edit.after ? (parent.children as string[]).indexOf(edit.after) : -1;
 		doActionBundle(
-			{ tag: 'add', parent: edit.parent as BoxId, id, index: after >= 0 ? after + 1 : parent.children.length, value: { tag: 'box', content: '', flowId: flowId.val } },
+			{
+				tag: 'add',
+				parent: edit.parent as BoxId,
+				id,
+				index: after >= 0 ? after + 1 : parent.children.length,
+				value: { tag: 'box', content: '', flowId: flowId.val }
+			},
 			flowId.val
 		);
 		return;
@@ -62,7 +73,10 @@ function apply($nodes: Nodes, edit: Edit) {
 	if (edit.k === 'set') {
 		const content = mergeText(value.content, edit.was, edit.t);
 		if (content !== value.content)
-			doActionBundle({ tag: 'update', id, newValue: { ...value, content, empty: undefined } }, value.flowId);
+			doActionBundle(
+				{ tag: 'update', id, newValue: { ...value, content, empty: undefined } },
+				value.flowId
+			);
 	} else if (edit.k === 'cross') {
 		doActionBundle({ tag: 'update', id, newValue: { ...value, crossed: edit.v } }, value.flowId);
 	} else {

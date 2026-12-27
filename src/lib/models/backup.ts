@@ -33,7 +33,11 @@ async function kept(value?: Folder | null): Promise<Folder | null> {
 	const store = (await db()).transaction('kept', 'readwrite').objectStore('kept');
 	return new Promise((resolve, reject) => {
 		const request =
-			value === undefined ? store.get('folder') : value ? store.put(value, 'folder') : store.delete('folder');
+			value === undefined
+				? store.get('folder')
+				: value
+				? store.put(value, 'folder')
+				: store.delete('folder');
 		request.onsuccess = () => resolve((value === undefined ? request.result : value) ?? null);
 		request.onerror = () => reject(request.error);
 	});
@@ -45,7 +49,9 @@ function fileName() {
 	if (stored) return stored;
 	const d = new Date();
 	const two = (n: number) => String(n).padStart(2, '0');
-	const name = `round-table ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}.json`;
+	const name = `round-table ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(
+		d.getHours()
+	)}.${two(d.getMinutes())}.${two(d.getSeconds())}.json`;
 	sessionStorage.setItem('rt-backup-file', name);
 	return name;
 }
@@ -112,10 +118,18 @@ export async function startBackup() {
 export function downloadSelection(keys: string[], folders: string[], name: string) {
 	const all = readLibrary();
 	const index = JSON.parse(localStorage.getItem('savedFlows') || '{}');
-	const part = { folders: {} as Library['folders'], place: {} as Library['place'], names: {} as Library['names'] };
+	const part = {
+		folders: {} as Library['folders'],
+		place: {} as Library['place'],
+		names: {} as Library['names']
+	};
 	// the top of what was picked becomes the top of the file
 	for (const id of folders)
-		if (all.folders[id]) part.folders[id] = { ...all.folders[id], parent: folders.includes(all.folders[id].parent ?? '') ? all.folders[id].parent : null };
+		if (all.folders[id])
+			part.folders[id] = {
+				...all.folders[id],
+				parent: folders.includes(all.folders[id].parent ?? '') ? all.folders[id].parent : null
+			};
 	const flows: { [key: string]: string } = {};
 	const picked: { [key: string]: unknown } = {};
 	for (const key of keys) {
@@ -126,7 +140,10 @@ export function downloadSelection(keys: string[], folders: string[], name: strin
 		if (part.folders[all.place[key]]) part.place[key] = all.place[key];
 		if (all.names[key]) part.names[key] = all.names[key];
 	}
-	downloadString(JSON.stringify({ isBackup: true, index: picked, flows, library: part }), safeName(name));
+	downloadString(
+		JSON.stringify({ isBackup: true, index: picked, flows, library: part }),
+		safeName(name)
+	);
 }
 
 // Everything saved in this browser, as one file that Open can read back.
@@ -138,15 +155,28 @@ export function downloadEverything() {
 		if (data) flows[key] = data;
 	}
 	const day = new Date().toISOString().slice(0, 10);
-	downloadString(JSON.stringify({ isBackup: true, index, flows, library: readLibrary() }), `round-table-backup-${day}.json`);
+	downloadString(
+		JSON.stringify({ isBackup: true, index, flows, library: readLibrary() }),
+		`round-table-backup-${day}.json`
+	);
 }
-export function restoreEverything(data: { index?: object; flows?: { [key: string]: string }; library?: Partial<Library> }) {
+export function restoreEverything(data: {
+	index?: object;
+	flows?: { [key: string]: string };
+	library?: Partial<Library>;
+}) {
 	const index = JSON.parse(localStorage.getItem('savedFlows') || '{}');
 	const theirs = (data.index ?? {}) as { [key: string]: unknown };
 	let added = 0;
 	for (const [key, flow] of Object.entries(data.flows ?? {})) {
 		// only our own keys, and never over something already here
-		if (!key.startsWith('flow:') || typeof flow !== 'string' || !Array.isArray((theirs[key] as { flowInfos?: unknown })?.flowInfos) || index[key]) continue;
+		if (
+			!key.startsWith('flow:') ||
+			typeof flow !== 'string' ||
+			!Array.isArray((theirs[key] as { flowInfos?: unknown })?.flowInfos) ||
+			index[key]
+		)
+			continue;
 		try {
 			localStorage.setItem(key, flow);
 			index[key] = theirs[key];

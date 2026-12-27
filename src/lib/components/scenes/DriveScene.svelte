@@ -9,9 +9,23 @@
 	onMount(() => {
 		const rows = Array.from(list.children);
 		timeline = anime.timeline({ loop: true, autoplay: false });
-		timeline.add({ targets: rows, scale: [0, 1], opacity: [0, 1], delay: anime.stagger(180), duration: 600, easing: 'easeOutBack' });
+		timeline.add({
+			targets: rows,
+			scale: [0, 1],
+			opacity: [0, 1],
+			delay: anime.stagger(180),
+			duration: 600,
+			easing: 'easeOutBack'
+		});
 		timeline.add({ duration: 2600 });
-		timeline.add({ targets: rows, scale: 0, opacity: 0, delay: anime.stagger(100), duration: 400, easing: 'easeInQuad' });
+		timeline.add({
+			targets: rows,
+			scale: 0,
+			opacity: 0,
+			delay: anime.stagger(100),
+			duration: 400,
+			easing: 'easeInQuad'
+		});
 	});
 </script>
 

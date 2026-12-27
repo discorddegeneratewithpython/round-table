@@ -37,8 +37,7 @@ sw.addEventListener('activate', (event) => {
 
 async function page(request: Request, path: string) {
 	const cache = await caches.open(CACHE);
-	const saved =
-		(await cache.match(path, { ignoreSearch: true })) ?? (await cache.match('/app'));
+	const saved = (await cache.match(path, { ignoreSearch: true })) ?? (await cache.match('/app'));
 	const network = fetch(request);
 	if (!saved) return network;
 	// Tournament wifi often says "connected" and then never answers.
@@ -55,5 +54,7 @@ sw.addEventListener('fetch', (event) => {
 		event.respondWith(page(request, url.pathname));
 		return;
 	}
-	event.respondWith(caches.match(request, { ignoreSearch: true }).then((hit) => hit ?? fetch(request)));
+	event.respondWith(
+		caches.match(request, { ignoreSearch: true }).then((hit) => hit ?? fetch(request))
+	);
 });

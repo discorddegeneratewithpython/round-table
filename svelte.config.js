@@ -13,5 +13,6 @@ export default {
 		adapter: adapter({
 			config: 'wrangler.adapter.jsonc',
 			platformProxy: { configPath: 'wrangler.adapter.jsonc' }
-		}) }
+		})
+	}
 };

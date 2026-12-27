@@ -14,8 +14,20 @@ export type BoardBox = {
 	b?: 1; // bold
 	p?: 'extend' | 'read' | 'drop';
 };
-export type Board = { id?: string; title: string; invert: boolean; columns: string[]; boxes: BoardBox[] };
-export type Partner = { id?: string; name: string; boards?: Board[] | null; updated: number; edits?: Edit[] };
+export type Board = {
+	id?: string;
+	title: string;
+	invert: boolean;
+	columns: string[];
+	boxes: BoardBox[];
+};
+export type Partner = {
+	id?: string;
+	name: string;
+	boards?: Board[] | null;
+	updated: number;
+	edits?: Edit[];
+};
 
 export const partnerKey = (p: Partner) => p.id ?? p.name;
 export const inTeam = writable(false);
@@ -69,7 +81,8 @@ export type Edit =
 
 // Changes I have typed that the room has not confirmed yet.
 export const outbox = writable<{ to: string; edit: Edit }[]>([]);
-export const sendEdit = (to: string, edit: Edit) => outbox.update((list) => [...list, { to, edit }]);
+export const sendEdit = (to: string, edit: Edit) =>
+	outbox.update((list) => [...list, { to, edit }]);
 
 const SEP = ' | ';
 
@@ -78,7 +91,12 @@ function change(was: string, now: string) {
 	let start = 0;
 	while (start < was.length && start < now.length && was[start] === now[start]) start++;
 	let tail = 0;
-	while (tail < was.length - start && tail < now.length - start && was[was.length - 1 - tail] === now[now.length - 1 - tail]) tail++;
+	while (
+		tail < was.length - start &&
+		tail < now.length - start &&
+		was[was.length - 1 - tail] === now[now.length - 1 - tail]
+	)
+		tail++;
 	const edge = (p: number) => p <= 0 || p >= was.length || was[p - 1] === ' ' || was[p] === ' ';
 	let end = was.length - tail;
 	while (!edge(start)) start--;
@@ -93,8 +111,10 @@ export function mergeText(current: string, was: string, next: string) {
 	if (next === was) return current;
 	const mine = change(was, current);
 	const theirs = change(was, next);
-	const splice = (start: number, end: number, text: string) => was.slice(0, start) + text + was.slice(end);
-	const insertsTogether = mine.start === mine.end && theirs.start === theirs.end && mine.start === theirs.start;
+	const splice = (start: number, end: number, text: string) =>
+		was.slice(0, start) + text + was.slice(end);
+	const insertsTogether =
+		mine.start === mine.end && theirs.start === theirs.end && mine.start === theirs.start;
 	if (!insertsTogether && (mine.end <= theirs.start || theirs.end <= mine.start)) {
 		const [a, b] = mine.start <= theirs.start ? [mine, theirs] : [theirs, mine];
 		return was.slice(0, a.start) + a.text + was.slice(a.end, b.start) + b.text + was.slice(b.end);

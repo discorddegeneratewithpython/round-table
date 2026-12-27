@@ -9,16 +9,15 @@
 	let dragging = '';
 	let list: HTMLOListElement;
 
-	const name = (item: Item) => (item.kind === 'answer' ? 'Answer' : item.kind === 'card' ? 'Card' : 'Your line');
+	const name = (item: Item) =>
+		item.kind === 'answer' ? 'Answer' : item.kind === 'card' ? 'Card' : 'Your line';
 
-	// Text boxes are as tall as what is in them.
 	function fit(node: HTMLTextAreaElement, _text: string) {
 		const size = () => {
 			node.style.height = 'auto';
 			node.style.height = `${node.scrollHeight + 2}px`;
 		};
 		void tick().then(size);
-		// turning a phone rewraps the text
 		let width = 0;
 		const watch = new ResizeObserver(() => {
 			if (node.clientWidth !== width) {
@@ -52,10 +51,10 @@
 		const from = items.findIndex((i) => i.key === dragging);
 		let to = from;
 		// swap once the pointer passes the middle of a neighbour
-		const middle = (r: HTMLElement) => r.getBoundingClientRect().top + Math.min(r.offsetHeight / 2, 40);
+		const middle = (r: HTMLElement) =>
+			r.getBoundingClientRect().top + Math.min(r.offsetHeight / 2, 40);
 		while (to > 0 && event.clientY < middle(rows[to - 1])) to--;
-		if (to === from)
-			while (to < rows.length - 1 && event.clientY > middle(rows[to + 1])) to++;
+		if (to === from) while (to < rows.length - 1 && event.clientY > middle(rows[to + 1])) to++;
 		if (to !== from) items = move(items, from, to);
 		const scroller = list.closest('dialog');
 		if (scroller) {
@@ -87,32 +86,120 @@
 				>
 				<span class="mark" aria-hidden="true">{item.kind === 'card' ? '↳' : '•'}</span>
 				<strong>{name(item)}</strong>
-				<span class="space"></span>
-				<button type="button" aria-label="Move {name(item)} {i + 1} up" disabled={i === 0} on:click={() => (items = move(items, i, i - 1))}>↑</button>
-				<button type="button" aria-label="Move {name(item)} {i + 1} down" disabled={i === items.length - 1} on:click={() => (items = move(items, i, i + 1))}>↓</button>
-				<button type="button" aria-label="Remove {name(item)} {i + 1}" on:click={() => out('remove', item)}>×</button>
+				<span class="space" />
+				<button
+					type="button"
+					aria-label="Move {name(item)} {i + 1} up"
+					disabled={i === 0}
+					on:click={() => (items = move(items, i, i - 1))}>↑</button
+				>
+				<button
+					type="button"
+					aria-label="Move {name(item)} {i + 1} down"
+					disabled={i === items.length - 1}
+					on:click={() => (items = move(items, i, i + 1))}>↓</button
+				>
+				<button
+					type="button"
+					aria-label="Remove {name(item)} {i + 1}"
+					on:click={() => out('remove', item)}>×</button
+				>
 			</div>
-			<textarea aria-label="{name(item)} {i + 1} text" rows="1" bind:value={item.text} use:fit={item.text}></textarea>
+			<textarea
+				aria-label="{name(item)} {i + 1} text"
+				rows="1"
+				bind:value={item.text}
+				use:fit={item.text}
+			/>
 		</li>
 	{/each}
 </ol>
 {#if items.length > limit}
-	<button type="button" class="more" on:click={() => (limit += 100)}>Show more ({(items.length - limit).toLocaleString()} left). They're all in the draft.</button>
+	<button type="button" class="more" on:click={() => (limit += 100)}
+		>Show more ({(items.length - limit).toLocaleString()} left). They're all in the draft.</button
+	>
 {/if}
 
 <style>
-	.more { width: 100%; border: 1px solid var(--background-active); }
-	ol { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-	li { border: 1px solid var(--background-active); border-radius: 8px; padding: 2px 6px 6px; background: var(--background); }
-	li.card { background: var(--background-indent); }
-	.mark { display: inline-block; width: 1.2em; text-align: center; font-size: 1.1rem; line-height: 1; color: var(--table-text); }
-	li.dragging { border-color: var(--table-text); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); }
-	.bar { display: flex; align-items: center; gap: 2px; font-size: 0.8rem; }
-	.space { flex: 1; }
-	button { border: 0; background: transparent; color: var(--text); min-width: 32px; min-height: 32px; border-radius: 6px; cursor: pointer; }
-	button:hover:not(:disabled) { background: var(--background-active); }
-	button:disabled { opacity: 0.3; cursor: default; }
-	.grip { cursor: grab; touch-action: none; font-size: 1.1rem; }
-	textarea { display: block; box-sizing: border-box; width: 100%; resize: none; overflow: hidden; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 0.9rem; line-height: 1.45; padding: 2px 4px; }
-	textarea:focus { outline: 2px solid var(--table-text); border-radius: 4px; }
+	.more {
+		width: 100%;
+		border: 1px solid var(--background-active);
+	}
+	ol {
+		list-style: none;
+		margin: 6px 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	li {
+		border: 1px solid var(--background-active);
+		border-radius: 8px;
+		padding: 2px 6px 6px;
+		background: var(--background);
+	}
+	li.card {
+		background: var(--background-indent);
+	}
+	.mark {
+		display: inline-block;
+		width: 1.2em;
+		text-align: center;
+		font-size: 1.1rem;
+		line-height: 1;
+		color: var(--table-text);
+	}
+	li.dragging {
+		border-color: var(--table-text);
+		box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+	}
+	.bar {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		font-size: 0.8rem;
+	}
+	.space {
+		flex: 1;
+	}
+	button {
+		border: 0;
+		background: transparent;
+		color: var(--text);
+		min-width: 32px;
+		min-height: 32px;
+		border-radius: 6px;
+		cursor: pointer;
+	}
+	button:hover:not(:disabled) {
+		background: var(--background-active);
+	}
+	button:disabled {
+		opacity: 0.3;
+		cursor: default;
+	}
+	.grip {
+		cursor: grab;
+		touch-action: none;
+		font-size: 1.1rem;
+	}
+	textarea {
+		display: block;
+		box-sizing: border-box;
+		width: 100%;
+		resize: none;
+		overflow: hidden;
+		border: 0;
+		background: transparent;
+		color: var(--text);
+		font: inherit;
+		font-size: 0.9rem;
+		line-height: 1.45;
+		padding: 2px 4px;
+	}
+	textarea:focus {
+		outline: 2px solid var(--table-text);
+		border-radius: 4px;
+	}
 </style>

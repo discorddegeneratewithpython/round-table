@@ -7,7 +7,6 @@ export type Library = {
 	folders: Record<string, Folder>;
 	place: Record<string, string>;
 	names: Record<string, string>;
-	// flow keys and folder ids
 	stars: Record<string, boolean>;
 	// flow keys, with when they were thrown out. Folders carry their own mark.
 	trash: Record<string, number>;
@@ -51,7 +50,9 @@ function tidy(l: Library) {
 
 export const refreshLibrary = () => library.set(readLibrary());
 
-export const library = writable<Library>(typeof localStorage === 'undefined' ? empty() : readLibrary());
+export const library = writable<Library>(
+	typeof localStorage === 'undefined' ? empty() : readLibrary()
+);
 // the folder on screen, where new and uploaded flows land
 export const openFolder = writable<string | null>(null);
 
@@ -124,7 +125,6 @@ export function inTrash(l: Library, folder: string | null | undefined) {
 }
 export const flowInTrash = (l: Library, key: string) => !!l.trash[key] || inTrash(l, l.place[key]);
 
-// true when `folder` is `id` or sits somewhere under it
 export function isWithin(l: Library, folder: string | null, id: string) {
 	for (let at = folder; at && l.folders[at]; at = l.folders[at].parent) if (at === id) return true;
 	return false;
@@ -135,7 +135,6 @@ export function moveItems(ids: string[], to: string | null) {
 	change((l) => {
 		for (const id of ids) {
 			if (l.folders[id]) {
-				// never into itself or its own subfolders
 				if (!isWithin(l, to, id)) l.folders[id].parent = to;
 			} else if (to) l.place[id] = to;
 			else delete l.place[id];
@@ -190,7 +189,9 @@ export function colorFolder(id: string, color: string) {
 // Takes these folders out for good and says which flows went with them.
 export function destroyFolders(ids: string[], flows: string[]) {
 	const current = readLibrary();
-	const doomed = Object.keys(current.folders).filter((f) => ids.some((id) => isWithin(current, f, id)));
+	const doomed = Object.keys(current.folders).filter((f) =>
+		ids.some((id) => isWithin(current, f, id))
+	);
 	const gone = flows.filter((key) => doomed.includes(current.place[key]));
 	change((l) => {
 		for (const id of doomed) {
@@ -206,7 +207,8 @@ export function mergeLibrary(theirs: Partial<Library> | undefined) {
 	if (!theirs) return;
 	change((l) => {
 		for (const [id, f] of Object.entries(theirs.folders ?? {}))
-			if (typeof f?.name === 'string') l.folders[id] ??= { ...f, name: f.name, parent: f.parent ?? null };
+			if (typeof f?.name === 'string')
+				l.folders[id] ??= { ...f, name: f.name, parent: f.parent ?? null };
 		for (const [key, id] of Object.entries(theirs.place ?? {})) l.place[key] ??= id;
 		for (const [key, name] of Object.entries(theirs.names ?? {})) l.names[key] ??= name;
 		for (const id of Object.keys(theirs.stars ?? {})) l.stars[id] = true;

@@ -1,7 +1,12 @@
 // The "we're shuffling some chairs" page. Everything is inline so it still shows
 // when the rest of the site is broken.
 const chairs = [0, 45, 90, 135, 180, 225, 270, 315]
-	.map((a) => `<rect class="chair" x="-15" y="-49" width="30" height="12" rx="6" transform="rotate(${a})" style="animation-delay:${(a / 45) * 0.3}s"/>`)
+	.map(
+		(a) =>
+			`<rect class="chair" x="-15" y="-49" width="30" height="12" rx="6" transform="rotate(${a})" style="animation-delay:${
+				(a / 45) * 0.3
+			}s"/>`
+	)
 	.join('');
 
 const html = `<!doctype html>
@@ -43,6 +48,12 @@ const html = `<!doctype html>
 export function downResponse(api, status = 503) {
 	const headers = { 'cache-control': 'no-store', 'retry-after': '60' };
 	if (api)
-		return Response.json({ error: "We're shuffling some chairs. Try again in a few minutes." }, { status, headers });
-	return new Response(html, { status, headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } });
+		return Response.json(
+			{ error: "We're shuffling some chairs. Try again in a few minutes." },
+			{ status, headers }
+		);
+	return new Response(html, {
+		status,
+		headers: { ...headers, 'content-type': 'text/html; charset=utf-8' }
+	});
 }

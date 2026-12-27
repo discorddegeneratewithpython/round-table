@@ -56,10 +56,19 @@
 </script>
 
 <div class="vibe" use:watchTheme>
-	<button type="button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} on:click={toggleDark}>
+	<button
+		type="button"
+		aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+		on:click={toggleDark}
+	>
 		{dark ? '☀' : '☾'}
 	</button>
-	<button type="button" aria-label="Aff and neg colors" aria-expanded={open} on:click={() => (open = !open)}>
+	<button
+		type="button"
+		aria-label="Aff and neg colors"
+		aria-expanded={open}
+		on:click={() => (open = !open)}
+	>
 		<span class="dot" />
 	</button>
 	{#if open}
@@ -82,19 +91,43 @@
 			</div>
 			<label>
 				Aff color
-				<input type="range" min="0" max="360" value={aff} on:input={(e) => pick(Number(e.currentTarget.value), neg)} />
+				<input
+					type="range"
+					min="0"
+					max="360"
+					value={aff}
+					on:input={(e) => pick(Number(e.currentTarget.value), neg)}
+				/>
 			</label>
 			<label>
 				Neg color
-				<input type="range" min="0" max="360" value={neg} on:input={(e) => pick(aff, Number(e.currentTarget.value))} />
+				<input
+					type="range"
+					min="0"
+					max="360"
+					value={neg}
+					on:input={(e) => pick(aff, Number(e.currentTarget.value))}
+				/>
 			</label>
 			<label>
 				Pastel
-				<input type="range" min="0" max="100" value={pastel} on:input={(e) => setPastel(Number(e.currentTarget.value))} />
+				<input
+					type="range"
+					min="0"
+					max="100"
+					value={pastel}
+					on:input={(e) => setPastel(Number(e.currentTarget.value))}
+				/>
 			</label>
 			<label>
 				Gray cards
-				<input type="range" min="0" max="100" value={cardGray} on:input={(e) => setCardGray(Number(e.currentTarget.value))} />
+				<input
+					type="range"
+					min="0"
+					max="100"
+					value={cardGray}
+					on:input={(e) => setCardGray(Number(e.currentTarget.value))}
+				/>
 			</label>
 		</div>
 	{/if}
@@ -127,7 +160,11 @@
 		width: 16px;
 		height: 16px;
 		border-radius: 50%;
-		background: linear-gradient(135deg, hsl(var(--accent-hue) 70% 48%) 50%, hsl(var(--accent-secondary-hue) 80% 55%) 50%);
+		background: linear-gradient(
+			135deg,
+			hsl(var(--accent-hue) 70% 48%) 50%,
+			hsl(var(--accent-secondary-hue) 80% 55%) 50%
+		);
 	}
 	.panel {
 		position: absolute;

@@ -29,8 +29,19 @@ export function answersOf(nodes: Nodes): Answer[] {
 			if (!box) return;
 			const text = box.value.content.trim();
 			const prep = box.value.prep;
-			if (text && !box.value.empty && !box.value.isExtension && (prep === 'read' || prep === 'extend'))
-				answers.push({ key: `a:${String(boxId)}`, flow: title, text, against, extend: prep === 'extend' });
+			if (
+				text &&
+				!box.value.empty &&
+				!box.value.isExtension &&
+				(prep === 'read' || prep === 'extend')
+			)
+				answers.push({
+					key: `a:${String(boxId)}`,
+					flow: title,
+					text,
+					against,
+					extend: prep === 'extend'
+				});
 			for (const child of box.children) visit(child, text || against);
 		};
 		for (const child of flow.children) visit(child, '');
@@ -38,9 +49,17 @@ export function answersOf(nodes: Nodes): Answer[] {
 	return answers;
 }
 
-const COMMON = new Set('this that with from their they have will would about than then them there what when were been into only more most some such also very because which while data'.split(' '));
+const COMMON = new Set(
+	'this that with from their they have will would about than then them there what when were been into only more most some such also very because which while data'.split(
+		' '
+	)
+);
 const terms = (s: string) =>
-	new Set((s.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !COMMON.has(w)).map((w) => w.slice(0, 6)));
+	new Set(
+		(s.toLowerCase().match(/[a-z]{4,}/g) ?? [])
+			.filter((w) => !COMMON.has(w))
+			.map((w) => w.slice(0, 6))
+	);
 
 // Debate subjects that use different words for the same thing.
 const TOPICS = [
@@ -79,8 +98,7 @@ export function bestAnswer(card: Card, answers: Answer[]) {
 		const mine = subjects[i];
 		// an answer that is only about this subject beats one that mentions it in passing
 		let score = (3 * about.filter((t) => mine.includes(t)).length) / Math.max(1, mine.length);
-		for (const word of sets[i])
-			if (head.has(word)) score += 1 / shared.get(word)!;
+		for (const word of sets[i]) if (head.has(word)) score += 1 / shared.get(word)!;
 		if (score > top) {
 			top = score;
 			best = a.key;
@@ -112,7 +130,14 @@ export function syncItems(
 		wanted.set(a.key, { key: a.key, kind: 'answer', source, text: source, flow: a.flow });
 	}
 	for (const c of cards)
-		wanted.set(c.key, { key: c.key, kind: 'card', source: c.text, text: c.text, index: c.index, section: c.section });
+		wanted.set(c.key, {
+			key: c.key,
+			kind: 'card',
+			source: c.text,
+			text: c.text,
+			index: c.index,
+			section: c.section
+		});
 	const list = items
 		.filter(
 			(i) =>
@@ -127,9 +152,16 @@ export function syncItems(
 	const have = new Set(list.map((i) => i.key));
 	answers.forEach((a, n) => {
 		if (have.has(a.key) || hidden.has(a.key)) return;
-		const before = answers.slice(0, n).reverse().find((b) => have.has(b.key));
+		const before = answers
+			.slice(0, n)
+			.reverse()
+			.find((b) => have.has(b.key));
 		const next = answers.slice(n + 1).find((b) => have.has(b.key));
-		const at = before ? after(list, before.key) : next ? list.findIndex((i) => i.key === next.key) : 0;
+		const at = before
+			? after(list, before.key)
+			: next
+			? list.findIndex((i) => i.key === next.key)
+			: 0;
 		list.splice(at, 0, wanted.get(a.key)!);
 		have.add(a.key);
 	});
@@ -140,7 +172,9 @@ export function syncItems(
 		else if (!target) {
 			// cards from one block stay together
 			// (a lone top heading is just the side of the file, not one block)
-			const kin = c.section?.includes(' / ') ? list.map((i) => i.section).lastIndexOf(c.section) : -1;
+			const kin = c.section?.includes(' / ')
+				? list.map((i) => i.section).lastIndexOf(c.section)
+				: -1;
 			const under = kin < 0 ? bestAnswer(c, answers) : null;
 			at = kin >= 0 ? kin + 1 : under ? after(list, under) : -1;
 		}
@@ -163,7 +197,8 @@ export function composeSpeech(items: Item[]) {
 	let flow = '';
 	for (const item of items) {
 		if (!item.text.trim()) continue;
-		if (titles.size > 1 && item.flow && item.flow !== flow) parts.push((flow = item.flow).toUpperCase());
+		if (titles.size > 1 && item.flow && item.flow !== flow)
+			parts.push((flow = item.flow).toUpperCase());
 		parts.push(item.text.trim());
 	}
 	return parts.length < 2 ? '' : parts.join('\n\n\n');

@@ -206,16 +206,46 @@
 	.tipsWrapper {
 		padding-bottom: var(--padding);
 	}
-	.welcome { align-self: center; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; margin: auto; padding: 16px; color: var(--text); }
-	.welcome strong { font-size: 1.4rem; }
-	.welcome span { opacity: 0.8; }
-	.welcome .start-tutorial { opacity: 1; margin-top: 8px; padding: 9px 16px; border-radius: var(--border-radius); background: var(--brand); color: white; font-weight: 600; }
+	.welcome {
+		align-self: center;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+		text-align: center;
+		margin: auto;
+		padding: 16px;
+		color: var(--text);
+	}
+	.welcome strong {
+		font-size: 1.4rem;
+	}
+	.welcome span {
+		opacity: 0.8;
+	}
+	.welcome .start-tutorial {
+		opacity: 1;
+		margin-top: 8px;
+		padding: 9px 16px;
+		border-radius: var(--border-radius);
+		background: var(--brand);
+		color: white;
+		font-weight: 600;
+	}
 	.continue {
 		color: var(--text-weak);
 	}
 	.continue p {
 		color: var(--text-weak);
 	}
-	.keys-hint { display: none; font-size: 0.8rem; opacity: 0.6; }
-	@media (hover: hover) and (min-width: 701px) { .keys-hint { display: block; } }
+	.keys-hint {
+		display: none;
+		font-size: 0.8rem;
+		opacity: 0.6;
+	}
+	@media (hover: hover) and (min-width: 701px) {
+		.keys-hint {
+			display: block;
+		}
+	}
 </style>

@@ -3,7 +3,17 @@
 // overwrite each other. An alarm deletes the room when it expires.
 // The object named "lobby" only counts open rooms.
 import { DurableObject } from 'cloudflare:workers';
-import { MAX_ROOM_FILES, type Doc, type Failure, type Joined, type Member, type State, type Upload, type View, type Creator } from '../src/lib/server/rounds';
+import {
+	MAX_ROOM_FILES,
+	type Doc,
+	type Failure,
+	type Joined,
+	type Member,
+	type State,
+	type Upload,
+	type View,
+	type Creator
+} from '../src/lib/server/rounds';
 
 // Storage values are capped at 2 MB, so original files are kept in pieces.
 const CHUNK = 1_000_000;
@@ -28,13 +38,19 @@ export class RoomObject extends DurableObject {
 
 	// Notes that this seat is here, and tells partners when someone arrives or goes quiet.
 	private async attend(meta: Meta, token: string, me: Member) {
-		if (Date.now() - (me.seen ?? 0) > Math.min(30_000, this.after('SEAT_HIDE_MS', HIDE_AFTER) / 3)) {
+		if (
+			Date.now() - (me.seen ?? 0) >
+			Math.min(30_000, this.after('SEAT_HIDE_MS', HIDE_AFTER) / 3)
+		) {
 			me.seen = Date.now();
 			await this.ctx.storage.put(`member:${token}`, me);
 		}
 		if (!me.team) return;
 		const members = await this.ctx.storage.list<Member>({ prefix: 'member:' });
-		const present = [...members.values()].filter((m) => m.team && this.here(m)).map((m) => m.id).join();
+		const present = [...members.values()]
+			.filter((m) => m.team && this.here(m))
+			.map((m) => m.id)
+			.join();
 		if (present !== meta.present) {
 			meta.present = present;
 			await this.bump(meta);
@@ -79,8 +95,17 @@ export class RoomObject extends DurableObject {
 				.sort((a, b) => a.order - b.order)
 				.map(({ id, author, name, text, file }) => ({ id, author, name, text, file })),
 			partners: [...members]
-				.filter(([key, m]) => m.team && key !== `member:${token}` && m.flow !== null && this.here(m))
-				.map(([, { id, name, flow, boards, updated }]) => ({ id, name, flow, boards, updated, edits: editsFor(id) }))
+				.filter(
+					([key, m]) => m.team && key !== `member:${token}` && m.flow !== null && this.here(m)
+				)
+				.map(([, { id, name, flow, boards, updated }]) => ({
+					id,
+					name,
+					flow,
+					boards,
+					updated,
+					edits: editsFor(id)
+				}))
 		};
 	}
 
@@ -90,7 +115,10 @@ export class RoomObject extends DurableObject {
 		for (const [key, times] of rates)
 			if (times.every((t) => now - t >= PER_ADDRESS.within)) await this.ctx.storage.delete(key);
 		const counted: [string, number[]][] = [];
-		for (const [value, limit] of [[who.device && `device:${who.device}`, PER_DEVICE], [who.ip && `ip:${who.ip}`, PER_ADDRESS]] as const) {
+		for (const [value, limit] of [
+			[who.device && `device:${who.device}`, PER_DEVICE],
+			[who.ip && `ip:${who.ip}`, PER_ADDRESS]
+		] as const) {
 			if (!value) continue;
 			const key = `rate:${value}`;
 			const recent = (rates.get(key) ?? []).filter((t) => now - t < limit.within);
@@ -108,7 +136,14 @@ export class RoomObject extends DurableObject {
 
 	async create(expires: number, teamCode: string, token: string, name: string): Promise<Joined> {
 		const meta: Meta = { expires, teamCode, version: 1 };
-		const me: Member = { id: crypto.randomUUID(), name, team: true, flow: null, updated: 0, seen: Date.now() };
+		const me: Member = {
+			id: crypto.randomUUID(),
+			name,
+			team: true,
+			flow: null,
+			updated: 0,
+			seen: Date.now()
+		};
 		meta.present = me.id;
 		await this.ctx.storage.put({ meta, [`member:${token}`]: me });
 		await this.ctx.storage.setAlarm(expires);
@@ -126,7 +161,14 @@ export class RoomObject extends DurableObject {
 		if (members.size - gone_.length >= 12) return { error: 'Room is full.', status: 409 };
 		if (teamCode && teamCode !== meta.teamCode)
 			return { error: 'The partner code is incorrect.', status: 401 };
-		const me: Member = { id: crypto.randomUUID(), name, team: teamCode === meta.teamCode, flow: null, updated: 0, seen: Date.now() };
+		const me: Member = {
+			id: crypto.randomUUID(),
+			name,
+			team: teamCode === meta.teamCode,
+			flow: null,
+			updated: 0,
+			seen: Date.now()
+		};
 		await this.ctx.storage.put(`member:${token}`, me);
 		await this.bump(meta);
 		return { teamCode: me.team ? meta.teamCode : '', ...(await this.state(meta, token, me)) };
@@ -141,7 +183,13 @@ export class RoomObject extends DurableObject {
 		return this.state(meta, token, me);
 	}
 
-	async drop(token: string, id: string, name: string, text: string, file?: Upload): Promise<State | Failure> {
+	async drop(
+		token: string,
+		id: string,
+		name: string,
+		text: string,
+		file?: Upload
+	): Promise<State | Failure> {
 		const meta = await this.meta();
 		const me = meta && (await this.member(token));
 		if (!meta || !me) return denied();
@@ -149,9 +197,20 @@ export class RoomObject extends DurableObject {
 		if (docs.size >= 16) return { error: 'This room already has 16 documents.', status: 400 };
 		const used = [...docs.values()].reduce((sum, doc) => sum + (doc.file?.size ?? 0), 0);
 		if (file && used + file.bytes.byteLength > MAX_ROOM_FILES)
-			return { error: "This round is out of file space (25 MB). Tap 'or drop text', remove the file and share the words.", status: 400 };
+			return {
+				error:
+					"This round is out of file space (25 MB). Tap 'or drop text', remove the file and share the words.",
+				status: 400
+			};
 		const entries: Record<string, unknown> = {
-			[`doc:${id}`]: { id, name, text, author: me.name, order: meta.version, file: file && { name: file.name, size: file.bytes.byteLength } }
+			[`doc:${id}`]: {
+				id,
+				name,
+				text,
+				author: me.name,
+				order: meta.version,
+				file: file && { name: file.name, size: file.bytes.byteLength }
+			}
 		};
 		// slice copies, so each piece stores only its own bytes.
 		for (let i = 0; file && i * CHUNK < file.bytes.byteLength; i++)
@@ -184,14 +243,23 @@ export class RoomObject extends DurableObject {
 			return { error: 'That partner has left.', status: 409 };
 		const waiting = await this.ctx.storage.list<{ oid: string }>({ prefix: `edit:${to}:` });
 		if (![...waiting.values()].some((e) => e.oid === edit.oid)) {
-			if (waiting.size >= 100) return { error: 'Too many changes are waiting for your partner to open the app.', status: 409 };
+			if (waiting.size >= 100)
+				return {
+					error: 'Too many changes are waiting for your partner to open the app.',
+					status: 409
+				};
 			await this.ctx.storage.put(`edit:${to}:${String(meta.version).padStart(9, '0')}`, edit);
 			await this.bump(meta);
 		}
 		return this.state(meta, token, me);
 	}
 
-	async snapshot(token: string, flow: unknown, boards: unknown, ack: string[] = []): Promise<State | Failure> {
+	async snapshot(
+		token: string,
+		flow: unknown,
+		boards: unknown,
+		ack: string[] = []
+	): Promise<State | Failure> {
 		const meta = await this.meta();
 		const me = meta && (await this.member(token));
 		if (!meta || !me) return denied();
@@ -202,7 +270,8 @@ export class RoomObject extends DurableObject {
 		me.seen = Date.now();
 		await this.ctx.storage.put(`member:${token}`, me);
 		const waiting = await this.ctx.storage.list<{ oid: string }>({ prefix: `edit:${me.id}:` });
-		for (const [key, edit] of waiting) if (ack.includes(edit.oid)) await this.ctx.storage.delete(key);
+		for (const [key, edit] of waiting)
+			if (ack.includes(edit.oid)) await this.ctx.storage.delete(key);
 		await this.bump(meta);
 		return this.state(meta, token, me);
 	}

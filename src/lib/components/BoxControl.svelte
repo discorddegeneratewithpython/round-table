@@ -296,7 +296,12 @@
 <!-- this isn't an actual interaction, its just preventing blur -->
 <div class="top" on:mousedown={preventBlur}>
 	<ButtonBar buttons={[...showButtons, ...hideButtons]} showCount={showButtons.length} {dividers} />
-	<button type="button" class="present" title="Presentation mode (Alt+P)" on:click={() => present(true)}>Present</button>
+	<button
+		type="button"
+		class="present"
+		title="Presentation mode (Alt+P)"
+		on:click={() => present(true)}>Present</button
+	>
 </div>
 
 <style>

@@ -1,22 +1,20 @@
-import { nodes, sideDocText, subscribeFlowsChange } from "$lib/models/store";
-import type { Writable } from "svelte/store";
-import { writable, derived } from "svelte/store";
-import { getJson, loadNodes, downloadString } from "./file";
-import { getNode, isNodesWorthSaving, type Nodes } from "./node";
-import { replaceNodes } from "./nodeDecorateAction";
-import { addVersion, dropVersions, dropAllVersions, readVersions } from "./versions";
+import { nodes, sideDocText, subscribeFlowsChange } from '$lib/models/store';
+import type { Writable } from 'svelte/store';
+import { writable, derived } from 'svelte/store';
+import { getJson, loadNodes, downloadString } from './file';
+import { getNode, isNodesWorthSaving, type Nodes } from './node';
+import { replaceNodes } from './nodeDecorateAction';
+import { addVersion, dropVersions, dropAllVersions, readVersions } from './versions';
 
 let flowKey: NodeKey | null = null;
-const savedNodesDatasMut: Writable<SavedNodesDatas> = writable(
-	getSavedNodesDatas(),
-);
+const savedNodesDatasMut: Writable<SavedNodesDatas> = writable(getSavedNodesDatas());
 // export read-only version
 export const savedNodesDatas = derived(savedNodesDatasMut, (value) => value);
 
 // Saved flows are never deleted on their own. Browsers give a site about 5 MB,
 // so say so before it runs out.
 const NEARLY_FULL = 3_500_000;
-export const storageWarning = writable("");
+export const storageWarning = writable('');
 
 export type NodeKey = string;
 
@@ -52,7 +50,7 @@ savedNodesDatasMut.subscribe((value) => {
 	// only reading what another tab wrote: writing it back could undo a newer change
 	if (reading) return;
 	try {
-		localStorage.setItem("savedFlows", JSON.stringify(value));
+		localStorage.setItem('savedFlows', JSON.stringify(value));
 	} catch {
 		// saveNodes reports a full browser; nothing here should stop the editor
 	}
@@ -118,10 +116,10 @@ export function copySaved(key: NodeKey) {
 	const index = { ...getSavedNodesDatas(), [copy]: { ...entry, created: now, modified: now } };
 	try {
 		localStorage.setItem(copy, data);
-		localStorage.setItem("savedFlows", JSON.stringify(index));
+		localStorage.setItem('savedFlows', JSON.stringify(index));
 	} catch {
 		localStorage.removeItem(copy);
-		storageWarning.set("Not copied: this browser is out of space.");
+		storageWarning.set('Not copied: this browser is out of space.');
 		return null;
 	}
 	savedNodesDatasMut.set(index);
@@ -136,14 +134,14 @@ export function unsetFlowKey() {
 subscribeFlowsChange(maybeSaveNodes);
 
 export function getSavedNodesDatas(): SavedNodesDatas {
-	const raw = localStorage.getItem("savedFlows");
+	const raw = localStorage.getItem('savedFlows');
 	if (raw === null) {
-		localStorage.setItem("savedFlows", JSON.stringify({}));
+		localStorage.setItem('savedFlows', JSON.stringify({}));
 		return {};
 	}
 	try {
 		const index = JSON.parse(raw) as SavedNodesDatas;
-		if (!index || typeof index !== "object" || Array.isArray(index)) throw 0;
+		if (!index || typeof index !== 'object' || Array.isArray(index)) throw 0;
 		for (const [key, entry] of Object.entries(index))
 			if (!Array.isArray(entry?.flowInfos)) delete index[key];
 		return index;
@@ -157,32 +155,29 @@ function rebuildIndex(damaged: string): SavedNodesDatas {
 	const index: SavedNodesDatas = {};
 	const now = new Date().toISOString();
 	for (let i = 0; i < localStorage.length; i++) {
-		const key = localStorage.key(i) ?? "";
-		if (!key.startsWith("flow:")) continue;
+		const key = localStorage.key(i) ?? '';
+		if (!key.startsWith('flow:')) continue;
 		try {
-			const { nodes } = loadNodes(JSON.parse(localStorage.getItem(key) ?? ""));
+			const { nodes } = loadNodes(JSON.parse(localStorage.getItem(key) ?? ''));
 			index[key] = {
 				created: now,
 				modified: now,
 				flowInfos: nodes.root.children.map((id) => {
 					const value = getNode(nodes, id).unwrap().value;
 					return { content: value.content, invert: value.invert };
-				}),
+				})
 			};
-		} catch {
-			// unreadable, left where it is
-		}
+		} catch {}
 	}
 	try {
-		localStorage.setItem("savedFlows-damaged", damaged);
-		localStorage.setItem("savedFlows", JSON.stringify(index));
+		localStorage.setItem('savedFlows-damaged', damaged);
+		localStorage.setItem('savedFlows', JSON.stringify(index));
 	} catch {
 		// full: the rebuilt list still works for this visit
 	}
 	return index;
 }
 
-// for when another tab, or a restored backup, changed the list
 export const refreshSaved = () => {
 	reading = true;
 	savedNodesDatasMut.set(getSavedNodesDatas());
@@ -216,7 +211,7 @@ export function deleteNodes(key: NodeKey) {
 function usedStorage() {
 	let used = 0;
 	for (let i = 0; i < localStorage.length; i++) {
-		const key = localStorage.key(i) ?? "";
+		const key = localStorage.key(i) ?? '';
 		used += key.length + (localStorage.getItem(key)?.length ?? 0);
 	}
 	return used;
@@ -246,16 +241,16 @@ export function saveNodes(nodes: Nodes, sideDocText: string) {
 			flowInfos: nodes.root.children.map((flowId) => {
 				return {
 					content: getNode(nodes, flowId).unwrap().value.content,
-					invert: getNode(nodes, flowId).unwrap().value.invert,
+					invert: getNode(nodes, flowId).unwrap().value.invert
 				};
-			}),
-		},
+			})
+		}
 	};
 	const before = isNew || unchanged ? null : localStorage.getItem(key);
 	if (before) addVersion(key, before);
 	const write = () => {
 		localStorage.setItem(key, data);
-		localStorage.setItem("savedFlows", JSON.stringify(index));
+		localStorage.setItem('savedFlows', JSON.stringify(index));
 	};
 	try {
 		try {
@@ -268,7 +263,7 @@ export function saveNodes(nodes: Nodes, sideDocText: string) {
 	} catch {
 		if (isNew) localStorage.removeItem(key);
 		storageWarning.set(
-			"Not saved: this browser is out of space. Download this flow, then delete some old saved flows.",
+			'Not saved: this browser is out of space. Download this flow, then delete some old saved flows.'
 		);
 		return false;
 	}
@@ -276,15 +271,21 @@ export function saveNodes(nodes: Nodes, sideDocText: string) {
 	savedNodesDatasMut.set(index);
 	storageWarning.set(
 		usedStorage() > NEARLY_FULL
-			? "Saved flows are filling up this browser. Download the ones you care about and delete some old ones."
-			: "",
+			? 'Saved flows are filling up this browser. Download the ones you care about and delete some old ones.'
+			: ''
 	);
 	askToKeep();
 	return true;
 }
 
 export const fileName = (name: string) =>
-	`${name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "flow"}.json`;
+	`${
+		name
+			.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+			.replace(/\s+/g, ' ')
+			.trim()
+			.slice(0, 80) || 'flow'
+	}.json`;
 
 // Puts an earlier state back. What was there becomes a version too, so this can
 // be undone.
@@ -303,9 +304,9 @@ export function restoreVersion(key: NodeKey, at: string) {
 			flowInfos: nodes.root.children.map((id) => {
 				const value = getNode(nodes, id).unwrap().value;
 				return { content: value.content, invert: value.invert };
-			}),
+			})
 		};
-		localStorage.setItem("savedFlows", JSON.stringify(index));
+		localStorage.setItem('savedFlows', JSON.stringify(index));
 	} catch {
 		return false;
 	}
@@ -328,12 +329,12 @@ export function importFlow(data: string) {
 			flowInfos: nodes.root.children.map((id) => {
 				const value = getNode(nodes, id).unwrap().value;
 				return { content: value.content, invert: value.invert };
-			}),
-		},
+			})
+		}
 	};
 	try {
 		localStorage.setItem(key, getJson(nodes, sideDocText));
-		localStorage.setItem("savedFlows", JSON.stringify(index));
+		localStorage.setItem('savedFlows', JSON.stringify(index));
 	} catch {
 		localStorage.removeItem(key);
 		return null;
@@ -342,7 +343,7 @@ export function importFlow(data: string) {
 	return key;
 }
 
-export function downloadSavedNodes(key: NodeKey, name = "") {
+export function downloadSavedNodes(key: NodeKey, name = '') {
 	const raw = localStorage.getItem(key);
 	if (raw === null) return;
 	// the name travels with the file, so opening it again keeps it

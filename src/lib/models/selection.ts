@@ -29,7 +29,10 @@ export function togglePick(id: BoxId) {
 }
 
 const kids = (all: Nodes, id: BoxId | FlowId) => (all[id]?.children ?? []) as BoxId[];
-const under = (all: Nodes, id: BoxId): BoxId[] => [id, ...kids(all, id).flatMap((c) => under(all, c))];
+const under = (all: Nodes, id: BoxId): BoxId[] => [
+	id,
+	...kids(all, id).flatMap((c) => under(all, c))
+];
 
 // Picked cards in reading order, leaving out ones already inside another pick.
 function tops(all: Nodes, flowId: FlowId, chosen: Set<BoxId>) {
@@ -65,7 +68,10 @@ export function deletePicked(flowId: FlowId) {
 	const extra = roots
 		.flatMap((id) => under(all, id))
 		.filter((id) => !chosen.has(id) && all[id]!.value.content.trim()).length;
-	if (extra && !confirm(`This also deletes ${extra} response${extra === 1 ? '' : 's'} under them. Delete?`))
+	if (
+		extra &&
+		!confirm(`This also deletes ${extra} response${extra === 1 ? '' : 's'} under them. Delete?`)
+	)
 		return;
 	const bundle = removal(all, roots);
 	if (kids(all, flowId).every((c) => roots.includes(c)))
@@ -91,7 +97,10 @@ export function movePickedTo(flowId: FlowId, target: BoxId) {
 	let index: number;
 	if (goal.level === level) {
 		parent = goal.parent as BoxId;
-		index = kids(all, parent).filter((c) => !roots.includes(c)).indexOf(target) + 1;
+		index =
+			kids(all, parent)
+				.filter((c) => !roots.includes(c))
+				.indexOf(target) + 1;
 	} else if (goal.level === level - 1) {
 		parent = target;
 		index = kids(all, parent).filter((c) => !roots.includes(c)).length;
@@ -100,7 +109,13 @@ export function movePickedTo(flowId: FlowId, target: BoxId) {
 	}
 	const bundle = removal(all, roots);
 	const add = (id: BoxId, to: BoxId | FlowId, at: number) => {
-		bundle.push({ tag: 'add', parent: to, id, index: at, value: structuredClone(all[id]!.value) as never });
+		bundle.push({
+			tag: 'add',
+			parent: to,
+			id,
+			index: at,
+			value: structuredClone(all[id]!.value) as never
+		});
 		kids(all, id).forEach((c, i) => add(c, id, i));
 	};
 	roots.forEach((id, i) => add(id, parent, index + i));
@@ -114,7 +129,11 @@ export function formatPicked(flowId: FlowId, format: 'bold' | 'crossed') {
 	const ids = [...get(picked)].filter((id) => all[id]);
 	const on = !ids.every((id) => (all[id]!.value as { [k: string]: unknown })[format]);
 	doActionBundle(
-		ids.map((id) => ({ tag: 'update', id, newValue: { ...all[id]!.value, [format]: on } as never })),
+		ids.map((id) => ({
+			tag: 'update',
+			id,
+			newValue: { ...all[id]!.value, [format]: on } as never
+		})),
 		flowId
 	);
 }

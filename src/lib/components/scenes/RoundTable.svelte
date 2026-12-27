@@ -5,21 +5,36 @@
 	export let hover = false;
 	export let size = '26rem';
 
-	// eight chairs, rounder at the back than at the front
-	const chair = 'M-2.3-10.6a1.4 1.4 0 0 1 1.4-1.4h1.8a1.4 1.4 0 0 1 1.4 1.4v0.1a0.5 0.5 0 0 1-0.5 0.5h-3.6a0.5 0.5 0 0 1-0.5-0.5z';
+	const chair =
+		'M-2.3-10.6a1.4 1.4 0 0 1 1.4-1.4h1.8a1.4 1.4 0 0 1 1.4 1.4v0.1a0.5 0.5 0 0 1-0.5 0.5h-3.6a0.5 0.5 0 0 1-0.5-0.5z';
 </script>
 
-<svg class="top" style="--size: {size}" class:hover viewBox="0 0 26 26" role="img" aria-label="A purple round table">
+<svg
+	class="top"
+	style="--size: {size}"
+	class:hover
+	viewBox="0 0 26 26"
+	role="img"
+	aria-label="A purple round table"
+>
 	<g transform="translate(13 13)">
 		<g class="spin">
 			{#each [0, 45, 90, 135, 180, 225, 270, 315] as angle, i}
 				<g transform="rotate({angle})">
-					<g class="pop" style="animation-delay: {(7 - i) * 0.1}s"><path class="chair" d={chair} /></g>
+					<g class="pop" style="animation-delay: {(7 - i) * 0.1}s"
+						><path class="chair" d={chair} /></g
+					>
 				</g>
 			{/each}
 			<g class="pop">
-				<path class="wood" d="M0 0L0.000 -9.300A9.3 9.3 0 0 1 6.576 -6.576ZM0 0L9.300 -0.000A9.3 9.3 0 0 1 6.576 6.576ZM0 0L0.000 9.300A9.3 9.3 0 0 1 -6.576 6.576ZM0 0L-9.300 0.000A9.3 9.3 0 0 1 -6.576 -6.576Z" />
-				<path class="wood-dark" d="M0 0L6.576 -6.576A9.3 9.3 0 0 1 9.300 -0.000ZM0 0L6.576 6.576A9.3 9.3 0 0 1 0.000 9.300ZM0 0L-6.576 6.576A9.3 9.3 0 0 1 -9.300 0.000ZM0 0L-6.576 -6.576A9.3 9.3 0 0 1 -0.000 -9.300Z" />
+				<path
+					class="wood"
+					d="M0 0L0.000 -9.300A9.3 9.3 0 0 1 6.576 -6.576ZM0 0L9.300 -0.000A9.3 9.3 0 0 1 6.576 6.576ZM0 0L0.000 9.300A9.3 9.3 0 0 1 -6.576 6.576ZM0 0L-9.300 0.000A9.3 9.3 0 0 1 -6.576 -6.576Z"
+				/>
+				<path
+					class="wood-dark"
+					d="M0 0L6.576 -6.576A9.3 9.3 0 0 1 9.300 -0.000ZM0 0L6.576 6.576A9.3 9.3 0 0 1 0.000 9.300ZM0 0L-6.576 6.576A9.3 9.3 0 0 1 -9.300 0.000ZM0 0L-6.576 -6.576A9.3 9.3 0 0 1 -0.000 -9.300Z"
+				/>
 				<circle class="rim" r="9.475" />
 			</g>
 		</g>

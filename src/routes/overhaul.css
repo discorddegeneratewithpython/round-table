@@ -52,15 +52,20 @@ body.dark:not(.custom) {
 /* Speech columns stay their natural gray. The Pastel slider softens only the
    "hats" (the column cap and each card's side stripe) and the AC/NC labels. */
 .speech-header {
-	box-shadow: inset 0 2px 0 hsl(var(--speech-hue) var(--hat-sat) calc(var(--hat-light) + var(--pastel, 0) * 0.3%));
+	box-shadow: inset 0 2px 0
+		hsl(var(--speech-hue) var(--hat-sat) calc(var(--hat-light) + var(--pastel, 0) * 0.3%));
 	font-weight: 700;
 	letter-spacing: 0.03em;
 }
 .speech-header .top > .text {
-	color: hsl(var(--speech-hue) calc(70% - var(--pastel, 0) * 0.15%) calc(32% + var(--pastel, 0) * 0.26%));
+	color: hsl(
+		var(--speech-hue) calc(70% - var(--pastel, 0) * 0.15%) calc(32% + var(--pastel, 0) * 0.26%)
+	);
 }
 body.dark .speech-header .top > .text {
-	color: hsl(var(--speech-hue) calc(62% - var(--pastel, 0) * 0.1%) calc(73% + var(--pastel, 0) * 0.14%));
+	color: hsl(
+		var(--speech-hue) calc(62% - var(--pastel, 0) * 0.1%) calc(73% + var(--pastel, 0) * 0.14%)
+	);
 }
 body.dark .speech-column {
 	background-image: linear-gradient(
@@ -72,34 +77,76 @@ body.dark .speech-column {
 /* Argument boxes read as tagged cards. The "Gray cards" slider drains the
    color from their fill. */
 .box:not(.empty) > .content:not(.root) {
-	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.09), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.09)), var(--background);
-	box-shadow: inset 2px 0 0 hsl(var(--speech-hue) var(--hat-sat) calc(var(--hat-light) + var(--pastel, 0) * 0.3%));
+	background: linear-gradient(
+			hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.09),
+			hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.09)
+		),
+		var(--background);
+	box-shadow: inset 2px 0 0
+		hsl(var(--speech-hue) var(--hat-sat) calc(var(--hat-light) + var(--pastel, 0) * 0.3%));
 }
 .box.childFocus:not(.empty) > .content:not(.root),
 .box.activeMouse:not(.empty) > .content:not(.root):hover {
-	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.16), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.16)), var(--background);
+	background: linear-gradient(
+			hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.16),
+			hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.16)
+		),
+		var(--background);
 }
 .box.focus:not(.empty) > .content:not(.root) {
-	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.22), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.22)), var(--background);
+	background: linear-gradient(
+			hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.22),
+			hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.22)
+		),
+		var(--background);
 }
 body.dark .box:not(.empty) > .content:not(.root) {
-	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) calc(58% - var(--card-gray, 0) * 0.08%) / 0.14), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) calc(58% - var(--card-gray, 0) * 0.08%) / 0.14)), var(--background);
+	background: linear-gradient(
+			hsl(
+				var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%)
+					calc(58% - var(--card-gray, 0) * 0.08%) / 0.14
+			),
+			hsl(
+				var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%)
+					calc(58% - var(--card-gray, 0) * 0.08%) / 0.14
+			)
+		),
+		var(--background);
 }
 body.dark .box.focus:not(.empty) > .content:not(.root) {
-	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) calc(58% - var(--card-gray, 0) * 0.08%) / 0.28), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) calc(58% - var(--card-gray, 0) * 0.08%) / 0.28)), var(--background);
+	background: linear-gradient(
+			hsl(
+				var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%)
+					calc(58% - var(--card-gray, 0) * 0.08%) / 0.28
+			),
+			hsl(
+				var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%)
+					calc(58% - var(--card-gray, 0) * 0.08%) / 0.28
+			)
+		),
+		var(--background);
 }
 /* Light mode boxes keep their own near-white fill, whatever the column behind them does. */
 body:not(.dark):not(.custom) .box:not(.empty) > .content:not(.root) {
-	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.09), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.09)),
+	background: linear-gradient(
+			hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.09),
+			hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.09)
+		),
 		var(--background);
 }
 body:not(.dark):not(.custom) .box.childFocus:not(.empty) > .content:not(.root),
 body:not(.dark):not(.custom) .box.activeMouse:not(.empty) > .content:not(.root):hover {
-	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.14), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.14)),
+	background: linear-gradient(
+			hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.14),
+			hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.14)
+		),
 		var(--background);
 }
 body:not(.dark):not(.custom) .box.focus:not(.empty) > .content:not(.root) {
-	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.19), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.19)),
+	background: linear-gradient(
+			hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.19),
+			hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.19)
+		),
 		var(--background);
 }
 .box > .content:not(.root) > .barcontainer > .text {
@@ -235,9 +282,17 @@ body.app button.top.notification:not(:hover):not(:active) {
 }
 
 /* Links and focus rings in table purple. */
-body a:visited, body a:hover, body a:active { color: var(--table-text); }
-body :focus-visible { outline-color: var(--table-text); }
-body.app button.top .dot { background: var(--brand); }
+body a:visited,
+body a:hover,
+body a:active {
+	color: var(--table-text);
+}
+body :focus-visible {
+	outline-color: var(--table-text);
+}
+body.app button.top .dot {
+	background: var(--brand);
+}
 
 /* Behaves like an app. The notch and home bar get their own room, nothing
    bounces or reloads on a pull, and a double tap types instead of zooming. */
@@ -270,7 +325,10 @@ body.app .partner-board {
 }
 @media (min-width: 701px) {
 	body {
-		--main-height: calc(100dvh - max(var(--main-margin), var(--safe-top)) - max(var(--main-margin), var(--safe-bottom)));
+		--main-height: calc(
+			100dvh - max(var(--main-margin), var(--safe-top)) -
+				max(var(--main-margin), var(--safe-bottom))
+		);
 	}
 }
 @media (pointer: coarse) {

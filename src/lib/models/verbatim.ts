@@ -3,21 +3,36 @@
 // the highlighted words are the ones read out loud.
 
 export type Paragraph = { level: number; text: string; read: string };
-export type Card = { where: string; tag: string; cite: string; read: string; analytic: string | null; full: string };
+export type Card = {
+	where: string;
+	tag: string;
+	cite: string;
+	read: string;
+	analytic: string | null;
+	full: string;
+};
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const words = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 export const wordCount = words;
 
 // Highlighted author notes and links are never spoken.
-const spoken = (s: string) => s.replace(/\[[^\]]*\]/g, ' ').replace(/https?:\/\/\S+/g, ' ').replace(/\s+/g, ' ').trim();
+const spoken = (s: string) =>
+	s
+		.replace(/\[[^\]]*\]/g, ' ')
+		.replace(/https?:\/\/\S+/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
 
 export function shortCite(cite: string, read: string) {
 	if (read && words(read) <= 6) return read;
 	const short = cite.match(/^[^,([“"]{0,50}?,?\s[’']?\d{2}\b/)?.[0].trim();
 	if (short && !/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{2}$/.test(short))
 		return short;
-	const name = cite.split(/[,([“"]/)[0].trim().slice(0, 50);
+	const name = cite
+		.split(/[,([“"]/)[0]
+		.trim()
+		.slice(0, 50);
 	const year = cite.match(/\b20(\d{2})\b/)?.[1];
 	return year && name ? `${name} ${year}` : name;
 }
@@ -27,8 +42,7 @@ const looksLikeCite = (p: Paragraph) =>
 	p.level === 0 &&
 	(/^[A-Z][^.!?]{0,50}?\s[’']?\d{2}\b/.test(p.text) ||
 		(words(p.text) <= 80 &&
-			(/https?:\/\//.test(p.text) ||
-				/^[A-Z][^\n]{0,80}\b(19|20)\d{2}\b.*[“"]/.test(p.text))));
+			(/https?:\/\//.test(p.text) || /^[A-Z][^\n]{0,80}\b(19|20)\d{2}\b.*[“"]/.test(p.text))));
 
 // The line under a tag: a cite, or the author's qualifications in brackets.
 const underTag = (p?: Paragraph) => !!p && (looksLikeCite(p) || /^\[\s*[A-Z]/.test(p.text));
@@ -41,7 +55,10 @@ export function toCards(paragraphs: Paragraph[]): Card[] {
 		if (!card) return;
 		const body = [...card.body];
 		const cite = body.length && looksLikeCite(body[0]) ? body.shift()! : null;
-		const read = body.map((p) => spoken(p.read)).filter(Boolean).join(' ');
+		const read = body
+			.map((p) => spoken(p.read))
+			.filter(Boolean)
+			.join(' ');
 		// No cite and no highlighting: your own analytic, read as written.
 		const rest = body.map((p) => p.text).join('\n');
 		cards.push({
@@ -50,7 +67,8 @@ export function toCards(paragraphs: Paragraph[]): Card[] {
 			cite: cite ? shortCite(cite.text, spoken(cite.read)) : '',
 			read,
 			// Anything with a link or a bracketed source note is evidence, never an analytic.
-			analytic: !read && !cite && words(rest) <= 120 && !/https?:\/\/|^\[/m.test(rest) ? rest : null,
+			analytic:
+				!read && !cite && words(rest) <= 120 && !/https?:\/\/|^\[/m.test(rest) ? rest : null,
 			full: [card.tag, cite?.text ?? '', ...body.map((p) => p.text)].join('\n')
 		});
 		card = null;
@@ -91,7 +109,10 @@ type Run = { text: string; lit: boolean };
 // letters of two or more words in a row are an acronym ("U" "S" is "US"), and
 // numbers stay as highlighted, so "26" out of "2026" is still "26".
 export function readAloud(runs: Run[]) {
-	const chars = runs.map((r) => r.text).join('').split('');
+	const chars = runs
+		.map((r) => r.text)
+		.join('')
+		.split('');
 	const lit: boolean[] = [];
 	for (const run of runs) for (let i = 0; i < run.text.length; i++) lit.push(run.lit);
 	const words = Array.from(chars.join('').matchAll(/[\p{L}’']+/gu), (m) => {
@@ -135,7 +156,8 @@ export async function docxParagraphs(data: ArrayBuffer): Promise<Paragraph[]> {
 		return text ? new DOMParser().parseFromString(text, 'application/xml') : null;
 	};
 	const document = await xml('word/document.xml');
-	if (!document) throw new Error("Couldn't read that .docx. Save it again, or paste the text instead.");
+	if (!document)
+		throw new Error("Couldn't read that .docx. Save it again, or paste the text instead.");
 	const styles = await xml('word/styles.xml');
 	const levels = new Map<string, number>();
 	for (const style of Array.from(styles?.getElementsByTagNameNS(W, 'style') ?? [])) {
@@ -147,7 +169,9 @@ export async function docxParagraphs(data: ArrayBuffer): Promise<Paragraph[]> {
 	for (const p of Array.from(document.getElementsByTagNameNS(W, 'p'))) {
 		const style = p.getElementsByTagNameNS(W, 'pStyle')[0]?.getAttributeNS(W, 'val') ?? '';
 		// the file's title and its table of contents are not cards
-		const contents = Array.from(p.getElementsByTagNameNS(W, 'hyperlink')).some((h) => h.getAttributeNS(W, 'anchor'));
+		const contents = Array.from(p.getElementsByTagNameNS(W, 'hyperlink')).some((h) =>
+			h.getAttributeNS(W, 'anchor')
+		);
 		if (style === 'Title' || (!levels.has(style) && contents)) continue;
 		const runs: Run[] = [];
 		for (const run of Array.from(p.getElementsByTagNameNS(W, 'r'))) {
@@ -180,4 +204,6 @@ export async function verbatimCards(file: File) {
 export const spokenCard = (c: Card) =>
 	c.analytic !== null
 		? [c.tag, c.cite, c.analytic].filter(Boolean).join('\n')
-		: `${[c.tag, c.cite].filter(Boolean).join('\n')}\n\n${c.read || '(nothing highlighted in this card)'}`;
+		: `${[c.tag, c.cite].filter(Boolean).join('\n')}\n\n${
+				c.read || '(nothing highlighted in this card)'
+		  }`;

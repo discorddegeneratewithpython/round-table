@@ -74,7 +74,9 @@
 		{#if folders}
 			{#if $backupStatus.state === 'off'}
 				<button type="button" on:click={chooseFolder}>Back up to a folder...</button>
-				<p>Saves the flow you are working on into a folder you pick, a few seconds after each change.</p>
+				<p>
+					Saves the flow you are working on into a folder you pick, a few seconds after each change.
+				</p>
 			{:else}
 				<p>
 					Backing up to "{$backupStatus.folder}"{$backupStatus.at
@@ -85,7 +87,9 @@
 				<button type="button" on:click={stopBackup}>Stop</button>
 			{/if}
 		{:else}
-			<p>This browser does not let websites save into a folder. Use the button below after a round.</p>
+			<p>
+				This browser does not let websites save into a folder. Use the button below after a round.
+			</p>
 		{/if}
 		<button type="button" on:click={downloadEverything}>Download all saved flows</button>
 		<p>One file with everything. Open it here to bring the flows back.</p>

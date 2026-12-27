@@ -5,58 +5,144 @@
 	import { newBoxId, newFlowId } from '$lib/models/node';
 	import { doActionBundle, type ActionBundle } from '$lib/models/nodeAction';
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
-	import { askPrep, documentText, BLOCK_LIMITS, warmReaders, NeedsReload, SPEECH_FILE, splitBlocks, summarize, type Note } from '$lib/models/roundPrep';
+	import {
+		askPrep,
+		documentText,
+		BLOCK_LIMITS,
+		warmReaders,
+		NeedsReload,
+		SPEECH_FILE,
+		splitBlocks,
+		summarize,
+		type Note
+	} from '$lib/models/roundPrep';
 
-	import { boardsOf, inTeam, myName, outbox, partnerKey, partners as boardPartners, viewing, type Board, type Edit } from '$lib/models/partnerView';
+	import {
+		boardsOf,
+		inTeam,
+		myName,
+		outbox,
+		partnerKey,
+		partners as boardPartners,
+		viewing,
+		type Board,
+		type Edit
+	} from '$lib/models/partnerView';
 	import { applyPartnerEdits } from '$lib/models/partnerEdits';
-	type Doc = { id: string; author: string; name: string; text: string; file?: { name: string; size: number } };
-	type Partner = { id?: string; name: string; flow: Note[]; boards?: Board[] | null; updated: number; edits?: Edit[] };
-	type RoomState = { code?: string; token?: string; teamCode?: string; docs: Doc[]; partners: Partner[]; ownId?: string; error?: string; version?: string; unchanged?: boolean; edits?: Edit[] };
-	let inbox: Edit[] = [], sending = false;
+	type Doc = {
+		id: string;
+		author: string;
+		name: string;
+		text: string;
+		file?: { name: string; size: number };
+	};
+	type Partner = {
+		id?: string;
+		name: string;
+		flow: Note[];
+		boards?: Board[] | null;
+		updated: number;
+		edits?: Edit[];
+	};
+	type RoomState = {
+		code?: string;
+		token?: string;
+		teamCode?: string;
+		docs: Doc[];
+		partners: Partner[];
+		ownId?: string;
+		error?: string;
+		version?: string;
+		unchanged?: boolean;
+		edits?: Edit[];
+	};
+	let inbox: Edit[] = [],
+		sending = false;
 	$: if ($outbox.length) void flush();
 	import TableMark from './TableMark.svelte';
 	import Chair from './Chair.svelte';
 	let dialog: HTMLDialogElement;
 	let joining: '' | 'create' | 'join' = '';
 	let tab: 'room' | 'partner' | 'prep' | 'analytics' | 'seat' = 'room';
-	let code = '', token = '', team = '', joinCode = '', joinTeam = '', name = '';
-	let docs: Doc[] = [], partners: Partner[] = [];
+	let code = '',
+		token = '',
+		team = '',
+		joinCode = '',
+		joinTeam = '',
+		name = '';
+	let docs: Doc[] = [],
+		partners: Partner[] = [];
 	let ownIds = new Set<string>();
 	let seen = new Set<string>();
 	let activeDoc = '';
-	let dropName = '', dropText = '', roomError = '', roomStatus = '';
+	let dropName = '',
+		dropText = '',
+		roomError = '',
+		roomStatus = '';
 	let dropMode: 'file' | 'text' = 'file';
-	let dragging = false, dropError = '';
+	let dragging = false,
+		dropError = '';
 	let needsReload = false;
 	$: if (token) warmReaders();
 	// The PDF or Word file the speech text came from; it is shared along with the text.
 	let attached: File | null = null;
 	let sharing = false;
-	let busy = false, polling = false, lastSnapshot = '';
+	let busy = false,
+		polling = false,
+		lastSnapshot = '';
 	let version = '';
-	let access = '', auto = false, aiStatus = '', aiBusy = false, aiAllowed = false;
-	let preflow = '', preflowDoc = '';
-	let analyticsText = '', analyticsTarget = '';
+	let access = '',
+		auto = false,
+		aiStatus = '',
+		aiBusy = false,
+		aiAllowed = false;
+	let preflow = '',
+		preflowDoc = '';
+	let analyticsText = '',
+		analyticsTarget = '';
 	import { verbatimCards, spokenCard, wordCount } from '$lib/models/verbatim';
 	import { keep, recall, forget } from '$lib/models/speechStore';
 	import SpeechOrder from './SpeechOrder.svelte';
 	import Seat13 from './Seat13.svelte';
 	import { opensTheChair } from '$lib/models/seatCode';
-	let knocking = false, seated = false, secret = '';
+	let knocking = false,
+		seated = false,
+		secret = '';
 	async function knock() {
 		if (!(await opensTheChair(secret))) return;
-		seated = true; knocking = false; secret = ''; tab = 'seat';
+		seated = true;
+		knocking = false;
+		secret = '';
+		tab = 'seat';
 	}
-	import { answersOf, syncItems, composeSpeech, type Answer, type Card, type Item } from '$lib/models/speechOrder';
-	let reading = false, blockSearch = '';
+	import {
+		answersOf,
+		syncItems,
+		composeSpeech,
+		type Answer,
+		type Card,
+		type Item
+	} from '$lib/models/speechOrder';
+	let reading = false,
+		blockSearch = '';
 	// Verbatim files mark their own cards and the words to read; see verbatim.ts
-	let verbatim = typeof localStorage === 'undefined' || localStorage.getItem('rt-verbatim') !== 'off';
-	let cardInfo: { where: string; read: number; analytic: boolean; search: string }[] = [], blockNote = '', blockFile: File | null = null;
+	let verbatim =
+		typeof localStorage === 'undefined' || localStorage.getItem('rt-verbatim') !== 'off';
+	let cardInfo: { where: string; read: number; analytic: boolean; search: string }[] = [],
+		blockNote = '',
+		blockFile: File | null = null;
 	function setVerbatim() {
-		try { localStorage.setItem('rt-verbatim', verbatim ? 'on' : 'off'); } catch {}
+		try {
+			localStorage.setItem('rt-verbatim', verbatim ? 'on' : 'off');
+		} catch {}
 		if (blockFile) void readFile(blockFile, 'blocks');
 	}
-	let blocks: string[] = [], selected = new Set<number>(), blockName = '', draft = '', prepError = '', copied = false;
+	let blocks: string[] = [],
+		selected = new Set<number>(),
+		blockName = '',
+		draft = '',
+		prepError = '',
+		copied = false;
 	let notes: Note[] = [];
 	let scoped: Note[] = [];
 	$: inTeam.set(Boolean(token && team));
@@ -65,13 +151,23 @@
 	$: myName.set(seatName);
 	$: boardPartners.set(partners);
 	// Fall back to my own board if the partner I'm watching leaves.
-	$: if ($viewing && !partners.some((p) => p.boards && partnerKey(p) === $viewing?.key)) viewing.set(null);
+	$: if ($viewing && !partners.some((p) => p.boards && partnerKey(p) === $viewing?.key))
+		viewing.set(null);
 	$: notes = summarize($nodes);
 	$: scoped = notes.filter((n) => n.prep === 'extend' || n.prep === 'read');
 	// The speech in reading order. Ticked cards land under the answer they back.
-	let speech: Item[] = [], removed = new Set<string>(), cardTarget = '';
+	let speech: Item[] = [],
+		removed = new Set<string>(),
+		cardTarget = '';
 	$: answers = answersOf($nodes);
-	$: cards = [...selected].filter((i) => blocks[i] !== undefined).map((i) => ({ key: `b:${blockName}:${i}`, index: i, text: blocks[i], section: cardInfo[i]?.where }));
+	$: cards = [...selected]
+		.filter((i) => blocks[i] !== undefined)
+		.map((i) => ({
+			key: `b:${blockName}:${i}`,
+			index: i,
+			text: blocks[i],
+			section: cardInfo[i]?.where
+		}));
 	$: refresh(answers, cards, removed);
 	function refresh(a: Answer[], c: Card[], hidden: Set<string>) {
 		// Until a flow is open again after a reload, saved answers have nothing to match.
@@ -79,8 +175,16 @@
 		speech = syncItems(speech, a, c, hidden, cardTarget, awaitingFlows);
 	}
 	// The block file and the speech survive a reload; see speechStore.ts
-	let restored = false, awaitingFlows = false, saveTimer: ReturnType<typeof setTimeout>;
-	type KeptFile = { blockName: string; blocks: string[]; cardInfo: typeof cardInfo; blockNote: string; blockFile: File | null };
+	let restored = false,
+		awaitingFlows = false,
+		saveTimer: ReturnType<typeof setTimeout>;
+	type KeptFile = {
+		blockName: string;
+		blocks: string[];
+		cardInfo: typeof cardInfo;
+		blockNote: string;
+		blockFile: File | null;
+	};
 	type KeptSpeech = { selected: number[]; speech: Item[]; removed: string[]; cardTarget: string };
 	async function restore() {
 		const file = await recall<KeptFile>('file');
@@ -109,12 +213,23 @@
 	}
 	function keepSpeech() {
 		clearTimeout(saveTimer);
-		if (restored) void keep('speech', { selected: [...selected], speech, removed: [...removed], cardTarget });
+		if (restored)
+			void keep('speech', { selected: [...selected], speech, removed: [...removed], cardTarget });
 	}
 	function clearBuilder() {
 		if (!confirm('Clear the block file and speech from this device? Your flows stay.')) return;
-		blockName = ''; blocks = []; cardInfo = []; blockFile = null; blockNote = ''; blockSearch = '';
-		selected = new Set(); removed = new Set(); speech = []; cardTarget = ''; draft = ''; prepError = '';
+		blockName = '';
+		blocks = [];
+		cardInfo = [];
+		blockFile = null;
+		blockNote = '';
+		blockSearch = '';
+		selected = new Set();
+		removed = new Set();
+		speech = [];
+		cardTarget = '';
+		draft = '';
+		prepError = '';
 		awaitingFlows = false;
 		void forget();
 	}
@@ -128,7 +243,10 @@
 		const wording = new Map(speech.map((i) => [i.key, i]));
 		const lines = speech.filter((i) => i.kind === 'line');
 		if (awaitingFlows) return;
-		speech = [...syncItems([], answers, cards, removed, '').map((i) => wording.get(i.key) ?? i), ...lines];
+		speech = [
+			...syncItems([], answers, cards, removed, '').map((i) => wording.get(i.key) ?? i),
+			...lines
+		];
 	}
 	function addLine() {
 		speech = [...speech, { key: `l:${crypto.randomUUID()}`, kind: 'line', source: '', text: '' }];
@@ -142,11 +260,25 @@
 	}
 	$: localOutline = composeSpeech(speech);
 	// A real block file runs to thousands of blocks, too many to put on screen at once.
-	$: matches = blocks.map((_, i) => i).filter((i) => !blockSearch.trim() || (cardInfo[i]?.search ?? blocks[i].toLowerCase()).includes(blockSearch.trim().toLowerCase()));
+	$: matches = blocks
+		.map((_, i) => i)
+		.filter(
+			(i) =>
+				!blockSearch.trim() ||
+				(cardInfo[i]?.search ?? blocks[i].toLowerCase()).includes(blockSearch.trim().toLowerCase())
+		);
 	// headings and the (AR): labels in the outline are not said out loud
-	$: speechWords = wordCount((draft || localOutline).replace(/^SPEECH DRAFT.*$|^Extend:|\(nothing highlighted in this card\)/gm, ''));
-	const clock = (minutes: number) => `${Math.floor(minutes)}:${String(Math.round((minutes % 1) * 60) % 60).padStart(2, '0')}`;
-	$: shown = [...new Set([...[...selected].slice(0, 100), ...matches.slice(0, 40)])].sort((a, b) => a - b);
+	$: speechWords = wordCount(
+		(draft || localOutline).replace(
+			/^SPEECH DRAFT.*$|^Extend:|\(nothing highlighted in this card\)/gm,
+			''
+		)
+	);
+	const clock = (minutes: number) =>
+		`${Math.floor(minutes)}:${String(Math.round((minutes % 1) * 60) % 60).padStart(2, '0')}`;
+	$: shown = [...new Set([...[...selected].slice(0, 100), ...matches.slice(0, 40)])].sort(
+		(a, b) => a - b
+	);
 
 	export function open() {
 		if (!dialog.open) dialog.showModal();
@@ -164,7 +296,9 @@
 		return id;
 	}
 	async function api(action?: string, data = {}, file?: File | null): Promise<RoomState> {
-		let body: string | FormData | undefined = action ? JSON.stringify({ code, ...data, action }) : undefined;
+		let body: string | FormData | undefined = action
+			? JSON.stringify({ code, ...data, action })
+			: undefined;
 		if (body && file) {
 			const form = new FormData();
 			form.set('data', body);
@@ -173,12 +307,20 @@
 		}
 		const res = await fetch('/api/round', {
 			// A file needs longer on tournament wifi. The browser sets the form's content type.
-			method: action ? 'POST' : 'GET', signal: AbortSignal.timeout(file ? 90_000 : 8000),
-			headers: { ...(file ? {} : { 'content-type': 'application/json' }), ...(action === 'create' ? { 'x-device': deviceId() } : {}), 'x-round-code': code, 'x-round-token': token, 'x-round-version': version },
+			method: action ? 'POST' : 'GET',
+			signal: AbortSignal.timeout(file ? 90_000 : 8000),
+			headers: {
+				...(file ? {} : { 'content-type': 'application/json' }),
+				...(action === 'create' ? { 'x-device': deviceId() } : {}),
+				'x-round-code': code,
+				'x-round-token': token,
+				'x-round-version': version
+			},
 			body
 		});
 		const value = await res.json();
-		if (!res.ok) throw Object.assign(new Error(value.error || 'Room request failed.'), { status: res.status });
+		if (!res.ok)
+			throw Object.assign(new Error(value.error || 'Room request failed.'), { status: res.status });
 		return value;
 	}
 	function apply(state: RoomState) {
@@ -192,8 +334,15 @@
 		boardPartners.set(partners);
 		inbox = state.edits ?? [];
 		// New speeches or partner changes count as activity; a bare version bump does not.
-		const room = JSON.stringify([docs.map((d) => d.id), partners.map((p) => [p.id, p.flow, p.boards, p.edits]), inbox]);
-		if (room !== seenRoom) { seenRoom = room; lastActive = Date.now(); }
+		const room = JSON.stringify([
+			docs.map((d) => d.id),
+			partners.map((p) => [p.id, p.flow, p.boards, p.edits]),
+			inbox
+		]);
+		if (room !== seenRoom) {
+			seenRoom = room;
+			lastActive = Date.now();
+		}
 		if (state.ownId) ownIds.add(state.ownId);
 	}
 	// My changes to a partner's flow go up one at a time, in the order I made them.
@@ -204,27 +353,48 @@
 		try {
 			while ($outbox.length && session === token) {
 				const next = $outbox[0];
-				try { apply(await api('edit', { to: next.to, edit: next.edit })); roomError = ''; }
-				catch (e) {
+				try {
+					apply(await api('edit', { to: next.to, edit: next.edit }));
+					roomError = '';
+				} catch (e) {
 					const status = (e as { status?: number }).status;
-					if (status !== 400 && status !== 409) { failed(e); break; }
+					if (status !== 400 && status !== 409) {
+						failed(e);
+						break;
+					}
 					roomError = (e as Error).message;
 				}
 				$outbox = $outbox.filter((o) => o !== next);
 			}
-		} finally { sending = false; }
+		} finally {
+			sending = false;
+		}
 	}
 	async function join(create: boolean) {
-		busy = true; roomError = ''; roomStatus = ''; joining = create ? 'create' : 'join';
+		busy = true;
+		roomError = '';
+		roomStatus = '';
+		joining = create ? 'create' : 'join';
 		try {
-			const result = await api(create ? 'create' : 'join', { name, code: joinCode, teamCode: joinTeam.replace(/[\s-]/g, '').toUpperCase() });
-			code = result.code ?? ''; token = result.token ?? ''; team = result.teamCode ?? '';
+			const result = await api(create ? 'create' : 'join', {
+				name,
+				code: joinCode,
+				teamCode: joinTeam.replace(/[\s-]/g, '').toUpperCase()
+			});
+			code = result.code ?? '';
+			token = result.token ?? '';
+			team = result.teamCode ?? '';
 			seatName = name.trim().slice(0, 30);
 			apply(result);
 			for (const doc of docs) seen.add(doc.id);
+		} catch (e) {
+			roomError = navigator.onLine
+				? (e as Error).message
+				: "You're offline. Rounds need a connection. Your flow and speech builder still work.";
+		} finally {
+			busy = false;
+			joining = '';
 		}
-		catch (e) { roomError = navigator.onLine ? (e as Error).message : "You're offline. Rounds need a connection. Your flow and speech builder still work."; }
-		finally { busy = false; joining = ''; }
 		void tickRoom();
 	}
 	async function tickRoom() {
@@ -242,18 +412,26 @@
 			const flow = team ? summarize($nodes) : null;
 			const boards = team ? boardsOf($nodes) : null;
 			const snap = JSON.stringify({ flow, boards });
-			if (team && new TextEncoder().encode(snap).byteLength > 350_000) throw new Error('This flow is too large to share live.');
+			if (team && new TextEncoder().encode(snap).byteLength > 350_000)
+				throw new Error('This flow is too large to share live.');
 			const update = Boolean(team && (snap !== lastSnapshot || ack.length));
 			const state = await (update ? api('snapshot', { flow, boards, ack }) : api());
 			if (session !== token) return;
 			if (update) lastSnapshot = snap;
-			apply(state); roomError = '';
+			apply(state);
+			roomError = '';
 			if (auto && aiAllowed && !aiBusy && access && !preflow) {
-				const next = docs.find(d => !ownIds.has(d.id) && !seen.has(d.id));
-				if (next) { seen.add(next.id); void flowDoc(next); }
+				const next = docs.find((d) => !ownIds.has(d.id) && !seen.has(d.id));
+				if (next) {
+					seen.add(next.id);
+					void flowDoc(next);
+				}
 			}
-		} catch (e) { if (session === token) failed(e); }
-		finally { polling = false; }
+		} catch (e) {
+			if (session === token) failed(e);
+		} finally {
+			polling = false;
+		}
 		// Changes that just arrived from a partner go onto my flow right away.
 		if (team && inbox.length) setTimeout(tickRoom, 300);
 	}
@@ -269,7 +447,11 @@
 	const LAST = 'flower-round-last';
 	$: if (ready) {
 		try {
-			if (token) sessionStorage.setItem(LAST, JSON.stringify({ token, version, docs, partners, inbox, waiting: $outbox }));
+			if (token)
+				sessionStorage.setItem(
+					LAST,
+					JSON.stringify({ token, version, docs, partners, inbox, waiting: $outbox })
+				);
 			else sessionStorage.removeItem(LAST);
 		} catch {
 			// Too big to keep: better nothing than a stale copy.
@@ -298,20 +480,49 @@
 					for (const doc of docs) seen.add(doc.id);
 				}
 			}
-		} catch { /* a damaged entry just means joining again */ }
+		} catch {
+			/* a damaged entry just means joining again */
+		}
 		ready = true;
 		if (!token) return;
-		try { apply(await api()); for (const doc of docs) seen.add(doc.id); }
-		catch (e) { failed(e); }
+		try {
+			apply(await api());
+			for (const doc of docs) seen.add(doc.id);
+		} catch (e) {
+			failed(e);
+		}
 	}
 	function reset() {
-		code = ''; token = ''; version = ''; team = ''; seatName = ''; docs = []; partners = []; auto = false;
-		lastSnapshot = ''; joinCode = ''; joinTeam = ''; preflow = ''; preflowDoc = ''; activeDoc = '';
-		inbox = []; $outbox = []; seen = new Set(); ownIds = new Set(); dropName = ''; dropText = ''; attached = null; dropError = ''; dropMode = 'file'; queued = false;
+		code = '';
+		token = '';
+		version = '';
+		team = '';
+		seatName = '';
+		docs = [];
+		partners = [];
+		auto = false;
+		lastSnapshot = '';
+		joinCode = '';
+		joinTeam = '';
+		preflow = '';
+		preflowDoc = '';
+		activeDoc = '';
+		inbox = [];
+		$outbox = [];
+		seen = new Set();
+		ownIds = new Set();
+		dropName = '';
+		dropText = '';
+		attached = null;
+		dropError = '';
+		dropMode = 'file';
+		queued = false;
 	}
 	// Every seat asking every 1.5s uses up the server's daily requests, so a quiet
 	// seat asks less often and goes straight back to full speed on any activity.
-	let lastActive = Date.now(), lastTick = 0, seenRoom = '';
+	let lastActive = Date.now(),
+		lastTick = 0,
+		seenRoom = '';
 	function pace() {
 		const quiet = Date.now() - lastActive;
 		const wait = quiet < 60_000 ? (document.hidden ? 5000 : 1500) : quiet < 300_000 ? 5000 : 10_000;
@@ -341,9 +552,14 @@
 	});
 	async function leave() {
 		busy = true;
-		try { await api('leave'); }
-		catch (e) { failed(e); return; }
-		finally { busy = false; }
+		try {
+			await api('leave');
+		} catch (e) {
+			failed(e);
+			return;
+		} finally {
+			busy = false;
+		}
 		reset();
 		roomError = '';
 	}
@@ -361,28 +577,63 @@
 	async function readFile(file: File, kind: 'drop' | 'blocks') {
 		if (kind === 'drop') dropError = '';
 		needsReload = false;
-		if (kind === 'blocks') { prepError = ''; reading = true; }
 		if (kind === 'blocks') {
-			blockFile = file; blockNote = '';
+			prepError = '';
+			reading = true;
+		}
+		if (kind === 'blocks') {
+			blockFile = file;
+			blockNote = '';
 			if (verbatim && /\.docx$/i.test(file.name)) {
 				try {
 					const cards = await verbatimCards(file);
 					blocks = cards.map(spokenCard);
-					cardInfo = cards.map((c) => ({ where: c.where, read: c.read ? wordCount(c.read) : 0, analytic: c.analytic !== null, search: c.full.toLowerCase() }));
-					blockName = file.name; selected = new Set(); blockSearch = ''; draft = ''; reading = false;
+					cardInfo = cards.map((c) => ({
+						where: c.where,
+						read: c.read ? wordCount(c.read) : 0,
+						analytic: c.analytic !== null,
+						search: c.full.toLowerCase()
+					}));
+					blockName = file.name;
+					selected = new Set();
+					blockSearch = '';
+					draft = '';
+					reading = false;
 					blockNote = `Read as Verbatim: ${cards.length.toLocaleString()} cards. Ticking one adds its tag, cite and highlighted words.`;
 					return;
-				} catch (e) { blockNote = (e as Error).message; }
-			} else if (verbatim) blockNote = 'Highlighting and headings can only be read from a .docx, so this file is split at blank lines.';
+				} catch (e) {
+					blockNote = (e as Error).message;
+				}
+			} else if (verbatim)
+				blockNote =
+					'Highlighting and headings can only be read from a .docx, so this file is split at blank lines.';
 			cardInfo = [];
 		}
 		try {
 			const text = await documentText(file, kind === 'blocks' ? BLOCK_LIMITS : undefined);
 			if (!text) throw new Error('No readable text in that file.');
-			if (kind === 'drop') { dropName = file.name.slice(0, 100); dropText = text; attached = /\.(pdf|docx)$/i.test(file.name) ? file : null; }
-			else { blocks = splitBlocks(text.slice(0, BLOCK_LIMITS.chars)); blockName = file.name; selected = new Set(); blockSearch = ''; prepError = text.length >= BLOCK_LIMITS.chars ? 'That file is very long, so only the first part was read.' : ''; draft = ''; }
-		} catch (e) { needsReload = e instanceof NeedsReload; if (kind === 'drop') dropError = (e as Error).message; else prepError = (e as Error).message; }
-		finally { if (kind === 'blocks') reading = false; }
+			if (kind === 'drop') {
+				dropName = file.name.slice(0, 100);
+				dropText = text;
+				attached = /\.(pdf|docx)$/i.test(file.name) ? file : null;
+			} else {
+				blocks = splitBlocks(text.slice(0, BLOCK_LIMITS.chars));
+				blockName = file.name;
+				selected = new Set();
+				blockSearch = '';
+				prepError =
+					text.length >= BLOCK_LIMITS.chars
+						? 'That file is very long, so only the first part was read.'
+						: '';
+				draft = '';
+			}
+		} catch (e) {
+			needsReload = e instanceof NeedsReload;
+			if (kind === 'drop') dropError = (e as Error).message;
+			else prepError = (e as Error).message;
+		} finally {
+			if (kind === 'blocks') reading = false;
+		}
 	}
 	// Shared with no signal: it goes by itself once the device is back online.
 	let queued = false;
@@ -397,40 +648,101 @@
 			return;
 		}
 		queued = false;
-		busy = true; sharing = true; roomError = ''; roomStatus = '';
-		try { apply(await api('drop', { name: dropName, text: dropText }, attached)); dropName = ''; dropText = ''; attached = null; roomStatus = 'Speech shared with the room.'; }
-		catch (e) { roomError = (e as Error).name === 'TimeoutError' ? 'The upload timed out. Check the speeches list before trying again.' : (e as Error).message; }
-		finally { busy = false; sharing = false; }
+		busy = true;
+		sharing = true;
+		roomError = '';
+		roomStatus = '';
+		try {
+			apply(await api('drop', { name: dropName, text: dropText }, attached));
+			dropName = '';
+			dropText = '';
+			attached = null;
+			roomStatus = 'Speech shared with the room.';
+		} catch (e) {
+			roomError =
+				(e as Error).name === 'TimeoutError'
+					? 'The upload timed out. Check the speeches list before trying again.'
+					: (e as Error).message;
+		} finally {
+			busy = false;
+			sharing = false;
+		}
 	}
 	async function downloadFile(doc: Doc) {
 		roomError = '';
 		try {
-			const res = await fetch(`/api/round/file?id=${doc.id}`, { headers: { 'x-round-code': code, 'x-round-token': token }, signal: AbortSignal.timeout(90_000) });
-			if (!res.ok) throw Object.assign(new Error((await res.json()).error || 'Download failed.'), { status: res.status });
+			const res = await fetch(`/api/round/file?id=${doc.id}`, {
+				headers: { 'x-round-code': code, 'x-round-token': token },
+				signal: AbortSignal.timeout(90_000)
+			});
+			if (!res.ok)
+				throw Object.assign(new Error((await res.json()).error || 'Download failed.'), {
+					status: res.status
+				});
 			save(await res.blob(), doc.file!.name);
-		} catch (e) { failed(e); }
+		} catch (e) {
+			failed(e);
+		}
 	}
 	function save(blob: Blob, filename: string) {
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
-		a.href = url; a.download = filename; a.click();
+		a.href = url;
+		a.download = filename;
+		a.click();
 		setTimeout(() => URL.revokeObjectURL(url), 10_000);
 	}
 	async function flowDoc(doc: Doc) {
 		const session = token;
-		aiBusy = true; aiStatus = `Pre-flowing ${doc.name}…`; preflow = ''; preflowDoc = doc.name;
-		try { const text = await askPrep('preflow', doc.text, access); if (session === token) { preflow = text; aiStatus = 'Draft ready. Check it against the speech before importing.'; } }
-		catch (e) { aiStatus = (e as Error).message; }
-		finally { aiBusy = false; }
+		aiBusy = true;
+		aiStatus = `Pre-flowing ${doc.name}…`;
+		preflow = '';
+		preflowDoc = doc.name;
+		try {
+			const text = await askPrep('preflow', doc.text, access);
+			if (session === token) {
+				preflow = text;
+				aiStatus = 'Draft ready. Check it against the speech before importing.';
+			}
+		} catch (e) {
+			aiStatus = (e as Error).message;
+		} finally {
+			aiBusy = false;
+		}
 	}
 	function importFlow() {
-		const lines = preflow.split(/\n/).map(l => l.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim()).filter(Boolean).slice(0, 25);
+		const lines = preflow
+			.split(/\n/)
+			.map((l) => l.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim())
+			.filter(Boolean)
+			.slice(0, 25);
 		if (!lines.length) return;
 		resolvePendingAction($nodes);
 		const existing = $selectedFlowId ? $nodes[$selectedFlowId]?.value : null;
 		const id = newFlowId();
-		const actions: ActionBundle = [{ tag: 'add', parent: 'root', id, index: $nodes.root.children.length, value: { tag: 'flow', content: `Pre-flow: ${preflowDoc}`.slice(0, 96), columns: existing?.columns ?? ['Case', 'Response', 'Reply', 'Summary', 'Final Focus'], invert: existing?.invert ?? false } }];
-		lines.forEach((content, index) => actions.push({ tag: 'add', parent: id, id: newBoxId(), index, value: { tag: 'box', flowId: id, content: content.slice(0, 1000) } }));
+		const actions: ActionBundle = [
+			{
+				tag: 'add',
+				parent: 'root',
+				id,
+				index: $nodes.root.children.length,
+				value: {
+					tag: 'flow',
+					content: `Pre-flow: ${preflowDoc}`.slice(0, 96),
+					columns: existing?.columns ?? ['Case', 'Response', 'Reply', 'Summary', 'Final Focus'],
+					invert: existing?.invert ?? false
+				}
+			}
+		];
+		lines.forEach((content, index) =>
+			actions.push({
+				tag: 'add',
+				parent: id,
+				id: newBoxId(),
+				index,
+				value: { tag: 'box', flowId: id, content: content.slice(0, 1000) }
+			})
+		);
 		doActionBundle(actions, 'root');
 		if (!$nodes[id]) return;
 		$selectedFlowId = id;
@@ -439,26 +751,45 @@
 		dialog.close();
 	}
 	async function generateSpeech() {
-		aiBusy = true; prepError = ''; draft = '';
-		try { draft = await askPrep('speech', localOutline, access); }
-		catch (e) { prepError = (e as Error).message; }
-		finally { aiBusy = false; }
+		aiBusy = true;
+		prepError = '';
+		draft = '';
+		try {
+			draft = await askPrep('speech', localOutline, access);
+		} catch (e) {
+			prepError = (e as Error).message;
+		} finally {
+			aiBusy = false;
+		}
 	}
 	async function generateAnalytics() {
 		const target = analyticsTarget;
-		aiBusy = true; aiStatus = ''; analyticsText = '';
-		try { const text = await askPrep('analytics', target, access); if (analyticsTarget === target) analyticsText = text; }
-		catch (e) { aiStatus = (e as Error).message; }
-		finally { aiBusy = false; }
+		aiBusy = true;
+		aiStatus = '';
+		analyticsText = '';
+		try {
+			const text = await askPrep('analytics', target, access);
+			if (analyticsTarget === target) analyticsText = text;
+		} catch (e) {
+			aiStatus = (e as Error).message;
+		} finally {
+			aiBusy = false;
+		}
 	}
 	function toggleBlock(index: number) {
 		if (selected.has(index)) selected.delete(index);
 		else selected.add(index);
-		selected = new Set(selected); draft = '';
+		selected = new Set(selected);
+		draft = '';
 	}
 	async function copy(text: string) {
-		try { await navigator.clipboard.writeText(text); copied = true; setTimeout(() => copied = false, 2000); }
-		catch { copied = false; }
+		try {
+			await navigator.clipboard.writeText(text);
+			copied = true;
+			setTimeout(() => (copied = false), 2000);
+		} catch {
+			copied = false;
+		}
 	}
 	function downloadText(doc: Doc) {
 		save(new Blob([doc.text], { type: 'text/plain' }), doc.name.replace(SPEECH_FILE, '') + '.txt');
@@ -466,232 +797,903 @@
 </script>
 
 <dialog bind:this={dialog} aria-labelledby="round-title">
-	<header><h2 id="round-title"><TableMark size={26} /> Round Table</h2><button class="quiet" type="button" on:click={() => dialog.close()}>Close</button></header>
+	<header>
+		<h2 id="round-title"><TableMark size={26} /> Round Table</h2>
+		<button class="quiet" type="button" on:click={() => dialog.close()}>Close</button>
+	</header>
 	<nav aria-label="Round tools">
-		<button class:active={tab === 'room'} on:click={() => tab = 'room'}><Chair />Speech drop</button>
-		<button class:active={tab === 'partner'} on:click={() => tab = 'partner'}><Chair />Partner flow</button>
-		<button class:active={tab === 'prep'} on:click={() => tab = 'prep'}><Chair />Speech builder</button>
-		{#if analyticsTarget}<button class:active={tab === 'analytics'} on:click={() => tab = 'analytics'}><Chair />Analytics</button>{/if}
-		{#if seated}<button class:active={tab === 'seat'} on:click={() => tab = 'seat'}><Chair />13th chair</button>{/if}
+		<button class:active={tab === 'room'} on:click={() => (tab = 'room')}
+			><Chair />Speech drop</button
+		>
+		<button class:active={tab === 'partner'} on:click={() => (tab = 'partner')}
+			><Chair />Partner flow</button
+		>
+		<button class:active={tab === 'prep'} on:click={() => (tab = 'prep')}
+			><Chair />Speech builder</button
+		>
+		{#if analyticsTarget}<button
+				class:active={tab === 'analytics'}
+				on:click={() => (tab = 'analytics')}><Chair />Analytics</button
+			>{/if}
+		{#if seated}<button class:active={tab === 'seat'} on:click={() => (tab = 'seat')}
+				><Chair />13th chair</button
+			>{/if}
 	</nav>
 	<div class="body">
-	{#if tab === 'room'}
-		{#if !code}
-			<p>One table per round. Everyone with the round code can read dropped speeches. Partners who also enter the partner code see and edit each other's flows.</p>
-			<h3>Take a seat</h3>
-			<label>Your display name <input bind:value={name} maxlength="30" placeholder="e.g. Alex" /></label>
-			{#if !name.trim()}<p class="needs">Type your display name above to create or join a round.</p>{/if}
-			<h3>Set a new table</h3>
-			<button class="primary" disabled={busy || !name.trim()} on:click={() => join(true)}>Create round</button>
-			{#if joining === 'create'}<p class="loading" role="status"><TableMark spin size={28} /> Setting the table. Creating your round…</p>{/if}
-			<h3>Pull up a chair</h3>
-			<div class="card join"><p class="hint">Join a round someone else made. Enter their codes.</p><label>Round code <input bind:value={joinCode} maxlength="28" /></label><label>Partner code <small>(team only)</small><input bind:value={joinTeam} maxlength="28" /></label><button disabled={busy || !name.trim() || !joinCode.trim()} on:click={() => join(false)}>Join round</button>{#if joinTeam.trim() && joinTeam.replace(/[\s-]/g, '').toUpperCase() === joinCode.replace(/[\s-]/g, '').toUpperCase()}<p class="needs" role="alert">Both boxes have the same code. The partner code is a different one. Copy it from your partner, or leave that box empty to join for speeches only.</p>{/if}</div>
-			{#if joining === 'join'}<p class="loading" role="status"><TableMark spin size={28} /> Pulling up a chair. Joining the round…</p>{/if}
-		{:else}
-			<h3>Your table</h3>
-			<div class="card">
-				<div class="row codes"><strong>Round code</strong><code>{code}</code><button aria-label="Copy round code" on:click={() => copy(code)}>Copy</button></div>
-				{#if team}<div class="row codes"><strong>Partner code</strong><code>{team}</code><button aria-label="Copy partner code" on:click={() => copy(team)}>Copy</button></div><small>Keep the partner code within your team.</small>{/if}
-			</div>
-			<div class="card">
-				<h3>Drop a speech</h3>
-				{#if dropMode === 'file'}
-					<label
-						class="dropzone"
-						class:dragging
-						class:loaded={dropText}
-						on:dragenter|preventDefault={() => (dragging = true)}
-						on:dragover|preventDefault={() => (dragging = true)}
-						on:dragleave={(e) => { if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) dragging = false; }}
-						on:drop|preventDefault|stopPropagation={dropFile}
-					>
-						<input type="file" aria-label="Choose a speech file" accept=".pdf,.docx,.txt,.md" on:change={(e) => loadFile(e, 'drop')} />
-						<svg viewBox="0 0 24 24" width="38" height="38" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-							{#if dropText}<path d="M20 6 9 17l-5-5" />{:else}<path d="M12 3v11m0 0-4-4m4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />{/if}
-						</svg>
-						{#if dragging}<strong>Let go to add it</strong>
-						{:else if dropText}<strong>{dropName || 'Speech text ready'}</strong><span>Drop or choose another file to replace it</span>
-						{:else}<strong>Drop your speech here</strong><span>or tap to choose a PDF, .docx, .txt or .md file</span>{/if}
-					</label>
-					<button type="button" class="swap" on:click={() => { dropMode = 'text'; dropError = ''; }}>or drop text</button>
-				{:else}
-					<label>Speech text <textarea bind:value={dropText} rows="6" maxlength="200000" placeholder="Paste or type your speech"></textarea></label>
-					<button type="button" class="swap" on:click={() => (dropMode = 'file')}>or drop a file</button>
-				{/if}
-				{#if dropMode === 'text' || dropText}<label>Title <input bind:value={dropName} maxlength="100" /></label>{/if}
-				{#if attached && (dropMode === 'text' || dropText)}
-					<p class="attached">Original file: <strong>{attached.name}</strong> <button type="button" class="swap" on:click={() => (attached = null)}>Remove file</button><small>Everyone in the round can download it, comments and author name included.</small></p>
-				{/if}
-				{#if dropText.length > 200000}<p class="error" role="alert">That speech is too long to share ({dropText.length.toLocaleString()} of 200,000 characters).</p>{/if}
-				{#if dropError}<p class="error" role="alert">{dropError}</p>{/if}
-				{#if dropError && needsReload}<button type="button" on:click={() => location.reload()}>Reload</button>{/if}
-				{#if dropMode === 'text' || dropText}<button class="primary" disabled={busy || !dropText.trim() || !dropName.trim() || dropText.length > 200000} on:click={drop}>Share speech with room</button>{/if}
-				{#if sharing}<p class="loading" role="status"><TableMark spin size={28} /> Putting it on the table…</p>{/if}
-			</div>
-			<h3>Speeches on the table <small>({docs.length})</small></h3>
-			{#if !docs.length}<div class="empty"><TableMark size={44} /><strong>The table is clear</strong><span>No speeches have been dropped yet.</span></div>{/if}
-			{#each docs as doc (doc.id)}
-				<article class="card"><div class="row"><strong>{doc.name}</strong><small>by {doc.author}</small></div><div class="row"><button on:click={() => activeDoc = activeDoc === doc.id ? '' : doc.id}>{activeDoc === doc.id ? 'Hide speech' : 'Read speech'}</button>{#if doc.file}<button on:click={() => downloadFile(doc)}>Download {doc.file.name.toLowerCase().endsWith('.pdf') ? 'PDF' : 'Word file'}</button>{/if}<button on:click={() => downloadText(doc)}>Download text</button><button disabled={!access || !aiAllowed || aiBusy} on:click={() => flowDoc(doc)}>AI pre-flow</button></div>{#if activeDoc === doc.id}<pre>{doc.text}</pre>{/if}</article>
-			{/each}
-			<label class="check"><input type="checkbox" bind:checked={auto} on:change={() => { if (auto) for (const doc of docs) seen.add(doc.id); }} disabled={!aiAllowed || !access} /> Auto-draft a pre-flow for new speeches other people drop</label>
-			{#if preflow}<div class="card"><h3>Review pre-flow: {preflowDoc}</h3><label>One argument per line <textarea rows="7" bind:value={preflow}></textarea></label><div class="row"><button class="primary" on:click={importFlow}>Import as new flow tab</button><button on:click={() => { preflow = ''; aiStatus = ''; }}>Dismiss draft</button></div></div>{/if}
-			<button class="quiet leave" disabled={busy} on:click={leave}>Leave round</button>
-		{/if}
-		{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
-		{#if roomStatus}<p role="status">{roomStatus}</p>{/if}
-	{:else if tab === 'partner'}
-		{#if !team}<div class="empty"><TableMark size={44} /><strong>Save your partner a chair</strong><span>Join your round with the partner code to see team-only notes. The round code alone only shares speech documents.</span></div>
-		{:else}
-			<p class="muted">Notes refresh every couple of seconds while your partner's app is open. To edit, tap View on board. A possible gap means no response was entered in the next column, not that a speech dropped the argument.</p>
-			{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
-			{#if !partners.length}<div class="empty"><TableMark spin size={44} /><strong>Your partner's chair is empty</strong><span>No partner has joined yet. Send them both codes.</span></div>{/if}
-			{#each partners as partner}
-				<article class="card partner"><h3>{partner.name}</h3><small>Last change: {new Date(partner.updated).toLocaleTimeString()}</small>
-				{#if partner.boards}<button class="primary" on:click={() => { viewing.set({ key: partnerKey(partner), name: partner.name }); dialog.close(); }}>View on board</button>{/if}
-				{#if !partner.flow.length}<p>No notes yet.</p>{/if}
-				{#each partner.flow as note}
-					<p class="note" style:margin-left={`${Math.min(note.depth - 1, 4) * 0.7}rem`}><strong>{note.tab} / {note.speech}</strong> {note.text} {#if note.prep}<span class="chip">{note.prep}</span>{/if} {#if note.gap}<span class="chip gap">Possible gap</span>{/if}</p>
-				{/each}</article>
-			{/each}
-		{/if}
-	{:else if tab === 'prep'}
-		<p>Right-click flow boxes to mark them <strong>Extend</strong>, <strong>Read</strong>, or <strong>Drop</strong>. Unmarked and dropped notes stay out of the draft.</p>
-		<div class="card"><strong>{scoped.length} flow note{scoped.length === 1 ? '' : 's'} selected</strong><label class="check"><input type="checkbox" bind:checked={verbatim} on:change={setVerbatim} /> Verbatim formatting (.docx): use its cards and highlighting</label><label>Upload a block file (PDF, .docx, .txt or .md)<input type="file" accept=".pdf,.docx,.txt,.md" on:change={(e) => loadFile(e, 'blocks')} /></label>
-		{#if blockName}<small>{blockName}.{#if !cardInfo.length} Blank lines or lines of three dashes separate blocks.{/if}</small>{/if}
-		{#if blockNote}<p class="muted" role="status">{blockNote}</p>{/if}
-		{#if blocks.length && answers.length}<label>Put the next ticked card under
-			<select bind:value={cardTarget}><option value="">Best match</option>{#each answers as a (a.key)}<option value={a.key}>{a.text.slice(0, 70)}</option>{/each}<option value="end">The end</option></select></label>{/if}
-		{#if cardInfo.length && blocks.length}<div class="row"><button type="button" disabled={!highlighted} on:click={tickHighlighted}>{blockSearch.trim() ? 'Tick highlighted matches' : 'Tick every highlighted card'} ({highlighted.toLocaleString()})</button><button type="button" on:click={() => { selected = new Set(); draft = ''; }}>Untick all</button></div>{/if}
-		{#if blockName && !speech.length}<button type="button" class="swap" on:click={clearBuilder}>Clear builder</button>{/if}
-		{#if reading}<p class="muted" role="status">Reading the file. A long one takes a little while.</p>{/if}
-		{#if blocks.length > 40}
-			<label>Search {blocks.length.toLocaleString()} blocks <input type="search" bind:value={blockSearch} placeholder="Type a word from the tag or card" /></label>
-			<small>{matches.length.toLocaleString()} match{matches.length === 1 ? '' : 'es'}, {shown.length} listed{selected.size ? `, ${selected.size} ticked` : ''}. Search to narrow it down. {selected.size > 100 ? 'The first 100 ticked stay listed here; all of them are in the speech below.' : 'Ticked blocks stay listed.'}</small>
-		{/if}
-		{#each shown as i (i)}
-			<label class="check block"><input type="checkbox" checked={selected.has(i)} on:change={() => toggleBlock(i)} /> <span>{#if cardInfo[i]}<small>{cardInfo[i].where}{cardInfo[i].where ? ' · ' : ''}{cardInfo[i].read ? `${cardInfo[i].read} words read` : cardInfo[i].analytic ? 'analytic' : 'nothing highlighted'}</small><br />{/if}{blocks[i].length > 600 ? blocks[i].slice(0, 600) + '…' : blocks[i]}</span></label>
-		{/each}</div>
-		{#if localOutline || speech.length}
-			<div class="card"><h3>{draft ? 'AI speech draft' : 'Your speech, in reading order'}</h3>
-				{#if !draft}
-					<p class="muted">Drag ⠿ or use the arrows to reorder. Type in any box to change the wording.</p>
-					<SpeechOrder bind:items={speech} on:remove={(e) => removeItem(e.detail)} />
-					<div class="row"><button type="button" on:click={addLine}>Add a line</button><button type="button" on:click={resort}>Re-sort by flow</button><button type="button" on:click={clearBuilder}>Clear builder</button>{#if removed.size}<button type="button" on:click={() => (removed = new Set())}>Put back {removed.size} removed</button>{/if}</div>
-					<h3>Full draft</h3>
-				{/if}
-				<textarea aria-label="Speech draft" rows="10" value={draft || localOutline} readonly></textarea><p class="muted">About {speechWords.toLocaleString()} words to say. {clock(speechWords / 150)} at a slow 150 a minute, {clock(speechWords / 200)} at a quick 200.</p><div class="row"><button on:click={() => copy(draft || localOutline)}>Copy draft</button><button on:click={() => save(new Blob([draft || localOutline], { type: 'text/plain' }), 'speech-draft.txt')}>Download draft</button><button disabled={aiBusy || !access || !aiAllowed} class="primary" on:click={generateSpeech}>Generate AI speech</button></div></div>
-		{/if}
-		{#if prepError}<p class="error" role="alert">{prepError}</p>{/if}
-	{:else if tab === 'analytics'}
-		<div class="card"><h3>Generate analytics</h3><p class="target">{analyticsTarget}</p><button class="primary" disabled={aiBusy || !access || !aiAllowed} on:click={generateAnalytics}>Generate responses</button></div>
-		{#if analyticsText}<div class="card"><textarea aria-label="Generated analytics" rows="9" bind:value={analyticsText}></textarea><button on:click={() => copy(analyticsText)}>Copy responses</button></div>{/if}
-	{/if}
-	{#if tab !== 'partner' && tab !== 'seat'}
-		<details class="card" open={tab === 'analytics' && !aiAllowed}>
-			<summary>AI setup and privacy</summary>
-			<p class="muted">Optional. An AI request sends the selected speech or prep text to OpenAI. Only turn this on for material you are allowed to share, and check your tournament's AI rules.</p>
-			<label>AI access code from your server admin<input type="password" autocomplete="off" bind:value={access} /></label>
-			<label class="check"><input type="checkbox" bind:checked={aiAllowed} on:change={() => { if (!aiAllowed) auto = false; }} /> Allow sending selected material to the AI provider</label>
-		</details>
-		{#if aiStatus}<p class="loading" role="status">{#if aiBusy}<TableMark spin size={28} />{/if} {aiStatus}</p>{/if}
-	{/if}
-	{#if tab === 'seat'}
-		<Seat13 {blocks} {cardInfo} {selected} {blockName} {speech} on:file={(e) => readFile(e.detail, 'blocks')} />
-		{#if reading}<p role="status">Reading the file.</p>{/if}
-		{#if prepError}<p class="error" role="alert">{prepError}</p>{/if}
-	{/if}
-	{#if copied}<p role="status">Copied.</p>{/if}
-	{#if !seated}
-		<div class="knock">
-			{#if knocking}
-				<form on:submit|preventDefault={knock}><input aria-label="Secret code" placeholder="Who goes there?" autocomplete="off" autocapitalize="off" bind:value={secret} on:input={knock} /></form>
+		{#if tab === 'room'}
+			{#if !code}
+				<p>
+					One table per round. Everyone with the round code can read dropped speeches. Partners who
+					also enter the partner code see and edit each other's flows.
+				</p>
+				<h3>Take a seat</h3>
+				<label
+					>Your display name <input
+						bind:value={name}
+						maxlength="30"
+						placeholder="e.g. Alex"
+					/></label
+				>
+				{#if !name.trim()}<p class="needs">
+						Type your display name above to create or join a round.
+					</p>{/if}
+				<h3>Set a new table</h3>
+				<button class="primary" disabled={busy || !name.trim()} on:click={() => join(true)}
+					>Create round</button
+				>
+				{#if joining === 'create'}<p class="loading" role="status">
+						<TableMark spin size={28} /> Setting the table. Creating your round…
+					</p>{/if}
+				<h3>Pull up a chair</h3>
+				<div class="card join">
+					<p class="hint">Join a round someone else made. Enter their codes.</p>
+					<label>Round code <input bind:value={joinCode} maxlength="28" /></label><label
+						>Partner code <small>(team only)</small><input
+							bind:value={joinTeam}
+							maxlength="28"
+						/></label
+					><button disabled={busy || !name.trim() || !joinCode.trim()} on:click={() => join(false)}
+						>Join round</button
+					>{#if joinTeam.trim() && joinTeam.replace(/[\s-]/g, '').toUpperCase() === joinCode
+								.replace(/[\s-]/g, '')
+								.toUpperCase()}<p class="needs" role="alert">
+							Both boxes have the same code. The partner code is a different one. Copy it from your
+							partner, or leave that box empty to join for speeches only.
+						</p>{/if}
+				</div>
+				{#if joining === 'join'}<p class="loading" role="status">
+						<TableMark spin size={28} /> Pulling up a chair. Joining the round…
+					</p>{/if}
+			{:else}
+				<h3>Your table</h3>
+				<div class="card">
+					<div class="row codes">
+						<strong>Round code</strong><code>{code}</code><button
+							aria-label="Copy round code"
+							on:click={() => copy(code)}>Copy</button
+						>
+					</div>
+					{#if team}<div class="row codes">
+							<strong>Partner code</strong><code>{team}</code><button
+								aria-label="Copy partner code"
+								on:click={() => copy(team)}>Copy</button
+							>
+						</div>
+						<small>Keep the partner code within your team.</small>{/if}
+				</div>
+				<div class="card">
+					<h3>Drop a speech</h3>
+					{#if dropMode === 'file'}
+						<label
+							class="dropzone"
+							class:dragging
+							class:loaded={dropText}
+							on:dragenter|preventDefault={() => (dragging = true)}
+							on:dragover|preventDefault={() => (dragging = true)}
+							on:dragleave={(e) => {
+								if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)))
+									dragging = false;
+							}}
+							on:drop|preventDefault|stopPropagation={dropFile}
+						>
+							<input
+								type="file"
+								aria-label="Choose a speech file"
+								accept=".pdf,.docx,.txt,.md"
+								on:change={(e) => loadFile(e, 'drop')}
+							/>
+							<svg
+								viewBox="0 0 24 24"
+								width="38"
+								height="38"
+								aria-hidden="true"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.8"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							>
+								{#if dropText}<path d="M20 6 9 17l-5-5" />{:else}<path
+										d="M12 3v11m0 0-4-4m4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"
+									/>{/if}
+							</svg>
+							{#if dragging}<strong>Let go to add it</strong>
+							{:else if dropText}<strong>{dropName || 'Speech text ready'}</strong><span
+									>Drop or choose another file to replace it</span
+								>
+							{:else}<strong>Drop your speech here</strong><span
+									>or tap to choose a PDF, .docx, .txt or .md file</span
+								>{/if}
+						</label>
+						<button
+							type="button"
+							class="swap"
+							on:click={() => {
+								dropMode = 'text';
+								dropError = '';
+							}}>or drop text</button
+						>
+					{:else}
+						<label
+							>Speech text <textarea
+								bind:value={dropText}
+								rows="6"
+								maxlength="200000"
+								placeholder="Paste or type your speech"
+							/></label
+						>
+						<button type="button" class="swap" on:click={() => (dropMode = 'file')}
+							>or drop a file</button
+						>
+					{/if}
+					{#if dropMode === 'text' || dropText}<label
+							>Title <input bind:value={dropName} maxlength="100" /></label
+						>{/if}
+					{#if attached && (dropMode === 'text' || dropText)}
+						<p class="attached">
+							Original file: <strong>{attached.name}</strong>
+							<button type="button" class="swap" on:click={() => (attached = null)}
+								>Remove file</button
+							><small
+								>Everyone in the round can download it, comments and author name included.</small
+							>
+						</p>
+					{/if}
+					{#if dropText.length > 200000}<p class="error" role="alert">
+							That speech is too long to share ({dropText.length.toLocaleString()} of 200,000 characters).
+						</p>{/if}
+					{#if dropError}<p class="error" role="alert">{dropError}</p>{/if}
+					{#if dropError && needsReload}<button type="button" on:click={() => location.reload()}
+							>Reload</button
+						>{/if}
+					{#if dropMode === 'text' || dropText}<button
+							class="primary"
+							disabled={busy || !dropText.trim() || !dropName.trim() || dropText.length > 200000}
+							on:click={drop}>Share speech with room</button
+						>{/if}
+					{#if sharing}<p class="loading" role="status">
+							<TableMark spin size={28} /> Putting it on the table…
+						</p>{/if}
+				</div>
+				<h3>Speeches on the table <small>({docs.length})</small></h3>
+				{#if !docs.length}<div class="empty">
+						<TableMark size={44} /><strong>The table is clear</strong><span
+							>No speeches have been dropped yet.</span
+						>
+					</div>{/if}
+				{#each docs as doc (doc.id)}
+					<article class="card">
+						<div class="row"><strong>{doc.name}</strong><small>by {doc.author}</small></div>
+						<div class="row">
+							<button on:click={() => (activeDoc = activeDoc === doc.id ? '' : doc.id)}
+								>{activeDoc === doc.id ? 'Hide speech' : 'Read speech'}</button
+							>{#if doc.file}<button on:click={() => downloadFile(doc)}
+									>Download {doc.file.name.toLowerCase().endsWith('.pdf')
+										? 'PDF'
+										: 'Word file'}</button
+								>{/if}<button on:click={() => downloadText(doc)}>Download text</button><button
+								disabled={!access || !aiAllowed || aiBusy}
+								on:click={() => flowDoc(doc)}>AI pre-flow</button
+							>
+						</div>
+						{#if activeDoc === doc.id}<pre>{doc.text}</pre>{/if}
+					</article>
+				{/each}
+				<label class="check"
+					><input
+						type="checkbox"
+						bind:checked={auto}
+						on:change={() => {
+							if (auto) for (const doc of docs) seen.add(doc.id);
+						}}
+						disabled={!aiAllowed || !access}
+					/> Auto-draft a pre-flow for new speeches other people drop</label
+				>
+				{#if preflow}<div class="card">
+						<h3>Review pre-flow: {preflowDoc}</h3>
+						<label>One argument per line <textarea rows="7" bind:value={preflow} /></label>
+						<div class="row">
+							<button class="primary" on:click={importFlow}>Import as new flow tab</button><button
+								on:click={() => {
+									preflow = '';
+									aiStatus = '';
+								}}>Dismiss draft</button
+							>
+						</div>
+					</div>{/if}
+				<button class="quiet leave" disabled={busy} on:click={leave}>Leave round</button>
 			{/if}
-			<button type="button" class="spare" aria-label="An empty chair" on:click={() => (knocking = !knocking)}><Chair /></button>
-		</div>
-	{/if}
+			{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
+			{#if roomStatus}<p role="status">{roomStatus}</p>{/if}
+		{:else if tab === 'partner'}
+			{#if !team}<div class="empty">
+					<TableMark size={44} /><strong>Save your partner a chair</strong><span
+						>Join your round with the partner code to see team-only notes. The round code alone only
+						shares speech documents.</span
+					>
+				</div>
+			{:else}
+				<p class="muted">
+					Notes refresh every couple of seconds while your partner's app is open. To edit, tap View
+					on board. A possible gap means no response was entered in the next column, not that a
+					speech dropped the argument.
+				</p>
+				{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
+				{#if !partners.length}<div class="empty">
+						<TableMark spin size={44} /><strong>Your partner's chair is empty</strong><span
+							>No partner has joined yet. Send them both codes.</span
+						>
+					</div>{/if}
+				{#each partners as partner}
+					<article class="card partner">
+						<h3>{partner.name}</h3>
+						<small>Last change: {new Date(partner.updated).toLocaleTimeString()}</small>
+						{#if partner.boards}<button
+								class="primary"
+								on:click={() => {
+									viewing.set({ key: partnerKey(partner), name: partner.name });
+									dialog.close();
+								}}>View on board</button
+							>{/if}
+						{#if !partner.flow.length}<p>No notes yet.</p>{/if}
+						{#each partner.flow as note}
+							<p class="note" style:margin-left={`${Math.min(note.depth - 1, 4) * 0.7}rem`}>
+								<strong>{note.tab} / {note.speech}</strong>
+								{note.text}
+								{#if note.prep}<span class="chip">{note.prep}</span>{/if}
+								{#if note.gap}<span class="chip gap">Possible gap</span>{/if}
+							</p>
+						{/each}
+					</article>
+				{/each}
+			{/if}
+		{:else if tab === 'prep'}
+			<p>
+				Right-click flow boxes to mark them <strong>Extend</strong>, <strong>Read</strong>, or
+				<strong>Drop</strong>. Unmarked and dropped notes stay out of the draft.
+			</p>
+			<div class="card">
+				<strong>{scoped.length} flow note{scoped.length === 1 ? '' : 's'} selected</strong><label
+					class="check"
+					><input type="checkbox" bind:checked={verbatim} on:change={setVerbatim} /> Verbatim formatting
+					(.docx): use its cards and highlighting</label
+				><label
+					>Upload a block file (PDF, .docx, .txt or .md)<input
+						type="file"
+						accept=".pdf,.docx,.txt,.md"
+						on:change={(e) => loadFile(e, 'blocks')}
+					/></label
+				>
+				{#if blockName}<small
+						>{blockName}.{#if !cardInfo.length}
+							Blank lines or lines of three dashes separate blocks.{/if}</small
+					>{/if}
+				{#if blockNote}<p class="muted" role="status">{blockNote}</p>{/if}
+				{#if blocks.length && answers.length}<label
+						>Put the next ticked card under
+						<select bind:value={cardTarget}
+							><option value="">Best match</option>{#each answers as a (a.key)}<option value={a.key}
+									>{a.text.slice(0, 70)}</option
+								>{/each}<option value="end">The end</option></select
+						></label
+					>{/if}
+				{#if cardInfo.length && blocks.length}<div class="row">
+						<button type="button" disabled={!highlighted} on:click={tickHighlighted}
+							>{blockSearch.trim() ? 'Tick highlighted matches' : 'Tick every highlighted card'} ({highlighted.toLocaleString()})</button
+						><button
+							type="button"
+							on:click={() => {
+								selected = new Set();
+								draft = '';
+							}}>Untick all</button
+						>
+					</div>{/if}
+				{#if blockName && !speech.length}<button type="button" class="swap" on:click={clearBuilder}
+						>Clear builder</button
+					>{/if}
+				{#if reading}<p class="muted" role="status">
+						Reading the file. A long one takes a little while.
+					</p>{/if}
+				{#if blocks.length > 40}
+					<label
+						>Search {blocks.length.toLocaleString()} blocks
+						<input
+							type="search"
+							bind:value={blockSearch}
+							placeholder="Type a word from the tag or card"
+						/></label
+					>
+					<small
+						>{matches.length.toLocaleString()} match{matches.length === 1 ? '' : 'es'}, {shown.length}
+						listed{selected.size ? `, ${selected.size} ticked` : ''}. Search to narrow it down. {selected.size >
+						100
+							? 'The first 100 ticked stay listed here; all of them are in the speech below.'
+							: 'Ticked blocks stay listed.'}</small
+					>
+				{/if}
+				{#each shown as i (i)}
+					<label class="check block"
+						><input type="checkbox" checked={selected.has(i)} on:change={() => toggleBlock(i)} />
+						<span
+							>{#if cardInfo[i]}<small
+									>{cardInfo[i].where}{cardInfo[i].where ? ' · ' : ''}{cardInfo[i].read
+										? `${cardInfo[i].read} words read`
+										: cardInfo[i].analytic
+										? 'analytic'
+										: 'nothing highlighted'}</small
+								><br />{/if}{blocks[i].length > 600
+								? blocks[i].slice(0, 600) + '…'
+								: blocks[i]}</span
+						></label
+					>
+				{/each}
+			</div>
+			{#if localOutline || speech.length}
+				<div class="card">
+					<h3>{draft ? 'AI speech draft' : 'Your speech, in reading order'}</h3>
+					{#if !draft}
+						<p class="muted">
+							Drag ⠿ or use the arrows to reorder. Type in any box to change the wording.
+						</p>
+						<SpeechOrder bind:items={speech} on:remove={(e) => removeItem(e.detail)} />
+						<div class="row">
+							<button type="button" on:click={addLine}>Add a line</button><button
+								type="button"
+								on:click={resort}>Re-sort by flow</button
+							><button type="button" on:click={clearBuilder}>Clear builder</button
+							>{#if removed.size}<button type="button" on:click={() => (removed = new Set())}
+									>Put back {removed.size} removed</button
+								>{/if}
+						</div>
+						<h3>Full draft</h3>
+					{/if}
+					<textarea aria-label="Speech draft" rows="10" value={draft || localOutline} readonly />
+					<p class="muted">
+						About {speechWords.toLocaleString()} words to say. {clock(speechWords / 150)} at a slow 150
+						a minute, {clock(speechWords / 200)} at a quick 200.
+					</p>
+					<div class="row">
+						<button on:click={() => copy(draft || localOutline)}>Copy draft</button><button
+							on:click={() =>
+								save(new Blob([draft || localOutline], { type: 'text/plain' }), 'speech-draft.txt')}
+							>Download draft</button
+						><button
+							disabled={aiBusy || !access || !aiAllowed}
+							class="primary"
+							on:click={generateSpeech}>Generate AI speech</button
+						>
+					</div>
+				</div>
+			{/if}
+			{#if prepError}<p class="error" role="alert">{prepError}</p>{/if}
+		{:else if tab === 'analytics'}
+			<div class="card">
+				<h3>Generate analytics</h3>
+				<p class="target">{analyticsTarget}</p>
+				<button
+					class="primary"
+					disabled={aiBusy || !access || !aiAllowed}
+					on:click={generateAnalytics}>Generate responses</button
+				>
+			</div>
+			{#if analyticsText}<div class="card">
+					<textarea aria-label="Generated analytics" rows="9" bind:value={analyticsText} /><button
+						on:click={() => copy(analyticsText)}>Copy responses</button
+					>
+				</div>{/if}
+		{/if}
+		{#if tab !== 'partner' && tab !== 'seat'}
+			<details class="card" open={tab === 'analytics' && !aiAllowed}>
+				<summary>AI setup and privacy</summary>
+				<p class="muted">
+					Optional. An AI request sends the selected speech or prep text to OpenAI. Only turn this
+					on for material you are allowed to share, and check your tournament's AI rules.
+				</p>
+				<label
+					>AI access code from your server admin<input
+						type="password"
+						autocomplete="off"
+						bind:value={access}
+					/></label
+				>
+				<label class="check"
+					><input
+						type="checkbox"
+						bind:checked={aiAllowed}
+						on:change={() => {
+							if (!aiAllowed) auto = false;
+						}}
+					/> Allow sending selected material to the AI provider</label
+				>
+			</details>
+			{#if aiStatus}<p class="loading" role="status">
+					{#if aiBusy}<TableMark spin size={28} />{/if}
+					{aiStatus}
+				</p>{/if}
+		{/if}
+		{#if tab === 'seat'}
+			<Seat13
+				{blocks}
+				{cardInfo}
+				{selected}
+				{blockName}
+				{speech}
+				on:file={(e) => readFile(e.detail, 'blocks')}
+			/>
+			{#if reading}<p role="status">Reading the file.</p>{/if}
+			{#if prepError}<p class="error" role="alert">{prepError}</p>{/if}
+		{/if}
+		{#if copied}<p role="status">Copied.</p>{/if}
+		{#if !seated}
+			<div class="knock">
+				{#if knocking}
+					<form on:submit|preventDefault={knock}>
+						<input
+							aria-label="Secret code"
+							placeholder="Who goes there?"
+							autocomplete="off"
+							autocapitalize="off"
+							bind:value={secret}
+							on:input={knock}
+						/>
+					</form>
+				{/if}
+				<button
+					type="button"
+					class="spare"
+					aria-label="An empty chair"
+					on:click={() => (knocking = !knocking)}><Chair /></button
+				>
+			</div>
+		{/if}
 	</div>
 </dialog>
 
 <style>
-	dialog { box-sizing:border-box; border:1px solid var(--background-active); background:var(--background); color:var(--text); border-radius:12px; width:min(720px, calc(100vw - 24px)); max-height:min(88dvh, 880px); padding:0; letter-spacing:.01em; }
-	dialog::backdrop { background:rgba(15,18,34,.54); }
-	header { padding:16px 20px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--background); }
-	header h2 { display:flex; align-items:center; gap:8px; font-size:1.2rem; font-weight:700; }
-	nav button { display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
-	.loading { display:flex; align-items:center; gap:10px; }
-	.empty { display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center; padding:18px 12px; margin:8px 0; border:1px dashed var(--background-active); border-radius:8px; }
-	.empty span { font-size:.86rem; opacity:.75; max-width:36ch; }
-	.hint { flex-basis:100%; margin:0; font-size:.86rem; opacity:.8; }
-	nav { display:flex; flex-wrap:wrap; padding:0 20px 12px; gap:6px; border-bottom:1px solid var(--background-active); }
-	.body { padding:4px 20px 20px; line-height:1.5; }
-	.knock { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-top:14px; }
-	.knock form { flex:1; max-width:220px; }
-	.knock input { margin:0; }
-	button.spare { background:transparent; border:0; opacity:.22; }
-	button { color:var(--text); background:var(--background-indent); border:1px solid transparent; border-radius:8px; cursor:pointer; padding:6px 10px; line-height:1.5; }
-	button:hover:not(:disabled) { border-color:var(--table-text); }
-	button:disabled { opacity:.45; cursor:not-allowed; }
-	button.active, button.primary { background:var(--brand); color:white; font-weight:700; }
-	button.quiet { background:transparent; border-color:var(--background-active); }
-	input:not([type=checkbox]), textarea { display:block; box-sizing:border-box; width:100%; padding:7px 9px; border:1px solid var(--background-active); border-radius:7px; color:var(--text); background:var(--background); margin:3px 0 7px; }
-	textarea { resize:vertical; }
-	label { display:block; font-size:.88rem; margin:6px 0; }
-	select { display:block; box-sizing:border-box; width:100%; padding:7px 9px; border:1px solid var(--background-active); border-radius:7px; color:var(--text); background:var(--background); margin:3px 0 7px; }
-	.check { display:flex; align-items:flex-start; gap:7px; }
-	.check input { flex:none; margin-top:4px; accent-color:var(--brand); }
-	.dropzone { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:160px; margin:6px 0 0; padding:18px 14px; text-align:center; border:1.5px dashed var(--brand); border-radius:8px; background:var(--background); cursor:pointer; position:relative; overflow-wrap:anywhere; }
-	.dropzone svg { color:var(--table-text); }
-	.dropzone strong { font-size:1.1rem; }
-	.dropzone span { font-size:.84rem; opacity:.75; }
-	.dropzone:hover, .dropzone.dragging { background:var(--table-tint); }
-	.dropzone.dragging, .dropzone.loaded { border-style:solid; }
-	.dropzone:focus-within { outline:3px solid var(--table-text); outline-offset:2px; }
-	.dropzone input[type=file] { position:absolute; width:1px; height:1px; min-height:0; margin:0; padding:0; opacity:0; border:0; }
-	.attached { margin:6px 0; font-size:.86rem; overflow-wrap:anywhere; }
-	.attached .swap { display:inline-block; margin:0; }
-	.attached small { display:block; }
-	.swap { display:block; margin:4px auto 6px; background:transparent; font-size:.8rem; text-decoration:underline; color:var(--text); opacity:.8; }
-	.card { background:var(--background-secondary); border:1px solid var(--background-active); border-radius:8px; padding:10px 12px; margin:10px 0; }
-	.join, .row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
-	.join label { flex:1 1 135px; }
-	.row + .row { margin-top:6px; }
-	.leave { display:block; margin-top:14px; }
-	.needs { flex-basis:100%; margin:0 0 6px; font-size:.85rem; font-weight:700; color:var(--table-text); }
-	h3 { margin:7px 0 4px; font-size:1rem; }
-	small, .muted { color:var(--text); opacity:.75; }
-	.error { color:#ad2043; font-weight:700; }
-	pre, .target, .block span { white-space:pre-wrap; overflow-wrap:anywhere; }
-	pre { max-height:235px; overflow:auto; padding:8px; border:1px solid var(--background-active); }
-	.note { overflow-wrap:anywhere; border-left:2px solid var(--background-active); padding-left:8px; margin:7px 0; }
-	.note strong { font-size:.75rem; }
-	.chip { font-size:.72rem; padding:1px 5px; border-radius:6px; border:1px solid var(--background-active); }
-	.gap { color:#7d440d; background:#ffebca; }
-	.block { padding:6px; background:var(--background); border-radius:5px; }
-	summary { cursor:pointer; }
-	code { overflow-wrap:anywhere; }
-	.codes { flex-wrap:nowrap; font-size:.86rem; }
-	.codes strong { flex:none; }
-	.codes code { flex:1; min-width:0; font-size:.8rem; }
-	.codes button { flex:none; }
-	@media (max-width:700px) {
-		/* Bottom sheet with the tabs under the thumb. */
-		dialog { width:100vw; max-width:100vw; height:92dvh; max-height:92dvh; margin:auto 0 0; border-radius:12px 12px 0 0; border-bottom:0; }
-		dialog[open] { display:flex; flex-direction:column; animation:rise var(--transition-speed) ease-out; }
-		header { padding:12px 14px 8px; }
-		.body { order:2; flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:4px 14px 16px; }
-		nav { order:3; flex-wrap:nowrap; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); border-top:1px solid var(--background-active); border-bottom:0; }
-		nav button { flex:1; min-height:52px; font-size:.86rem; line-height:1.2; }
-		button { min-height:46px; padding:10px 14px; }
-		header button { min-height:44px; }
-		.primary { width:100%; }
-		input:not([type=checkbox]), textarea { font-size:16px; min-height:46px; }
-		input[type=checkbox] { width:22px; height:22px; }
-		.check { min-height:44px; align-items:center; }
-		summary { min-height:44px; display:flex; align-items:center; }
-		.join label { flex-basis:100%; }
-		.dropzone { min-height:128px; padding:12px; }
-		.swap { min-height:44px; margin-bottom:0; }
+	dialog {
+		box-sizing: border-box;
+		border: 1px solid var(--background-active);
+		background: var(--background);
+		color: var(--text);
+		border-radius: 12px;
+		width: min(720px, calc(100vw - 24px));
+		max-height: min(88dvh, 880px);
+		padding: 0;
+		letter-spacing: 0.01em;
 	}
-	@keyframes rise { from { transform:translateY(40px); opacity:0; } to { transform:none; opacity:1; } }
-	@media (prefers-reduced-motion: reduce) { dialog[open] { animation:none; } }
+	dialog::backdrop {
+		background: rgba(15, 18, 34, 0.54);
+	}
+	header {
+		padding: 16px 20px 12px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		background: var(--background);
+	}
+	header h2 {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 1.2rem;
+		font-weight: 700;
+	}
+	nav button {
+		display: inline-flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 2px;
+	}
+	.loading {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+		text-align: center;
+		padding: 18px 12px;
+		margin: 8px 0;
+		border: 1px dashed var(--background-active);
+		border-radius: 8px;
+	}
+	.empty span {
+		font-size: 0.86rem;
+		opacity: 0.75;
+		max-width: 36ch;
+	}
+	.hint {
+		flex-basis: 100%;
+		margin: 0;
+		font-size: 0.86rem;
+		opacity: 0.8;
+	}
+	nav {
+		display: flex;
+		flex-wrap: wrap;
+		padding: 0 20px 12px;
+		gap: 6px;
+		border-bottom: 1px solid var(--background-active);
+	}
+	.body {
+		padding: 4px 20px 20px;
+		line-height: 1.5;
+	}
+	.knock {
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 8px;
+		margin-top: 14px;
+	}
+	.knock form {
+		flex: 1;
+		max-width: 220px;
+	}
+	.knock input {
+		margin: 0;
+	}
+	button.spare {
+		background: transparent;
+		border: 0;
+		opacity: 0.22;
+	}
+	button {
+		color: var(--text);
+		background: var(--background-indent);
+		border: 1px solid transparent;
+		border-radius: 8px;
+		cursor: pointer;
+		padding: 6px 10px;
+		line-height: 1.5;
+	}
+	button:hover:not(:disabled) {
+		border-color: var(--table-text);
+	}
+	button:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+	button.active,
+	button.primary {
+		background: var(--brand);
+		color: white;
+		font-weight: 700;
+	}
+	button.quiet {
+		background: transparent;
+		border-color: var(--background-active);
+	}
+	input:not([type='checkbox']),
+	textarea {
+		display: block;
+		box-sizing: border-box;
+		width: 100%;
+		padding: 7px 9px;
+		border: 1px solid var(--background-active);
+		border-radius: 7px;
+		color: var(--text);
+		background: var(--background);
+		margin: 3px 0 7px;
+	}
+	textarea {
+		resize: vertical;
+	}
+	label {
+		display: block;
+		font-size: 0.88rem;
+		margin: 6px 0;
+	}
+	select {
+		display: block;
+		box-sizing: border-box;
+		width: 100%;
+		padding: 7px 9px;
+		border: 1px solid var(--background-active);
+		border-radius: 7px;
+		color: var(--text);
+		background: var(--background);
+		margin: 3px 0 7px;
+	}
+	.check {
+		display: flex;
+		align-items: flex-start;
+		gap: 7px;
+	}
+	.check input {
+		flex: none;
+		margin-top: 4px;
+		accent-color: var(--brand);
+	}
+	.dropzone {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		min-height: 160px;
+		margin: 6px 0 0;
+		padding: 18px 14px;
+		text-align: center;
+		border: 1.5px dashed var(--brand);
+		border-radius: 8px;
+		background: var(--background);
+		cursor: pointer;
+		position: relative;
+		overflow-wrap: anywhere;
+	}
+	.dropzone svg {
+		color: var(--table-text);
+	}
+	.dropzone strong {
+		font-size: 1.1rem;
+	}
+	.dropzone span {
+		font-size: 0.84rem;
+		opacity: 0.75;
+	}
+	.dropzone:hover,
+	.dropzone.dragging {
+		background: var(--table-tint);
+	}
+	.dropzone.dragging,
+	.dropzone.loaded {
+		border-style: solid;
+	}
+	.dropzone:focus-within {
+		outline: 3px solid var(--table-text);
+		outline-offset: 2px;
+	}
+	.dropzone input[type='file'] {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		min-height: 0;
+		margin: 0;
+		padding: 0;
+		opacity: 0;
+		border: 0;
+	}
+	.attached {
+		margin: 6px 0;
+		font-size: 0.86rem;
+		overflow-wrap: anywhere;
+	}
+	.attached .swap {
+		display: inline-block;
+		margin: 0;
+	}
+	.attached small {
+		display: block;
+	}
+	.swap {
+		display: block;
+		margin: 4px auto 6px;
+		background: transparent;
+		font-size: 0.8rem;
+		text-decoration: underline;
+		color: var(--text);
+		opacity: 0.8;
+	}
+	.card {
+		background: var(--background-secondary);
+		border: 1px solid var(--background-active);
+		border-radius: 8px;
+		padding: 10px 12px;
+		margin: 10px 0;
+	}
+	.join,
+	.row {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.join label {
+		flex: 1 1 135px;
+	}
+	.row + .row {
+		margin-top: 6px;
+	}
+	.leave {
+		display: block;
+		margin-top: 14px;
+	}
+	.needs {
+		flex-basis: 100%;
+		margin: 0 0 6px;
+		font-size: 0.85rem;
+		font-weight: 700;
+		color: var(--table-text);
+	}
+	h3 {
+		margin: 7px 0 4px;
+		font-size: 1rem;
+	}
+	small,
+	.muted {
+		color: var(--text);
+		opacity: 0.75;
+	}
+	.error {
+		color: #ad2043;
+		font-weight: 700;
+	}
+	pre,
+	.target,
+	.block span {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	pre {
+		max-height: 235px;
+		overflow: auto;
+		padding: 8px;
+		border: 1px solid var(--background-active);
+	}
+	.note {
+		overflow-wrap: anywhere;
+		border-left: 2px solid var(--background-active);
+		padding-left: 8px;
+		margin: 7px 0;
+	}
+	.note strong {
+		font-size: 0.75rem;
+	}
+	.chip {
+		font-size: 0.72rem;
+		padding: 1px 5px;
+		border-radius: 6px;
+		border: 1px solid var(--background-active);
+	}
+	.gap {
+		color: #7d440d;
+		background: #ffebca;
+	}
+	.block {
+		padding: 6px;
+		background: var(--background);
+		border-radius: 5px;
+	}
+	summary {
+		cursor: pointer;
+	}
+	code {
+		overflow-wrap: anywhere;
+	}
+	.codes {
+		flex-wrap: nowrap;
+		font-size: 0.86rem;
+	}
+	.codes strong {
+		flex: none;
+	}
+	.codes code {
+		flex: 1;
+		min-width: 0;
+		font-size: 0.8rem;
+	}
+	.codes button {
+		flex: none;
+	}
+	@media (max-width: 700px) {
+		/* Bottom sheet with the tabs under the thumb. */
+		dialog {
+			width: 100vw;
+			max-width: 100vw;
+			height: 92dvh;
+			max-height: 92dvh;
+			margin: auto 0 0;
+			border-radius: 12px 12px 0 0;
+			border-bottom: 0;
+		}
+		dialog[open] {
+			display: flex;
+			flex-direction: column;
+			animation: rise var(--transition-speed) ease-out;
+		}
+		header {
+			padding: 12px 14px 8px;
+		}
+		.body {
+			order: 2;
+			flex: 1;
+			min-height: 0;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+			padding: 4px 14px 16px;
+		}
+		nav {
+			order: 3;
+			flex-wrap: nowrap;
+			padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+			border-top: 1px solid var(--background-active);
+			border-bottom: 0;
+		}
+		nav button {
+			flex: 1;
+			min-height: 52px;
+			font-size: 0.86rem;
+			line-height: 1.2;
+		}
+		button {
+			min-height: 46px;
+			padding: 10px 14px;
+		}
+		header button {
+			min-height: 44px;
+		}
+		.primary {
+			width: 100%;
+		}
+		input:not([type='checkbox']),
+		textarea {
+			font-size: 16px;
+			min-height: 46px;
+		}
+		input[type='checkbox'] {
+			width: 22px;
+			height: 22px;
+		}
+		.check {
+			min-height: 44px;
+			align-items: center;
+		}
+		summary {
+			min-height: 44px;
+			display: flex;
+			align-items: center;
+		}
+		.join label {
+			flex-basis: 100%;
+		}
+		.dropzone {
+			min-height: 128px;
+			padding: 12px;
+		}
+		.swap {
+			min-height: 44px;
+			margin-bottom: 0;
+		}
+	}
+	@keyframes rise {
+		from {
+			transform: translateY(40px);
+			opacity: 0;
+		}
+		to {
+			transform: none;
+			opacity: 1;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		dialog[open] {
+			animation: none;
+		}
+	}
 </style>

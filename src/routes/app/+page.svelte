@@ -1,6 +1,15 @@
 <script lang="ts">
 	let online = true;
-	import { keepOpenWork, restoreOpenWork, storageWarning, unsetFlowKey, saveOpenWork, openKey, refreshSaved, importFlow } from '$lib/models/autoSave';
+	import {
+		keepOpenWork,
+		restoreOpenWork,
+		storageWarning,
+		unsetFlowKey,
+		saveOpenWork,
+		openKey,
+		refreshSaved,
+		importFlow
+	} from '$lib/models/autoSave';
 	import { openFolder, fileFlow, renameFlow, refreshLibrary } from '$lib/models/library';
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
 	import Flow from '$lib/components/Flow.svelte';
@@ -21,7 +30,14 @@
 	import { openPopup, openTopPopup } from '$lib/models/popup';
 	import type { FlowId, Nodes } from '$lib/models/node';
 	import { onDestroy, onMount, tick } from 'svelte';
-	import { activeMouse, analyticRequest, flowsChange, nodes, pendingAction, sideDocText } from '$lib/models/store';
+	import {
+		activeMouse,
+		analyticRequest,
+		flowsChange,
+		nodes,
+		pendingAction,
+		sideDocText
+	} from '$lib/models/store';
 	import { createKeyDownHandler } from '$lib/models/key';
 	import Prelude from '$lib/components/Prelude.svelte';
 	import { loadNodes, importSettingsJson, downloadJson } from '$lib/models/file';
@@ -45,7 +61,15 @@
 	import { presenting, present } from '$lib/models/present';
 	import { startBackup, backupStatus, resumeBackup, restoreEverything } from '$lib/models/backup';
 	import PartnerSwitch from '$lib/components/PartnerSwitch.svelte';
-	import { partners, viewing, partnerKey, outbox, previewEdits, sendEdit, type Edit } from '$lib/models/partnerView';
+	import {
+		partners,
+		viewing,
+		partnerKey,
+		outbox,
+		previewEdits,
+		sendEdit,
+		type Edit
+	} from '$lib/models/partnerView';
 
 	let roundDesk: RoundDesk;
 	// The round desk is half of the app's own code. The board paints first and it follows right behind.
@@ -56,7 +80,8 @@
 		void loadDesk();
 	});
 	async function openDesk() {
-		if (!roundDesk && !(await loadDesk())) return window.alert("Couldn't load the Round Table panel. Reload the page and try again.");
+		if (!roundDesk && !(await loadDesk()))
+			return window.alert("Couldn't load the Round Table panel. Reload the page and try again.");
 		await tick();
 		roundDesk.open();
 	}
@@ -65,7 +90,9 @@
 	// Their flow as it will look once my waiting changes reach their device.
 	$: waiting = [
 		...(watching?.edits ?? []),
-		...$outbox.filter((o) => o.to === watching?.id && !watching?.edits?.some((e) => e.oid === o.edit.oid)).map((o) => o.edit)
+		...$outbox
+			.filter((o) => o.to === watching?.id && !watching?.edits?.some((e) => e.oid === o.edit.oid))
+			.map((o) => o.edit)
 	] as Edit[];
 	$: theirs = watching?.boards?.map((b) => previewEdits(b, waiting)) ?? null;
 	$: theirBoard = theirs?.[Math.min(partnerTab, theirs.length - 1)];
@@ -106,7 +133,10 @@
 		window.addEventListener('pagehide', keep);
 		void startBackup();
 		// leaving full screen with Esc or the green button also ends presenting
-		document.addEventListener('fullscreenchange', () => !document.fullscreenElement && present(false));
+		document.addEventListener(
+			'fullscreenchange',
+			() => !document.fullscreenElement && present(false)
+		);
 		document.addEventListener('visibilitychange', () => document.hidden && keep());
 
 		// changes you made may not be saved
@@ -186,11 +216,15 @@
 		// An untouched flow goes quietly; anything written in it asks first.
 		const written = (at: string): boolean => {
 			const node = $nodes[at as FlowId];
-			return Boolean(node && (('content' in node.value && node.value.content.trim()) || node.children.some(written)));
+			return Boolean(
+				node &&
+					(('content' in node.value && node.value.content.trim()) || node.children.some(written))
+			);
 		};
 		const hasWork = written(id);
 		const title = ($nodes[id]?.value.content ?? '').trim().slice(0, 40);
-		if (hasWork && !confirm(`Delete ${title ? `"${title}"` : 'this flow'} and everything in it?`)) return;
+		if (hasWork && !confirm(`Delete ${title ? `"${title}"` : 'this flow'} and everything in it?`))
+			return;
 
 		blurFlow();
 
@@ -326,10 +360,8 @@
 				resolvePendingAction($nodes);
 				downloadJson($nodes, $sideDocText);
 			};
-		else if (command && e.code === 'KeyK')
-			run = () => (switching = !switching);
-		else if (command && e.code === 'KeyO')
-			run = () => document.getElementById('uploadId')?.click();
+		else if (command && e.code === 'KeyK') run = () => (switching = !switching);
+		else if (command && e.code === 'KeyO') run = () => document.getElementById('uploadId')?.click();
 		else if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyP')
 			run = () => present(!$presenting);
 		else if ((command && e.code === 'Slash') || (e.key === '?' && !typing))
@@ -344,7 +376,6 @@
 		return true;
 	}
 
-	// While a file hangs over the window, say what letting go will do.
 	let dropping = false;
 	let dropTimer: ReturnType<typeof setTimeout>;
 	function fileOver(e: DragEvent) {
@@ -409,7 +440,6 @@
 		e.preventDefault();
 	}
 
-	// Several files at once go straight into the folder on screen.
 	async function uploadMany(files: File[]) {
 		let added = 0;
 		for (const file of files) {
@@ -423,17 +453,18 @@
 					const key = importFlow(text);
 					if (!key) continue;
 					if ($openFolder) fileFlow(key, $openFolder);
-					const name = typeof data.name === 'string' ? data.name : file.name.replace(/\.json$/i, '');
+					const name =
+						typeof data.name === 'string' ? data.name : file.name.replace(/\.json$/i, '');
 					if (name !== 'flow') renameFlow(key, name.slice(0, 80));
 					added++;
 				}
-			} catch {
-				// not a flow: counted as skipped
-			}
+			} catch {}
 		}
 		const skipped = files.length - added;
 		openTopPopup(Message, 'File Message', {
-			message: `Added ${added} flow${added === 1 ? '' : 's'}${skipped > 0 ? `, skipped ${skipped} that didn't read as flows` : ''}.`
+			message: `Added ${added} flow${added === 1 ? '' : 's'}${
+				skipped > 0 ? `, skipped ${skipped} that didn't read as flows` : ''
+			}.`
 		});
 	}
 
@@ -474,7 +505,10 @@
 			reject();
 		}
 		if (loaded != null) {
-			if (!unsavedChanges || confirm('Open this file? What you have open now moves to saved flows.')) {
+			if (
+				!unsavedChanges ||
+				confirm('Open this file? What you have open now moves to saved flows.')
+			) {
 				// save what's open first, so the file gets its own saved flow
 				resolvePendingAction($nodes);
 				// never swap away from work the browser couldn't save
@@ -486,7 +520,6 @@
 				replaceNodes(loaded.nodes);
 				$selectedFlowId = $nodes.root.children[0] ?? null;
 				flowsChange();
-				// filed in the folder that's on screen
 				if (saveOpenWork()) {
 					const key = openKey();
 					if (key && $openFolder) fileFlow(key, $openFolder);
@@ -497,7 +530,6 @@
 	}
 
 	let switchSpeakers = false;
-	// picks belong to the flow on screen
 	$: $selectedFlowId, $viewing, clearPicked();
 
 	// Custom scrollbar/overflow logic
@@ -532,7 +564,13 @@
 	// add capitalization
 </script>
 
-<svelte:window bind:online on:storage={() => { refreshSaved(); refreshLibrary(); }} />
+<svelte:window
+	bind:online
+	on:storage={() => {
+		refreshSaved();
+		refreshLibrary();
+	}}
+/>
 
 <svelte:body
 	on:keydown={handleKeydown}
@@ -549,22 +587,30 @@
 	{#if $storageWarning}
 		<div class="storage-warning" role="alert">
 			<span>{$storageWarning}</span>
-			<button type="button" aria-label="Dismiss warning" on:click={() => storageWarning.set('')}>&times;</button>
+			<button type="button" aria-label="Dismiss warning" on:click={() => storageWarning.set('')}
+				>&times;</button
+			>
 		</div>
 	{/if}
 	{#if $backupStatus.state === 'paused' || $backupStatus.state === 'error'}
 		<div class="backup-note" role="status">
 			<span>Folder backup {$backupStatus.state === 'paused' ? 'is paused' : 'could not save'}</span>
 			<button type="button" on:click={resumeBackup}>Resume</button>
-			<button type="button" aria-label="Dismiss" on:click={() => backupStatus.set({ state: 'off' })}>&times;</button>
+			<button type="button" aria-label="Dismiss" on:click={() => backupStatus.set({ state: 'off' })}
+				>&times;</button
+			>
 		</div>
 	{/if}
 	{#if $presenting}
-		<button type="button" class="stop-presenting" on:click={() => present(false)}>Exit presentation (Esc)</button>
+		<button type="button" class="stop-presenting" on:click={() => present(false)}
+			>Exit presentation (Esc)</button
+		>
 	{/if}
 	{#if $selectedFlowId && !$viewing}<SelectionBar flowId={$selectedFlowId} />{/if}
 	{#if dropping}
-		<div class="drop-hint"><div><strong>Drop to open</strong><span>A saved flow (.json) from Round Table</span></div></div>
+		<div class="drop-hint">
+			<div><strong>Drop to open</strong><span>A saved flow (.json) from Round Table</span></div>
+		</div>
 	{/if}
 	{#if deleted}
 		<div class="undo-toast" role="status">
@@ -608,26 +654,42 @@
 				/>
 			</div>
 			<div class="tools">
-				<button class="round-desk" type="button" on:click={openDesk} aria-label="Round Table"><span>Round Table</span><img src="{base}/favicon.png?v=3" alt="" width="34" height="34" /></button>
+				<button class="round-desk" type="button" on:click={openDesk} aria-label="Round Table"
+					><span>Round Table</span><img
+						src="{base}/favicon.png?v=3"
+						alt=""
+						width="34"
+						height="34"
+					/></button
+				>
 				<VibePicker />
 			</div>
-			<button class="home" type="button" aria-label="Home" class:current={atHome} on:click={goHome}><Icon name="home" /><span>Home</span></button>
+			<button class="home" type="button" aria-label="Home" class:current={atHome} on:click={goHome}
+				><Icon name="home" /><span>Home</span></button
+			>
 			<PartnerSwitch />
 			<div class="tabs" class:customScrollbar={settings.data.customScrollbar.value}>
 				<div class="tabScroll">
 					{#if $viewing}
 						{#each theirs ?? [] as board, i}
-							<button type="button" class="their-tab" class:invert={board.invert} aria-pressed={board === theirBoard} on:click={() => (partnerTab = i)}>{board.title || (board.invert ? 'Neg' : 'Aff')}</button>
+							<button
+								type="button"
+								class="their-tab"
+								class:invert={board.invert}
+								aria-pressed={board === theirBoard}
+								on:click={() => (partnerTab = i)}
+								>{board.title || (board.invert ? 'Neg' : 'Aff')}</button
+							>
 						{/each}
 					{:else}
-					<SortableList list={$nodes.root.children} on:sort={handleSort} let:index>
-						<Tab
-							on:click={() => clickTab($nodes.root.children[index])}
-							flowId={$nodes.root.children[index]}
-							selected={$selectedFlowId == $nodes.root.children[index]}
-						/>
-					</SortableList>
-					<AddTab {addFlow} bind:switchSpeakers />
+						<SortableList list={$nodes.root.children} on:sort={handleSort} let:index>
+							<Tab
+								on:click={() => clickTab($nodes.root.children[index])}
+								flowId={$nodes.root.children[index]}
+								selected={$selectedFlowId == $nodes.root.children[index]}
+							/>
+						</SortableList>
+						<AddTab {addFlow} bind:switchSpeakers />
 					{/if}
 				</div>
 			</div>
@@ -638,12 +700,24 @@
 		{#if $viewing}
 			<div class="title their-title">
 				<div class="their-name">
-					<strong>{theirBoard ? theirBoard.title || (theirBoard.invert ? 'Neg' : 'Aff') : 'No flows yet'}</strong>
-					<span>{#if waiting.length}<TableMark spin size={14} />{/if} {$viewing.name}'s flow{waiting.length ? `, ${waiting.length} change${waiting.length === 1 ? '' : 's'} sending` : ', you can edit'}</span>
+					<strong
+						>{theirBoard
+							? theirBoard.title || (theirBoard.invert ? 'Neg' : 'Aff')
+							: 'No flows yet'}</strong
+					>
+					<span
+						>{#if waiting.length}<TableMark spin size={14} />{/if}
+						{$viewing.name}'s flow{waiting.length
+							? `, ${waiting.length} change${waiting.length === 1 ? '' : 's'} sending`
+							: ', you can edit'}</span
+					>
 				</div>
 			</div>
 			<div class="flow" class:customScrollbar={settings.data.customScrollbar.value}>
-				{#if theirBoard && watching?.id}{#key `${watching.id}/${theirBoard.id}`}<PartnerBoard board={theirBoard} to={watching.id} />{/key}{/if}
+				{#if theirBoard && watching?.id}{#key `${watching.id}/${theirBoard.id}`}<PartnerBoard
+							board={theirBoard}
+							to={watching.id}
+						/>{/key}{/if}
 			</div>
 		{:else if !atHome}
 			{#if $selectedFlowId != null && $nodes[$selectedFlowId]}
@@ -680,13 +754,60 @@
 {#if Desk}<svelte:component this={Desk} bind:this={roundDesk} />{/if}
 
 <style>
-	.tools { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:2px 0 8px; }
-	.home { flex:none; display:flex; align-items:center; gap:8px; width:100%; min-height:30px; margin:0 0 8px; padding:4px 10px; font-size:0.85rem; font-weight:600; background:var(--background-indent); color:var(--text); border:1px solid transparent; border-radius:var(--border-radius); cursor:pointer; }
-	.home:hover, .home:focus-visible, .home.current { border-color:var(--table-text); }
-	.home :global(svg) { flex:none; margin:0; }
-	.round-desk { flex:none; height:30px; padding:0 12px; font-size:0.82rem; font-weight:600; white-space:nowrap; background:var(--brand); color:white; border:0; border-radius:var(--border-radius); cursor:pointer; }
-	.round-desk:hover, .round-desk:focus-visible { outline:2px solid var(--table-text); outline-offset:1px; }
-	.round-desk img { display:none; }
+	.tools {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px;
+		margin: 2px 0 8px;
+	}
+	.home {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		min-height: 30px;
+		margin: 0 0 8px;
+		padding: 4px 10px;
+		font-size: 0.85rem;
+		font-weight: 600;
+		background: var(--background-indent);
+		color: var(--text);
+		border: 1px solid transparent;
+		border-radius: var(--border-radius);
+		cursor: pointer;
+	}
+	.home:hover,
+	.home:focus-visible,
+	.home.current {
+		border-color: var(--table-text);
+	}
+	.home :global(svg) {
+		flex: none;
+		margin: 0;
+	}
+	.round-desk {
+		flex: none;
+		height: 30px;
+		padding: 0 12px;
+		font-size: 0.82rem;
+		font-weight: 600;
+		white-space: nowrap;
+		background: var(--brand);
+		color: white;
+		border: 0;
+		border-radius: var(--border-radius);
+		cursor: pointer;
+	}
+	.round-desk:hover,
+	.round-desk:focus-visible {
+		outline: 2px solid var(--table-text);
+		outline-offset: 1px;
+	}
+	.round-desk img {
+		display: none;
+	}
 	:global(body.app) {
 		overflow-x: auto;
 		overflow-y: clip;
@@ -743,14 +864,56 @@
 		padding-bottom: calc(var(--view-height) * 0.6);
 	}
 
-	.their-title { grid-column: 2 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; padding: 0 var(--padding); min-width: 0; }
-	.their-name { display: flex; flex-direction: column; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-	.their-name span { font-size: 0.75rem; opacity: 0.7; }
-	.their-tab { min-height: 34px; border: 1px solid var(--background-active); border-radius: var(--border-radius); background: var(--background-indent); color: var(--text); cursor: pointer; padding: 5px 10px; white-space: nowrap; }
-	.their-tab { display: block; width: 100%; text-align: left; margin-bottom: 4px; color: var(--text-accent); background: transparent; border-color: transparent; }
-	.their-tab.invert { color: var(--text-accent-secondary); }
-	.their-tab[aria-pressed='true'] { background: var(--background-accent-indent); }
-	.their-tab.invert[aria-pressed='true'] { background: var(--background-accent-secondary-indent); }
+	.their-title {
+		grid-column: 2 / -1;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		box-sizing: border-box;
+		padding: 0 var(--padding);
+		min-width: 0;
+	}
+	.their-name {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.their-name span {
+		font-size: 0.75rem;
+		opacity: 0.7;
+	}
+	.their-tab {
+		min-height: 34px;
+		border: 1px solid var(--background-active);
+		border-radius: var(--border-radius);
+		background: var(--background-indent);
+		color: var(--text);
+		cursor: pointer;
+		padding: 5px 10px;
+		white-space: nowrap;
+	}
+	.their-tab {
+		display: block;
+		width: 100%;
+		text-align: left;
+		margin-bottom: 4px;
+		color: var(--text-accent);
+		background: transparent;
+		border-color: transparent;
+	}
+	.their-tab.invert {
+		color: var(--text-accent-secondary);
+	}
+	.their-tab[aria-pressed='true'] {
+		background: var(--background-accent-indent);
+	}
+	.their-tab.invert[aria-pressed='true'] {
+		background: var(--background-accent-secondary-indent);
+	}
 	.title {
 		background: var(--background);
 		border-radius: var(--border-radius);
@@ -798,7 +961,10 @@
 			grid-template-areas: 'sidebar' 'title' 'box-control' 'flow' 'side-doc';
 			grid-template-rows: auto auto auto minmax(0, 1fr) 35dvh;
 		}
-		.flow, .prelude { min-height: 0; }
+		.flow,
+		.prelude {
+			min-height: 0;
+		}
 		.sidebar {
 			height: auto;
 			display: grid;
@@ -806,44 +972,158 @@
 			gap: 4px 8px;
 			align-items: center;
 		}
-		.home { grid-column: 1; grid-row: 2; justify-content: center; width: 34px; min-height: 34px; margin: 0; padding: 0; }
-		.home span { display: none; }
-		.header { grid-column: 1 / 3; grid-row: 1; padding: 0; min-width: 0; }
-		.tools { grid-column: 3; grid-row: 1; margin: 0; flex-wrap: nowrap; }
+		.home {
+			grid-column: 1;
+			grid-row: 2;
+			justify-content: center;
+			width: 34px;
+			min-height: 34px;
+			margin: 0;
+			padding: 0;
+		}
+		.home span {
+			display: none;
+		}
+		.header {
+			grid-column: 1 / 3;
+			grid-row: 1;
+			padding: 0;
+			min-width: 0;
+		}
+		.tools {
+			grid-column: 3;
+			grid-row: 1;
+			margin: 0;
+			flex-wrap: nowrap;
+		}
 		/* Phones get the logo instead of the words, in the top right corner. */
-		.round-desk { order: 1; display: grid; place-items: center; width: 32px; height: 32px; min-width: 0; min-height: 0; margin-left: -4px; padding: 0; background: transparent; border-radius: 50%; }
-		.round-desk span { display: none; }
-		.round-desk img { display: block; width: 18px; height: 18px; }
-		.tabs { grid-column: 2 / -1; grid-row: 2; height: auto; overflow-x: auto; overflow-y: hidden; }
-		.tabScroll { display: flex; align-items: center; gap: 8px; padding: 0; width: max-content; }
-		.tabScroll :global(ul) { display: flex; gap: 6px; height: auto !important; }
-		.tabScroll :global(.addTab), .tabScroll :global(.buttons) { display: flex; flex-direction: row; flex-wrap: nowrap; }
+		.round-desk {
+			order: 1;
+			display: grid;
+			place-items: center;
+			width: 32px;
+			height: 32px;
+			min-width: 0;
+			min-height: 0;
+			margin-left: -4px;
+			padding: 0;
+			background: transparent;
+			border-radius: 50%;
+		}
+		.round-desk span {
+			display: none;
+		}
+		.round-desk img {
+			display: block;
+			width: 18px;
+			height: 18px;
+		}
+		.tabs {
+			grid-column: 2 / -1;
+			grid-row: 2;
+			height: auto;
+			overflow-x: auto;
+			overflow-y: hidden;
+		}
+		.tabScroll {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 0;
+			width: max-content;
+		}
+		.tabScroll :global(ul) {
+			display: flex;
+			gap: 6px;
+			height: auto !important;
+		}
+		.tabScroll :global(.addTab),
+		.tabScroll :global(.buttons) {
+			display: flex;
+			flex-direction: row;
+			flex-wrap: nowrap;
+		}
 		/* the clock sits up top, so the tabs get a whole row and the board gets the rest */
-		.sidebar { grid-template-columns: auto minmax(0, 1fr) auto auto; }
-		.header { grid-column: 1 / 3; grid-row: 1; }
-		.timer { grid-column: 3; grid-row: 1; min-width: 0; }
-		.tools { grid-column: 4; grid-row: 1; }
-		.tabs { grid-column: 2 / -1; }
+		.sidebar {
+			grid-template-columns: auto minmax(0, 1fr) auto auto;
+		}
+		.header {
+			grid-column: 1 / 3;
+			grid-row: 1;
+		}
+		.timer {
+			grid-column: 3;
+			grid-row: 1;
+			min-width: 0;
+		}
+		.tools {
+			grid-column: 4;
+			grid-row: 1;
+		}
+		.tabs {
+			grid-column: 2 / -1;
+		}
 		/* whole selectors are global: the style compiler mangles :has() otherwise */
 		/* tighter buttons, so the menu, clock and theme all fit on one line */
-		:global(.grid .sidebar > .header .showButtons) { gap: 2px; }
-		:global(.grid .sidebar > .header button), :global(.grid .sidebar > .timer:not(:has(.timer)) .buttons > button) { width: 40px; min-width: 40px; padding-left: 0; padding-right: 0; justify-content: center; }
+		:global(.grid .sidebar > .header .showButtons) {
+			gap: 2px;
+		}
+		:global(.grid .sidebar > .header button),
+		:global(.grid .sidebar > .timer:not(:has(.timer)) .buttons > button) {
+			width: 40px;
+			min-width: 40px;
+			padding-left: 0;
+			padding-right: 0;
+			justify-content: center;
+		}
 		/* an open or running clock needs a row of its own */
-		:global(.grid .sidebar > .timer:has(.timer)), :global(.grid .sidebar > .timer:has(.mini button)) { grid-column: 1 / -1; grid-row: 3; }
+		:global(.grid .sidebar > .timer:has(.timer)),
+		:global(.grid .sidebar > .timer:has(.mini button)) {
+			grid-column: 1 / -1;
+			grid-row: 3;
+		}
 		/* the flow library has its own buttons: no tabs there */
-		:global(.grid.showPrelude:has(.library) .sidebar > :is(.home, .tabs, .sides)) { display: none; }
-		.their-tab { width: auto; margin: 0; }
-		.their-title { grid-column: auto; min-height: var(--title-height); }
-		.box-control { min-width: 0; overflow-x: auto; overflow-y: hidden; }
-		.box-control :global(.top) { width: max-content; }
-		.title, .flow { min-width: 0; }
-		.flow { height: 100%; }
-		.prelude { width: 100%; height: 100%; overflow: auto; }
-		.side-doc { width: 100%; height: 100%; }
+		:global(.grid.showPrelude:has(.library) .sidebar > :is(.home, .tabs, .sides)) {
+			display: none;
+		}
+		.their-tab {
+			width: auto;
+			margin: 0;
+		}
+		.their-title {
+			grid-column: auto;
+			min-height: var(--title-height);
+		}
+		.box-control {
+			min-width: 0;
+			overflow-x: auto;
+			overflow-y: hidden;
+		}
+		.box-control :global(.top) {
+			width: max-content;
+		}
+		.title,
+		.flow {
+			min-width: 0;
+		}
+		.flow {
+			height: 100%;
+		}
+		.prelude {
+			width: 100%;
+			height: 100%;
+			overflow: auto;
+		}
+		.side-doc {
+			width: 100%;
+			height: 100%;
+		}
 	}
 	/* the drive has its own new-flow buttons, so the sidebar's pair steps back on home */
 	@media (min-width: 701px) {
-		:global(.grid.showPrelude:has(.library) .sidebar .addTab:not(:has(.buttons > :nth-child(3)))) { display: none; }
+		:global(.grid.showPrelude:has(.library) .sidebar .addTab:not(:has(.buttons > :nth-child(3)))) {
+			display: none;
+		}
 	}
 	/* A phone on its side: the toolbar gets its own row under the title. */
 	@media (min-width: 701px) and (max-height: 500px) {
@@ -853,13 +1133,38 @@
 			grid-template-columns: 208px minmax(0, 1fr);
 			grid-template-rows: auto auto minmax(0, 1fr);
 		}
-		.grid.showPrelude { grid-template-areas: 'sidebar prelude'; grid-template-rows: minmax(0, 1fr); }
-		.sidebar { height: 100%; min-height: 0; overflow-y: auto; grid-row: 1 / -1; }
-		.tabs { height: auto; min-height: 0; flex: 1; }
-		.title, .box-control, .flow { min-width: 0; }
-		.box-control { overflow-x: auto; }
-		.flow { height: 100%; min-height: 0; }
-		.prelude { width: 100%; height: 100%; overflow: auto; }
+		.grid.showPrelude {
+			grid-template-areas: 'sidebar prelude';
+			grid-template-rows: minmax(0, 1fr);
+		}
+		.sidebar {
+			height: 100%;
+			min-height: 0;
+			overflow-y: auto;
+			grid-row: 1 / -1;
+		}
+		.tabs {
+			height: auto;
+			min-height: 0;
+			flex: 1;
+		}
+		.title,
+		.box-control,
+		.flow {
+			min-width: 0;
+		}
+		.box-control {
+			overflow-x: auto;
+		}
+		.flow {
+			height: 100%;
+			min-height: 0;
+		}
+		.prelude {
+			width: 100%;
+			height: 100%;
+			overflow: auto;
+		}
 	}
 	.side-doc {
 		position: relative;
@@ -867,21 +1172,161 @@
 		height: var(--main-height);
 		grid-area: side-doc;
 	}
-	.backup-note { position: fixed; right: 16px; bottom: 16px; z-index: 29; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; background: var(--background); color: var(--text); border: 1px solid var(--background-active); border-radius: 10px; font-size: 0.85rem; }
-	.backup-note button { min-height: 32px; min-width: 32px; border: 0; border-radius: 8px; background: var(--background-indent); color: var(--text); cursor: pointer; }
-	.stop-presenting { position: fixed; right: 12px; bottom: 12px; z-index: 29; padding: 6px 12px; border: 1px solid var(--background-active); border-radius: 8px; background: var(--background); color: var(--text); opacity: 0.5; cursor: pointer; }
-	.stop-presenting:hover, .stop-presenting:focus-visible { opacity: 1; }
+	.backup-note {
+		position: fixed;
+		right: 16px;
+		bottom: 16px;
+		z-index: 29;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 8px 8px 14px;
+		background: var(--background);
+		color: var(--text);
+		border: 1px solid var(--background-active);
+		border-radius: 10px;
+		font-size: 0.85rem;
+	}
+	.backup-note button {
+		min-height: 32px;
+		min-width: 32px;
+		border: 0;
+		border-radius: 8px;
+		background: var(--background-indent);
+		color: var(--text);
+		cursor: pointer;
+	}
+	.stop-presenting {
+		position: fixed;
+		right: 12px;
+		bottom: 12px;
+		z-index: 29;
+		padding: 6px 12px;
+		border: 1px solid var(--background-active);
+		border-radius: 8px;
+		background: var(--background);
+		color: var(--text);
+		opacity: 0.5;
+		cursor: pointer;
+	}
+	.stop-presenting:hover,
+	.stop-presenting:focus-visible {
+		opacity: 1;
+	}
 	/* Just the flow, big enough to read across a room. */
-	.presenting .grid { grid-template-areas: 'title' 'flow'; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-	.presenting .sidebar, .presenting .box-control, .presenting .side-doc { display: none; }
-	.presenting .title, .presenting .their-title { grid-column: 1; }
-	.presenting .flow { zoom: 1.35; --view-height: calc((100dvh - var(--title-height) - var(--gap) - var(--main-margin) * 2) / 1.35); }
-	.drop-hint { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgba(10, 10, 16, 0.6); pointer-events: none; }
-	.drop-hint div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; border: 3px dashed var(--brand); border-radius: 16px; color: white; }
-	.drop-hint strong { font-size: 1.6rem; }
-	.undo-toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; background: var(--background); color: var(--text); border: 1px solid var(--background-active); border-radius: 10px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3); white-space: nowrap; }
-	.undo-toast button { min-height: 44px; min-width: 44px; border: 0; border-radius: 8px; background: var(--background-indent); color: var(--text); font-weight: 700; cursor: pointer; }
-	.offline-note { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 20; width: max-content; max-width: calc(100% - 140px); padding: 6px 14px; background: var(--background); color: var(--text); border: 2px solid #c2571a; border-radius: 999px; font-size: 0.8rem; text-align: center; pointer-events: none; }
-	.storage-warning { position: fixed; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); margin: 0 auto; max-width: 520px; z-index: 31; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; background: var(--background); color: var(--text); border: 2px solid #c2571a; border-radius: 10px; }
-	.storage-warning button { min-height: 44px; min-width: 44px; border: 0; background: none; color: var(--text); font-size: 1.3rem; cursor: pointer; }
+	.presenting .grid {
+		grid-template-areas: 'title' 'flow';
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr);
+	}
+	.presenting .sidebar,
+	.presenting .box-control,
+	.presenting .side-doc {
+		display: none;
+	}
+	.presenting .title,
+	.presenting .their-title {
+		grid-column: 1;
+	}
+	.presenting .flow {
+		zoom: 1.35;
+		--view-height: calc(
+			(100dvh - var(--title-height) - var(--gap) - var(--main-margin) * 2) / 1.35
+		);
+	}
+	.drop-hint {
+		position: fixed;
+		inset: 0;
+		z-index: 40;
+		display: grid;
+		place-items: center;
+		padding: 16px;
+		background: rgba(10, 10, 16, 0.6);
+		pointer-events: none;
+	}
+	.drop-hint div {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		width: 100%;
+		height: 100%;
+		border: 3px dashed var(--brand);
+		border-radius: 16px;
+		color: white;
+	}
+	.drop-hint strong {
+		font-size: 1.6rem;
+	}
+	.undo-toast {
+		position: fixed;
+		left: 50%;
+		bottom: calc(16px + env(safe-area-inset-bottom));
+		transform: translateX(-50%);
+		z-index: 30;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 8px 8px 14px;
+		background: var(--background);
+		color: var(--text);
+		border: 1px solid var(--background-active);
+		border-radius: 10px;
+		box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
+		white-space: nowrap;
+	}
+	.undo-toast button {
+		min-height: 44px;
+		min-width: 44px;
+		border: 0;
+		border-radius: 8px;
+		background: var(--background-indent);
+		color: var(--text);
+		font-weight: 700;
+		cursor: pointer;
+	}
+	.offline-note {
+		position: fixed;
+		left: 50%;
+		transform: translateX(-50%);
+		bottom: calc(10px + env(safe-area-inset-bottom));
+		z-index: 20;
+		width: max-content;
+		max-width: calc(100% - 140px);
+		padding: 6px 14px;
+		background: var(--background);
+		color: var(--text);
+		border: 2px solid #c2571a;
+		border-radius: 999px;
+		font-size: 0.8rem;
+		text-align: center;
+		pointer-events: none;
+	}
+	.storage-warning {
+		position: fixed;
+		left: 12px;
+		right: 12px;
+		top: calc(12px + env(safe-area-inset-top));
+		margin: 0 auto;
+		max-width: 520px;
+		z-index: 31;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 8px 8px 14px;
+		background: var(--background);
+		color: var(--text);
+		border: 2px solid #c2571a;
+		border-radius: 10px;
+	}
+	.storage-warning button {
+		min-height: 44px;
+		min-width: 44px;
+		border: 0;
+		background: none;
+		color: var(--text);
+		font-size: 1.3rem;
+		cursor: pointer;
+	}
 </style>

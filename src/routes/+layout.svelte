@@ -19,7 +19,6 @@
 	import Message from '$lib/components/Message.svelte';
 	import Popup from '$lib/components/Popup.svelte';
 
-
 	const colorThemeMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
 	if (colorThemeMediaQuery.matches) {
 		document.body.classList.add('dark');
@@ -32,7 +31,10 @@
 		document
 			.querySelector('meta[name="theme-color"]')
 			?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
-	new MutationObserver(paintBar).observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
+	new MutationObserver(paintBar).observe(document.body, {
+		attributes: true,
+		attributeFilter: ['class', 'style']
+	});
 	onMount(paintBar);
 	function updateColorTheme() {
 		if (settings.data.colorTheme.value == 0) {

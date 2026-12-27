@@ -11,7 +11,6 @@
 
 	export let flowId: FlowId;
 
-	// Delete key works on the picks too
 	function keys(e: KeyboardEvent) {
 		if (!$picked.size || (e.key !== 'Delete' && e.key !== 'Backspace')) return;
 		if (e.target instanceof HTMLElement && e.target.closest('input, textarea, dialog')) return;

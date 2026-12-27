@@ -98,14 +98,12 @@
 			}
 			if (clock.state === ringing) stillRinging = true;
 		}
-		// pausing or resetting the finished clock shuts it up
 		if (ringing && !stillRinging) {
 			ringing = null;
 			stopBeeping();
 		}
 		ticking = next;
 		popped?.update(snapshot());
-		// a running clock also shows on the browser tab
 		const soonest = next[next.length - 1];
 		if (soonest) {
 			document.title = `${show(soonest.left)} ${soonest.label} - Round Table`;
@@ -133,8 +131,12 @@
 			return [{ key, label, running, time: show(left) }];
 		});
 	}
-	// the same buttons as Alt+S, A, N and X
-	const codes: { [key: string]: string } = { speech: 'KeyS', prep: 'KeyA', prep2: 'KeyN', next: 'KeyX' };
+	const codes: { [key: string]: string } = {
+		speech: 'KeyS',
+		prep: 'KeyA',
+		prep2: 'KeyN',
+		next: 'KeyX'
+	};
 	async function popOut() {
 		popped?.close();
 		popped = await openTimerWindow(

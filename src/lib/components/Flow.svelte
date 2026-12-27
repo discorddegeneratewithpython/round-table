@@ -30,7 +30,12 @@
 
 	// Untouched column widths stretch to use a wide screen. Anyone who set their own keeps it.
 	let autoWidth = settings.data.columnWidth.value === settings.data.columnWidth.auto;
-	onDestroy(settings.subscribe(['columnWidth'], () => (autoWidth = settings.data.columnWidth.value === settings.data.columnWidth.auto)));
+	onDestroy(
+		settings.subscribe(
+			['columnWidth'],
+			() => (autoWidth = settings.data.columnWidth.value === settings.data.columnWidth.auto)
+		)
+	);
 	$: stretch = autoWidth && !mine.some(Boolean);
 	let top: HTMLElement;
 	onMount(() => {
@@ -90,7 +95,13 @@
 	}
 </script>
 
-<div class="top" bind:this={top} class:stretch class:invert={flow.invert} style={`--column-count: ${flow.columns.length}; ${vars} --total: calc(${total});`}>
+<div
+	class="top"
+	bind:this={top}
+	class:stretch
+	class:invert={flow.invert}
+	style={`--column-count: ${flow.columns.length}; ${vars} --total: calc(${total});`}
+>
 	<div class="viewer">
 		<div
 			class="content"
@@ -103,8 +114,12 @@
 		<div class="headers">
 			{#each flow.columns as column, index}
 				<div
-					style={`--speech-hue:var(--${!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'}-hue); --column-width: var(--w${index}, var(--base-width))`}
-					class={`header speech-header palette-${!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'}`}
+					style={`--speech-hue:var(--${
+						!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'
+					}-hue); --column-width: var(--w${index}, var(--base-width))`}
+					class={`header speech-header palette-${
+						!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'
+					}`}
 				>
 					<Header {column} on:focusFlow addEmpty={() => addEmpty(index)} />
 					<!-- svelte-ignore a11y-no-static-element-interactions -->
@@ -120,8 +135,12 @@
 		<div class="columns">
 			{#each flow.columns as col, index}
 				<div
-					style={`--speech-hue:var(--${!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'}-hue); --column-width: var(--w${index}, var(--base-width))`}
-					class={`column speech-column palette-${!!(index % 2) == flow.invert ? 'plain' : 'plain-secondary'}`}
+					style={`--speech-hue:var(--${
+						!!(index % 2) == flow.invert ? 'accent' : 'accent-secondary'
+					}-hue); --column-width: var(--w${index}, var(--base-width))`}
+					class={`column speech-column palette-${
+						!!(index % 2) == flow.invert ? 'plain' : 'plain-secondary'
+					}`}
 				/>
 			{/each}
 		</div>

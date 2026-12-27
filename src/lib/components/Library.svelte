@@ -50,7 +50,6 @@
 		(typeof localStorage !== 'undefined' && localStorage.getItem(key)) || fallback;
 
 	let view: 'mine' | 'recent' | 'starred' | 'trash' = 'mine';
-	// whose version history is open
 	let history = '';
 	let versions: Version[] = [];
 	let search = '';
@@ -66,7 +65,6 @@
 			// a full browser only forgets the preference
 		}
 	}
-	// the card or folder whose options are open, its details, and the name being typed
 	let menu = '';
 	let details = '';
 	let naming = '';
@@ -91,22 +89,34 @@
 		let text = '';
 		try {
 			const data = JSON.parse(localStorage.getItem(key) || '{}');
-			const all = Object.values((data.nodes ?? data) as Record<string, { value?: { content?: unknown } }>);
-			text = all.map((n) => (typeof n?.value?.content === 'string' ? n.value.content : '')).filter(Boolean).join(' · ');
-		} catch {
-			// unreadable flows are still listed by name
-		}
+			const all = Object.values(
+				(data.nodes ?? data) as Record<string, { value?: { content?: unknown } }>
+			);
+			text = all
+				.map((n) => (typeof n?.value?.content === 'string' ? n.value.content : ''))
+				.filter(Boolean)
+				.join(' · ');
+		} catch {}
 		cache.set(key, { modified, text });
 		return text;
 	}
 	function excerpt(text: string, q: string) {
 		const at = text.toLowerCase().indexOf(q);
-		return at < 0 ? '' : (at > 30 ? '…' : '') + text.slice(Math.max(0, at - 30), at + q.length + 40);
+		return at < 0
+			? ''
+			: (at > 30 ? '…' : '') + text.slice(Math.max(0, at - 30), at + q.length + 40);
 	}
 	const since = (age: string) =>
-		age === 'all' ? 0 : age === 'today' ? new Date().setHours(0, 0, 0, 0) : Date.now() - (age === 'week' ? 7 : 30) * 864e5;
+		age === 'all'
+			? 0
+			: age === 'today'
+			? new Date().setHours(0, 0, 0, 0)
+			: Date.now() - (age === 'week' ? 7 : 30) * 864e5;
 
-	$: here = $openFolder && $library.folders[$openFolder] && !inTrash($library, $openFolder) ? $openFolder : null;
+	$: here =
+		$openFolder && $library.folders[$openFolder] && !inTrash($library, $openFolder)
+			? $openFolder
+			: null;
 	$: query = search.trim().toLowerCase();
 	$: searching = !!query || side !== 'all' || age !== 'all';
 	$: all = Object.entries($savedNodesDatas).map(([key, data]) => ({
@@ -118,11 +128,16 @@
 	}));
 	$: files = all
 		.filter((f) => {
-			if (view === 'trash') return !!$library.trash[f.key] && !inTrash($library, f.at) && f.name.toLowerCase().includes(query);
+			if (view === 'trash')
+				return (
+					!!$library.trash[f.key] &&
+					!inTrash($library, f.at) &&
+					f.name.toLowerCase().includes(query)
+				);
 			if (f.gone) return false;
-			if (side !== 'all' && !f.data.flowInfos.some((i) => i.invert === (side === 'neg'))) return false;
+			if (side !== 'all' && !f.data.flowInfos.some((i) => i.invert === (side === 'neg')))
+				return false;
 			if (new Date(f.data.modified).getTime() < since(age)) return false;
-			// a search looks everywhere, not just in this folder
 			if (query) return `${f.name} ${textOf(f.key, f.data.modified)}`.toLowerCase().includes(query);
 			if (view === 'starred') return !!$library.stars[f.key];
 			return view === 'recent' || searching || f.at === here;
@@ -131,14 +146,21 @@
 			sort === 'name'
 				? a.name.localeCompare(b.name, undefined, { numeric: true })
 				: sort === 'created'
-					? new Date(b.data.created).getTime() - new Date(a.data.created).getTime()
-					: new Date(b.data.modified).getTime() - new Date(a.data.modified).getTime()
+				? new Date(b.data.created).getTime() - new Date(a.data.created).getTime()
+				: new Date(b.data.modified).getTime() - new Date(a.data.modified).getTime()
 		);
-	$: listed = view === 'recent' ? [...files].sort((a, b) => new Date(b.data.modified).getTime() - new Date(a.data.modified).getTime()).slice(0, 20) : files;
+	$: listed =
+		view === 'recent'
+			? [...files]
+					.sort((a, b) => new Date(b.data.modified).getTime() - new Date(a.data.modified).getTime())
+					.slice(0, 20)
+			: files;
 	$: folders = Object.entries($library.folders)
 		.filter(([id, f]) => {
-			if (view === 'trash') return !!f.trashed && !inTrash($library, f.parent) && f.name.toLowerCase().includes(query);
-			if (inTrash($library, id) || side !== 'all' || age !== 'all' || (view === 'recent' && !query)) return false;
+			if (view === 'trash')
+				return !!f.trashed && !inTrash($library, f.parent) && f.name.toLowerCase().includes(query);
+			if (inTrash($library, id) || side !== 'all' || age !== 'all' || (view === 'recent' && !query))
+				return false;
 			if (query) return f.name.toLowerCase().includes(query);
 			return view === 'starred' ? !!$library.stars[id] : f.parent === here;
 		})
@@ -149,17 +171,25 @@
 		.sort((a, b) => a.path.localeCompare(b.path));
 	$: trail = (() => {
 		const steps: { id: string; name: string }[] = [];
-		for (let id = here; id && $library.folders[id] && steps.length < 40; id = $library.folders[id].parent)
+		for (
+			let id = here;
+			id && $library.folders[id] && steps.length < 40;
+			id = $library.folders[id].parent
+		)
 			steps.unshift({ id, name: $library.folders[id].name });
 		return steps;
 	})();
-	// only what is on screen can stay picked
 	$: shown = [...folders.map(([id]) => id), ...listed.map((f) => f.key)];
 	$: chosen = picked.filter((id) => shown.includes(id));
-	$: used = all.reduce((n, f) => n + (typeof localStorage === 'undefined' ? 0 : (localStorage.getItem(f.key)?.length ?? 0)), 0);
+	$: used = all.reduce(
+		(n, f) =>
+			n + (typeof localStorage === 'undefined' ? 0 : localStorage.getItem(f.key)?.length ?? 0),
+		0
+	);
 	const count = (l: Library, id: string, list: { at: string | null; gone: boolean }[]) =>
 		list.filter((f) => f.at === id && (!f.gone || inTrash(l, id))).length +
-		Object.values(l.folders).filter((f) => f.parent === id && (!f.trashed || inTrash(l, id))).length;
+		Object.values(l.folders).filter((f) => f.parent === id && (!f.trashed || inTrash(l, id)))
+			.length;
 
 	const when = (date: string) => {
 		const d = new Date(date);
@@ -167,7 +197,12 @@
 			? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 			: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 	};
-	const size = (chars: number) => (chars < 1024 ? `${chars} B` : chars < 1048576 ? `${Math.round(chars / 1024)} KB` : `${(chars / 1048576).toFixed(1)} MB`);
+	const size = (chars: number) =>
+		chars < 1024
+			? `${chars} B`
+			: chars < 1048576
+			? `${Math.round(chars / 1024)} KB`
+			: `${(chars / 1048576).toFixed(1)} MB`;
 
 	function reset() {
 		menu = naming = details = history = '';
@@ -234,7 +269,10 @@
 	function restore(key: string, at: string) {
 		if (!saveOpenWork() || !restoreVersion(key, at)) return;
 		versions = readVersions(key);
-		done = { text: 'Restored. What you had is now the top version.', undo: () => restoreVersion(key, versions[0].at) };
+		done = {
+			text: 'Restored. What you had is now the top version.',
+			undo: () => restoreVersion(key, versions[0].at)
+		};
 		reset();
 	}
 	function copyVersion(key: string, name: string, data: string) {
@@ -268,7 +306,10 @@
 		const moving = ids.filter((id) => !$library.folders[id] || !isWithin($library, to, id));
 		if (!moving.length) return;
 		const what = label(moving);
-		const before = moving.map((id) => ({ id, from: ($library.folders[id] ? $library.folders[id].parent : $library.place[id]) ?? null }));
+		const before = moving.map((id) => ({
+			id,
+			from: ($library.folders[id] ? $library.folders[id].parent : $library.place[id]) ?? null
+		}));
 		moveItems(moving, to);
 		done = {
 			text: `Moved ${what} to ${to ? $library.folders[to]?.name : 'My flows'}`,
@@ -278,7 +319,10 @@
 	}
 	function destroy(ids: string[]) {
 		if (!ids.length || !confirm(`Delete ${label(ids)} for good? This can't be undone.`)) return;
-		const inside = destroyFolders(ids.filter((id) => $library.folders[id]), Object.keys($savedNodesDatas));
+		const inside = destroyFolders(
+			ids.filter((id) => $library.folders[id]),
+			Object.keys($savedNodesDatas)
+		);
 		const keys = [...ids.filter((id) => id.startsWith('flow:')), ...inside];
 		letGo((key) => keys.includes(key));
 		for (const key of keys) {
@@ -291,12 +335,22 @@
 	function download(ids: string[]) {
 		if (!saveOpenWork()) return;
 		const tops = ids.filter((id) => $library.folders[id]);
-		if (!tops.length && ids.length === 1) return downloadSavedNodes(ids[0], all.find((f) => f.key === ids[0])?.name);
-		const inside = Object.keys($library.folders).filter((f) => !inTrash($library, f) && tops.some((id) => isWithin($library, f, id)));
-		const keys = all.filter((f) => ids.includes(f.key) || (!f.gone && f.at && inside.includes(f.at))).map((f) => f.key);
-		downloadSelection(keys, inside, tops.length === 1 && ids.length === 1 ? $library.folders[tops[0]].name : 'round-table-flows');
+		if (!tops.length && ids.length === 1)
+			return downloadSavedNodes(ids[0], all.find((f) => f.key === ids[0])?.name);
+		const inside = Object.keys($library.folders).filter(
+			(f) => !inTrash($library, f) && tops.some((id) => isWithin($library, f, id))
+		);
+		const keys = all
+			.filter((f) => ids.includes(f.key) || (!f.gone && f.at && inside.includes(f.at)))
+			.map((f) => f.key);
+		downloadSelection(
+			keys,
+			inside,
+			tops.length === 1 && ids.length === 1 ? $library.folders[tops[0]].name : 'round-table-flows'
+		);
 	}
-	const toggle = (id: string) => (picked = picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]);
+	const toggle = (id: string) =>
+		(picked = picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]);
 	function startNaming(id: string, current: string) {
 		naming = id;
 		typed = current;
@@ -356,16 +410,18 @@
 			}
 		};
 	}
-	// arrows walk the drive like a desktop file browser
 	function walk(event: KeyboardEvent): boolean {
 		const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 }[event.key];
-		if (!step || menu || event.metaKey || event.ctrlKey || event.altKey || !searchBox?.offsetParent) return false;
+		if (!step || menu || event.metaKey || event.ctrlKey || event.altKey || !searchBox?.offsetParent)
+			return false;
 		const target = event.target as HTMLElement;
 		const cards = [...document.querySelectorAll<HTMLElement>('.library .view .card .main')];
 		const at = cards.indexOf(target);
 		const fromSearch = target === searchBox && event.key === 'ArrowDown';
 		if (!cards.length || (at < 0 && !fromSearch && target !== document.body)) return false;
-		const across = cards.filter((c) => Math.abs(c.getBoundingClientRect().top - cards[0].getBoundingClientRect().top) < 8).length;
+		const across = cards.filter(
+			(c) => Math.abs(c.getBoundingClientRect().top - cards[0].getBoundingClientRect().top) < 8
+		).length;
 		const next = at < 0 ? 0 : at + (Math.abs(step) === 2 ? (step / 2) * across : step);
 		event.preventDefault();
 		if (next < 0) searchBox.focus();
@@ -386,7 +442,12 @@
 		}
 		if (walk(event)) return;
 		const target = event.target as HTMLElement;
-		if (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) || target.isContentEditable || !searchBox?.offsetParent) return;
+		if (
+			['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) ||
+			target.isContentEditable ||
+			!searchBox?.offsetParent
+		)
+			return;
 		if (event.key === '/') {
 			event.preventDefault();
 			return searchBox.focus();
@@ -395,8 +456,12 @@
 		if (selecting && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
 			event.preventDefault();
 			picked = [...shown];
-		} else if (id && view !== 'trash' && event.key === 'F2') startNaming(id, $library.folders[id]?.name ?? all.find((f) => f.key === id)?.name ?? '');
-		else if ((event.key === 'Delete' || (event.metaKey && event.key === 'Backspace')) && (chosen.length || id)) {
+		} else if (id && view !== 'trash' && event.key === 'F2')
+			startNaming(id, $library.folders[id]?.name ?? all.find((f) => f.key === id)?.name ?? '');
+		else if (
+			(event.key === 'Delete' || (event.metaKey && event.key === 'Backspace')) &&
+			(chosen.length || id)
+		) {
 			event.preventDefault();
 			const ids = chosen.length ? chosen : [id as string];
 			view === 'trash' ? destroy(ids) : trash(ids);
@@ -411,115 +476,317 @@
 
 <svelte:window
 	on:keydown={keys}
-	on:click={(e) => menu && e.target instanceof Element && e.target.isConnected && !e.target.closest('.card') && (menu = '')}
+	on:click={(e) =>
+		menu &&
+		e.target instanceof Element &&
+		e.target.isConnected &&
+		!e.target.closest('.card') &&
+		(menu = '')}
 />
 
 <div class="library">
-	{#if menu}<button type="button" class="backdrop" tabindex="-1" aria-label="Close options" on:click|stopPropagation={() => (menu = history = details = '')} />{/if}
+	{#if menu}<button
+			type="button"
+			class="backdrop"
+			tabindex="-1"
+			aria-label="Close options"
+			on:click|stopPropagation={() => (menu = history = details = '')}
+		/>{/if}
 	<header>
 		<h1>saved flows</h1>
 		<div class="actions make">
 			<button type="button" class="neg" on:click={() => create('secondary')}>+ Neg flow</button>
 			<button type="button" class="aff" on:click={() => create('primary')}>+ Aff flow</button>
-			<button type="button" on:click={() => { show('mine'); startNaming('new', ''); }}>+ Folder</button>
+			<button
+				type="button"
+				on:click={() => {
+					show('mine');
+					startNaming('new', '');
+				}}>+ Folder</button
+			>
 			<button type="button" on:click={upload}>Upload</button>
 			<button type="button" class="tutorial" on:click={tutorial}>Tutorial</button>
 		</div>
 		<div class="actions views" role="group" aria-label="View">
 			<button type="button" aria-pressed={view === 'mine'} on:click={() => go(here)}>Flows</button>
-			<button type="button" aria-pressed={view === 'recent'} on:click={() => show('recent')}>Recent</button>
-			<button type="button" aria-pressed={view === 'starred'} on:click={() => show('starred')}>★ Starred</button>
-			<button type="button" aria-pressed={view === 'trash'} on:click={() => show('trash')}>Trash</button>
+			<button type="button" aria-pressed={view === 'recent'} on:click={() => show('recent')}
+				>Recent</button
+			>
+			<button type="button" aria-pressed={view === 'starred'} on:click={() => show('starred')}
+				>★ Starred</button
+			>
+			<button type="button" aria-pressed={view === 'trash'} on:click={() => show('trash')}
+				>Trash</button
+			>
 			<span class="gap" />
-			<button type="button" class="tool" aria-pressed={selecting} on:click={() => { selecting = !selecting; picked = []; menu = ''; }}>Select</button>
-			<button type="button" class="tool" aria-label={layout === 'grid' ? 'List view' : 'Grid view'} on:click={() => (layout = layout === 'grid' ? 'list' : 'grid')}>{layout === 'grid' ? 'List' : 'Grid'}<span class="wide"> view</span></button>
+			<button
+				type="button"
+				class="tool"
+				aria-pressed={selecting}
+				on:click={() => {
+					selecting = !selecting;
+					picked = [];
+					menu = '';
+				}}>Select</button
+			>
+			<button
+				type="button"
+				class="tool"
+				aria-label={layout === 'grid' ? 'List view' : 'Grid view'}
+				on:click={() => (layout = layout === 'grid' ? 'list' : 'grid')}
+				>{layout === 'grid' ? 'List' : 'Grid'}<span class="wide"> view</span></button
+			>
 		</div>
 		<div class="find">
-			<input type="search" aria-label="Search flows" placeholder="Search names and what's inside" bind:value={search} bind:this={searchBox} />
-			<select aria-label="Sort by" bind:value={sort}><option value="recent">Edited</option><option value="created">Newest</option><option value="name">Name</option></select>
-			{#if view !== 'trash'}<button type="button" class="filter" aria-expanded={filtering} on:click={() => { filtering = !filtering; if (!filtering) side = age = 'all'; }}>Filter</button>{/if}
+			<input
+				type="search"
+				aria-label="Search flows"
+				placeholder="Search names and what's inside"
+				bind:value={search}
+				bind:this={searchBox}
+			/>
+			<select aria-label="Sort by" bind:value={sort}
+				><option value="recent">Edited</option><option value="created">Newest</option><option
+					value="name">Name</option
+				></select
+			>
+			{#if view !== 'trash'}<button
+					type="button"
+					class="filter"
+					aria-expanded={filtering}
+					on:click={() => {
+						filtering = !filtering;
+						if (!filtering) side = age = 'all';
+					}}>Filter</button
+				>{/if}
 		</div>
 		{#if view !== 'trash' && (filtering || side !== 'all' || age !== 'all')}
 			<div class="find filters">
-				<select aria-label="Side" bind:value={side}><option value="all">Any side</option><option value="aff">Aff</option><option value="neg">Neg</option></select>
-				<select aria-label="Edited" bind:value={age}><option value="all">Any time</option><option value="today">Today</option><option value="week">Past week</option><option value="month">Past month</option></select>
+				<select aria-label="Side" bind:value={side}
+					><option value="all">Any side</option><option value="aff">Aff</option><option value="neg"
+						>Neg</option
+					></select
+				>
+				<select aria-label="Edited" bind:value={age}
+					><option value="all">Any time</option><option value="today">Today</option><option
+						value="week">Past week</option
+					><option value="month">Past month</option></select
+				>
 			</div>
 		{/if}
 		{#if view === 'mine' && trail.length}
 			<nav aria-label="Folder path">
-				<button type="button" class:over={over === 'top'} on:click={() => go(null)} on:dragover={(e) => holds(e, 'top')} on:dragleave={() => (over = '')} on:drop={(e) => drop(e, null)}>My flows</button>
+				<button
+					type="button"
+					class:over={over === 'top'}
+					on:click={() => go(null)}
+					on:dragover={(e) => holds(e, 'top')}
+					on:dragleave={() => (over = '')}
+					on:drop={(e) => drop(e, null)}>My flows</button
+				>
 				{#each trail as step}
 					<span aria-hidden="true">›</span>
-					<button type="button" class:over={over === `p${step.id}`} on:click={() => go(step.id)} on:dragover={(e) => holds(e, `p${step.id}`)} on:dragleave={() => (over = '')} on:drop={(e) => drop(e, step.id)}>{step.name}</button>
+					<button
+						type="button"
+						class:over={over === `p${step.id}`}
+						on:click={() => go(step.id)}
+						on:dragover={(e) => holds(e, `p${step.id}`)}
+						on:dragleave={() => (over = '')}
+						on:drop={(e) => drop(e, step.id)}>{step.name}</button
+					>
 				{/each}
 			</nav>
 		{:else if view === 'trash' && shown.length}
-			<div class="actions"><button type="button" class="danger" on:click={() => destroy(shown)}>Empty trash</button></div>
+			<div class="actions">
+				<button type="button" class="danger" on:click={() => destroy(shown)}>Empty trash</button>
+			</div>
 		{/if}
 	</header>
 
-		{#if selecting}
-			<div class="actions bulk" role="toolbar" aria-label="Selected items">
-				<strong>{chosen.length} selected</strong>
-				<button type="button" on:click={() => (picked = chosen.length === shown.length ? [] : [...shown])}>{chosen.length === shown.length && shown.length ? 'Clear' : 'Select all'}</button>
-				{#if view === 'trash'}
-					<button type="button" disabled={!chosen.length} on:click={() => { restoreItems(chosen); reset(); }}>Restore</button>
-					<button type="button" disabled={!chosen.length} on:click={() => destroy(chosen)}>Delete forever</button>
-				{:else}
-					<select aria-label="Move selected to" disabled={!chosen.length} value="-" on:change={(e) => move(chosen, e.currentTarget.value || null)}>
-						<option value="-" disabled>Move to…</option>
-						<option value="">My flows</option>
-						{#each allFolders.filter((f) => !chosen.some((id) => isWithin($library, f.id, id))) as f}<option value={f.id}>{f.path}</option>{/each}
-					</select>
-					<button type="button" disabled={!chosen.length} on:click={() => { starItems(chosen, !chosen.every((id) => $library.stars[id])); reset(); }}>Star</button>
-					<button type="button" disabled={!chosen.length} on:click={() => download(chosen)}>Download</button>
-					<button type="button" disabled={!chosen.length} on:click={() => trash(chosen)}>Trash</button>
-				{/if}
-			</div>
-		{/if}
+	{#if selecting}
+		<div class="actions bulk" role="toolbar" aria-label="Selected items">
+			<strong>{chosen.length} selected</strong>
+			<button
+				type="button"
+				on:click={() => (picked = chosen.length === shown.length ? [] : [...shown])}
+				>{chosen.length === shown.length && shown.length ? 'Clear' : 'Select all'}</button
+			>
+			{#if view === 'trash'}
+				<button
+					type="button"
+					disabled={!chosen.length}
+					on:click={() => {
+						restoreItems(chosen);
+						reset();
+					}}>Restore</button
+				>
+				<button type="button" disabled={!chosen.length} on:click={() => destroy(chosen)}
+					>Delete forever</button
+				>
+			{:else}
+				<select
+					aria-label="Move selected to"
+					disabled={!chosen.length}
+					value="-"
+					on:change={(e) => move(chosen, e.currentTarget.value || null)}
+				>
+					<option value="-" disabled>Move to…</option>
+					<option value="">My flows</option>
+					{#each allFolders.filter((f) => !chosen.some( (id) => isWithin($library, f.id, id) )) as f}<option
+							value={f.id}>{f.path}</option
+						>{/each}
+				</select>
+				<button
+					type="button"
+					disabled={!chosen.length}
+					on:click={() => {
+						starItems(chosen, !chosen.every((id) => $library.stars[id]));
+						reset();
+					}}>Star</button
+				>
+				<button type="button" disabled={!chosen.length} on:click={() => download(chosen)}
+					>Download</button
+				>
+				<button type="button" disabled={!chosen.length} on:click={() => trash(chosen)}>Trash</button
+				>
+			{/if}
+		</div>
+	{/if}
 
 	<div class="view" class:list={layout === 'list'}>
 		{#if naming === 'new'}
 			<form class="card" on:submit|preventDefault={saveName}>
 				<input aria-label="Folder name" placeholder="Folder name" bind:value={typed} use:focus />
-				<button type="submit">Create</button><button type="button" on:click={() => (naming = '')}>Cancel</button>
+				<button type="submit">Create</button><button type="button" on:click={() => (naming = '')}
+					>Cancel</button
+				>
 			</form>
 		{/if}
 		{#each folders as [id, folder] (id)}
-			<div class="card folder" class:over={over === id} class:chosen={chosen.includes(id)} data-id={id} role="group" aria-label="Folder {folder.name}" draggable={view !== 'trash' && naming !== id} on:dragstart={(e) => drag(e, id)} on:dragover={(e) => holds(e, id)} on:dragleave={() => (over = '')} on:drop={(e) => drop(e, id)} on:contextmenu={(e) => context(e, id)}>
+			<div
+				class="card folder"
+				class:over={over === id}
+				class:chosen={chosen.includes(id)}
+				data-id={id}
+				role="group"
+				aria-label="Folder {folder.name}"
+				draggable={view !== 'trash' && naming !== id}
+				on:dragstart={(e) => drag(e, id)}
+				on:dragover={(e) => holds(e, id)}
+				on:dragleave={() => (over = '')}
+				on:drop={(e) => drop(e, id)}
+				on:contextmenu={(e) => context(e, id)}
+			>
 				{#if naming === id}
-					<form on:submit|preventDefault={saveName}><input aria-label="New name" bind:value={typed} use:focus /><button type="submit">Save</button></form>
+					<form on:submit|preventDefault={saveName}>
+						<input aria-label="New name" bind:value={typed} use:focus /><button type="submit"
+							>Save</button
+						>
+					</form>
 				{:else}
 					<div class="line">
-						{#if selecting}<input type="checkbox" aria-label="Select {folder.name}" checked={chosen.includes(id)} on:change={() => toggle(id)} />{/if}
-						<button type="button" class="main" on:click={() => (selecting ? toggle(id) : view === 'trash' ? ((anchor = null), (menu = id)) : go(id))}>
-							<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style={folder.color ? `color: ${folder.color}` : ''}><path fill="currentColor" d="M3 5h6l2 2h10v12H3z" /></svg>
-							<strong>{folder.name}</strong>{#if $library.stars[id]}<span class="star" aria-label="Starred">★</span>{/if}<small>{count($library, id, all)} inside</small>
+						{#if selecting}<input
+								type="checkbox"
+								aria-label="Select {folder.name}"
+								checked={chosen.includes(id)}
+								on:change={() => toggle(id)}
+							/>{/if}
+						<button
+							type="button"
+							class="main"
+							on:click={() =>
+								selecting ? toggle(id) : view === 'trash' ? ((anchor = null), (menu = id)) : go(id)}
+						>
+							<svg
+								viewBox="0 0 24 24"
+								width="22"
+								height="22"
+								aria-hidden="true"
+								style={folder.color ? `color: ${folder.color}` : ''}
+								><path fill="currentColor" d="M3 5h6l2 2h10v12H3z" /></svg
+							>
+							<strong>{folder.name}</strong>{#if $library.stars[id]}<span
+									class="star"
+									aria-label="Starred">★</span
+								>{/if}<small>{count($library, id, all)} inside</small>
 						</button>
-						<button type="button" class="more" aria-label="Options for {folder.name}" aria-expanded={menu === id} on:click={(e) => { under(e); menu = menu === id ? '' : id; details = ''; }}>⋯</button>
+						<button
+							type="button"
+							class="more"
+							aria-label="Options for {folder.name}"
+							aria-expanded={menu === id}
+							on:click={(e) => {
+								under(e);
+								menu = menu === id ? '' : id;
+								details = '';
+							}}>⋯</button
+						>
 					</div>
 					{#if menu === id}
 						<div class="menu" use:float>
-							<div class="sheet-head"><strong>{folder.name}</strong><button type="button" on:click={() => (menu = '')}>Done</button></div>
+							<div class="sheet-head">
+								<strong>{folder.name}</strong><button type="button" on:click={() => (menu = '')}
+									>Done</button
+								>
+							</div>
 							{#if view === 'trash'}
-								<button type="button" on:click={() => { restoreItems([id]); reset(); }}>Restore</button>
-								<button type="button" class="danger" on:click={() => destroy([id])}>Delete forever</button>
+								<button
+									type="button"
+									on:click={() => {
+										restoreItems([id]);
+										reset();
+									}}>Restore</button
+								>
+								<button type="button" class="danger" on:click={() => destroy([id])}
+									>Delete forever</button
+								>
 							{:else}
 								<button type="button" on:click={() => startNaming(id, folder.name)}>Rename</button>
-								<button type="button" on:click={() => { starItems([id], !$library.stars[id]); menu = ''; }}>{$library.stars[id] ? 'Unstar' : 'Star'}</button>
-								<label>Move to
-									<select value={folder.parent ?? ''} on:change={(e) => move([id], e.currentTarget.value || null)}>
+								<button
+									type="button"
+									on:click={() => {
+										starItems([id], !$library.stars[id]);
+										menu = '';
+									}}>{$library.stars[id] ? 'Unstar' : 'Star'}</button
+								>
+								<label
+									>Move to
+									<select
+										value={folder.parent ?? ''}
+										on:change={(e) => move([id], e.currentTarget.value || null)}
+									>
 										<option value="">My flows</option>
-										{#each allFolders.filter((f) => !isWithin($library, f.id, id)) as f}<option value={f.id}>{f.path}</option>{/each}
+										{#each allFolders.filter((f) => !isWithin($library, f.id, id)) as f}<option
+												value={f.id}>{f.path}</option
+											>{/each}
 									</select>
 								</label>
 								<div class="swatches" role="group" aria-label="Folder color">
-									<button type="button" aria-label="Default color" class="swatch none" on:click={() => colorFolder(id, '')} />
-									{#each colors as color, i}<button type="button" aria-label="Color {i + 1}" class="swatch" style="background: {color}" on:click={() => colorFolder(id, color)} />{/each}
+									<button
+										type="button"
+										aria-label="Default color"
+										class="swatch none"
+										on:click={() => colorFolder(id, '')}
+									/>
+									{#each colors as color, i}<button
+											type="button"
+											aria-label="Color {i + 1}"
+											class="swatch"
+											style="background: {color}"
+											on:click={() => colorFolder(id, color)}
+										/>{/each}
 								</div>
 								<button type="button" on:click={() => download([id])}>Download folder</button>
-								<button type="button" on:click={() => { removeFolder(id); menu = ''; }}>Remove folder, keep flows</button>
-								<button type="button" class="danger" on:click={() => trash([id])}>Move to trash</button>
+								<button
+									type="button"
+									on:click={() => {
+										removeFolder(id);
+										menu = '';
+									}}>Remove folder, keep flows</button
+								>
+								<button type="button" class="danger" on:click={() => trash([id])}
+									>Move to trash</button
+								>
 							{/if}
 						</div>
 					{/if}
@@ -527,61 +794,182 @@
 			</div>
 		{/each}
 		{#each listed as file (file.key)}
-			<div class="card" class:chosen={chosen.includes(file.key)} data-id={file.key} role="group" aria-label="Flow {file.name}" draggable={view !== 'trash' && naming !== file.key} on:dragstart={(e) => drag(e, file.key)} on:contextmenu={(e) => context(e, file.key)}>
+			<div
+				class="card"
+				class:chosen={chosen.includes(file.key)}
+				data-id={file.key}
+				role="group"
+				aria-label="Flow {file.name}"
+				draggable={view !== 'trash' && naming !== file.key}
+				on:dragstart={(e) => drag(e, file.key)}
+				on:contextmenu={(e) => context(e, file.key)}
+			>
 				{#if naming === file.key}
-					<form on:submit|preventDefault={saveName}><input aria-label="New name" bind:value={typed} use:focus /><button type="submit">Save</button></form>
+					<form on:submit|preventDefault={saveName}>
+						<input aria-label="New name" bind:value={typed} use:focus /><button type="submit"
+							>Save</button
+						>
+					</form>
 				{:else}
 					<div class="line">
-						{#if selecting}<input type="checkbox" aria-label="Select {file.name}" checked={chosen.includes(file.key)} on:change={() => toggle(file.key)} />{/if}
-						<button type="button" class="main" on:click={() => (selecting ? toggle(file.key) : view === 'trash' ? ((anchor = null), (menu = file.key)) : open(file.key))}>
-							<strong>{file.name}{#if $library.stars[file.key]} <span class="star" aria-label="Starred">★</span>{/if}</strong>
-							<small>{when(file.data.modified)}{file.key === openKey() && $nodes.root.children.length ? ' · open now' : ''}{(searching || view === 'starred' || view === 'recent') && file.at ? ` · in ${folderPath($library, file.at)}` : ''}</small>
-							{#if query && !file.name.toLowerCase().includes(query)}<small class="excerpt">{excerpt(textOf(file.key, file.data.modified), query)}</small>{/if}
-							<span class="tabs">{#each file.data.flowInfos.slice(0, 6) as info}<span class:palette-accent={!info.invert} class:palette-accent-secondary={info.invert}>{info.content.trim() || (info.invert ? 'Neg' : 'Aff')}</span>{/each}{#if file.data.flowInfos.length > 6}<span>+{file.data.flowInfos.length - 6}</span>{/if}</span>
+						{#if selecting}<input
+								type="checkbox"
+								aria-label="Select {file.name}"
+								checked={chosen.includes(file.key)}
+								on:change={() => toggle(file.key)}
+							/>{/if}
+						<button
+							type="button"
+							class="main"
+							on:click={() =>
+								selecting
+									? toggle(file.key)
+									: view === 'trash'
+									? ((anchor = null), (menu = file.key))
+									: open(file.key)}
+						>
+							<strong
+								>{file.name}{#if $library.stars[file.key]}
+									<span class="star" aria-label="Starred">★</span>{/if}</strong
+							>
+							<small
+								>{when(file.data.modified)}{file.key === openKey() && $nodes.root.children.length
+									? ' · open now'
+									: ''}{(searching || view === 'starred' || view === 'recent') && file.at
+									? ` · in ${folderPath($library, file.at)}`
+									: ''}</small
+							>
+							{#if query && !file.name.toLowerCase().includes(query)}<small class="excerpt"
+									>{excerpt(textOf(file.key, file.data.modified), query)}</small
+								>{/if}
+							<span class="tabs"
+								>{#each file.data.flowInfos.slice(0, 6) as info}<span
+										class:palette-accent={!info.invert}
+										class:palette-accent-secondary={info.invert}
+										>{info.content.trim() || (info.invert ? 'Neg' : 'Aff')}</span
+									>{/each}{#if file.data.flowInfos.length > 6}<span
+										>+{file.data.flowInfos.length - 6}</span
+									>{/if}</span
+							>
 						</button>
-						<button type="button" class="more" aria-label="Options for {file.name}" aria-expanded={menu === file.key} on:click={(e) => { under(e); menu = menu === file.key ? '' : file.key; details = history = ''; }}>⋯</button>
+						<button
+							type="button"
+							class="more"
+							aria-label="Options for {file.name}"
+							aria-expanded={menu === file.key}
+							on:click={(e) => {
+								under(e);
+								menu = menu === file.key ? '' : file.key;
+								details = history = '';
+							}}>⋯</button
+						>
 					</div>
 					{#if menu === file.key}
 						<div class="menu" use:float class:drill={history === file.key}>
 							<div class="sheet-head">
-								{#if history === file.key}<button type="button" class="back" on:click={() => (history = '')}>‹ Back</button>{/if}
+								{#if history === file.key}<button
+										type="button"
+										class="back"
+										on:click={() => (history = '')}>‹ Back</button
+									>{/if}
 								<strong>{history === file.key ? 'Version history' : file.name}</strong>
 								<button type="button" on:click={() => (menu = history = details = '')}>Done</button>
 							</div>
 							{#if view === 'trash'}
-								<button type="button" on:click={() => { restoreItems([file.key]); reset(); }}>Restore</button>
-								<button type="button" class="danger" on:click={() => destroy([file.key])}>Delete forever</button>
+								<button
+									type="button"
+									on:click={() => {
+										restoreItems([file.key]);
+										reset();
+									}}>Restore</button
+								>
+								<button type="button" class="danger" on:click={() => destroy([file.key])}
+									>Delete forever</button
+								>
 							{:else}
-								<button type="button" on:click={() => startNaming(file.key, file.name)}>Rename</button>
-								<button type="button" on:click={() => { starItems([file.key], !$library.stars[file.key]); menu = ''; }}>{$library.stars[file.key] ? 'Unstar' : 'Star'}</button>
-								<label>Move to
-									<select value={file.at ?? ''} on:change={(e) => move([file.key], e.currentTarget.value || null)}>
+								<button type="button" on:click={() => startNaming(file.key, file.name)}
+									>Rename</button
+								>
+								<button
+									type="button"
+									on:click={() => {
+										starItems([file.key], !$library.stars[file.key]);
+										menu = '';
+									}}>{$library.stars[file.key] ? 'Unstar' : 'Star'}</button
+								>
+								<label
+									>Move to
+									<select
+										value={file.at ?? ''}
+										on:change={(e) => move([file.key], e.currentTarget.value || null)}
+									>
 										<option value="">My flows</option>
 										{#each allFolders as f}<option value={f.id}>{f.path}</option>{/each}
 									</select>
 								</label>
-								<button type="button" on:click={() => duplicate(file.key, file.name)}>Make a copy</button>
+								<button type="button" on:click={() => duplicate(file.key, file.name)}
+									>Make a copy</button
+								>
 								<button type="button" on:click={() => download([file.key])}>Download</button>
-								<button type="button" aria-expanded={details === file.key} on:click={() => { details = details ? '' : file.key; history = ''; }}>Details</button>
-								<button type="button" aria-expanded={history === file.key} on:click={() => showHistory(file.key)}>Version history</button>
-								<button type="button" class="danger" on:click={() => trash([file.key])}>Move to trash</button>
+								<button
+									type="button"
+									aria-expanded={details === file.key}
+									on:click={() => {
+										details = details ? '' : file.key;
+										history = '';
+									}}>Details</button
+								>
+								<button
+									type="button"
+									aria-expanded={history === file.key}
+									on:click={() => showHistory(file.key)}>Version history</button
+								>
+								<button type="button" class="danger" on:click={() => trash([file.key])}
+									>Move to trash</button
+								>
 								{#if history === file.key}
 									<div class="history" role="group" aria-label="Versions of {file.name}">
-										<button type="button" on:click={() => saveVersion(file.key)}>Save a version now</button>
+										<button type="button" on:click={() => saveVersion(file.key)}
+											>Save a version now</button
+										>
 										{#each versions as version (version.at)}
-											<div class="version"><span>{new Date(version.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span><button type="button" on:click={() => restore(file.key, version.at)}>Restore</button><button type="button" on:click={() => copyVersion(file.key, file.name, version.data)}><span class="wide">Make a copy of this</span><span class="narrow">Copy</span></button></div>
+											<div class="version">
+												<span
+													>{new Date(version.at).toLocaleString('en-US', {
+														month: 'short',
+														day: 'numeric',
+														hour: 'numeric',
+														minute: '2-digit'
+													})}</span
+												><button type="button" on:click={() => restore(file.key, version.at)}
+													>Restore</button
+												><button
+													type="button"
+													on:click={() => copyVersion(file.key, file.name, version.data)}
+													><span class="wide">Make a copy of this</span><span class="narrow"
+														>Copy</span
+													></button
+												>
+											</div>
 										{:else}
-											<small>No older versions yet. One is kept as you edit, about every 10 minutes.</small>
+											<small
+												>No older versions yet. One is kept as you edit, about every 10 minutes.</small
+											>
 										{/each}
 									</div>
 								{/if}
 								{#if details === file.key}
 									<dl>
-										<dt>Where</dt><dd>{folderPath($library, file.at) || 'My flows'}</dd>
-										<dt>Made</dt><dd>{new Date(file.data.created).toLocaleString('en-US')}</dd>
-										<dt>Last edit</dt><dd>{new Date(file.data.modified).toLocaleString('en-US')}</dd>
-										<dt>Sheets</dt><dd>{file.data.flowInfos.length}</dd>
-										<dt>Size</dt><dd>{size(localStorage.getItem(file.key)?.length ?? 0)}</dd>
+										<dt>Where</dt>
+										<dd>{folderPath($library, file.at) || 'My flows'}</dd>
+										<dt>Made</dt>
+										<dd>{new Date(file.data.created).toLocaleString('en-US')}</dd>
+										<dt>Last edit</dt>
+										<dd>{new Date(file.data.modified).toLocaleString('en-US')}</dd>
+										<dt>Sheets</dt>
+										<dd>{file.data.flowInfos.length}</dd>
+										<dt>Size</dt>
+										<dd>{size(localStorage.getItem(file.key)?.length ?? 0)}</dd>
 									</dl>
 								{/if}
 							{/if}
@@ -591,156 +979,714 @@
 			</div>
 		{/each}
 		{#if !folders.length && !listed.length && naming !== 'new'}
-			<p class="empty">{searching ? 'Nothing matches that.' : view === 'trash' ? 'Trash is empty.' : view === 'recent' ? 'No flows yet.' : view === 'starred' ? 'Nothing starred yet. Use ⋯ on a flow or folder.' : 'This folder is empty.'}</p>
+			<p class="empty">
+				{searching
+					? 'Nothing matches that.'
+					: view === 'trash'
+					? 'Trash is empty.'
+					: view === 'recent'
+					? 'No flows yet.'
+					: view === 'starred'
+					? 'Nothing starred yet. Use ⋯ on a flow or folder.'
+					: 'This folder is empty.'}
+			</p>
 		{/if}
-		<p class="note">{view === 'trash' ? 'Trash keeps things until you delete them for good.' : 'Kept in this browser until you delete them. Clearing site data erases them, so download the ones that matter.'} Flows use {size(used)} of about 5 MB.</p>
+		<p class="note">
+			{view === 'trash'
+				? 'Trash keeps things until you delete them for good.'
+				: 'Kept in this browser until you delete them. Clearing site data erases them, so download the ones that matter.'}
+			Flows use {size(used)} of about 5 MB.
+		</p>
 	</div>
 	{#if done}
 		<div class="toast" role="status">
 			<span>{done.text}</span>
-			<button type="button" on:click={() => { done?.undo(); done = null; }}>Undo</button>
+			<button
+				type="button"
+				on:click={() => {
+					done?.undo();
+					done = null;
+				}}>Undo</button
+			>
 			<button type="button" aria-label="Dismiss" on:click={() => (done = null)}>×</button>
 		</div>
 	{/if}
 </div>
 
 <style>
-	.library { position: relative; display: flex; flex-direction: column; height: 100%; width: 100%; min-width: 0; box-sizing: border-box; background: var(--background); border-radius: var(--border-radius); color: var(--text); }
-	header { display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 8px; }
-	h1 { margin: 0; line-height: 1.1em; }
-	.actions, nav, .menu { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-	.find { display: flex; gap: 6px; }
-	.find input { flex: 1; min-width: 0; }
-	.view { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); align-content: start; gap: 8px; padding: 4px 12px 72px; }
-	button, input, select { font: inherit; font-size: 0.9rem; color: var(--text); background: var(--background-indent); border: 1px solid transparent; border-radius: 8px; padding: 7px 10px; box-sizing: border-box; }
-	button { cursor: pointer; }
-	button:hover { border-color: var(--table-text); }
-	.actions .aff { color: var(--text-accent); }
-	.actions .neg { color: var(--text-accent-secondary); }
-	nav button { background: none; padding: 3px 6px; }
-	.card { border: 1px solid var(--background-active); border-radius: 10px; padding: 6px; min-width: 0; }
-	.over { outline: 2px solid var(--table-text); }
-	form { display: flex; gap: 6px; }
-	form input { flex: 1; min-width: 0; }
-	.line { display: flex; align-items: flex-start; gap: 4px; }
-	.main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; background: none; overflow-wrap: anywhere; }
-	.folder .main { flex-direction: row; align-items: center; gap: 8px; color: var(--table-text); }
-	.folder .main strong { color: var(--text); flex: 1; min-width: 0; overflow-wrap: break-word; }
-	.folder .main small { white-space: nowrap; }
-	.folder .main svg { flex: none; }
-	.more { background: none; }
-	small { color: var(--text-weak); }
-	.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
-	.tabs span { font-size: 0.75rem; padding: 1px 7px; border-radius: 6px; background: var(--this-background-indent, var(--background-indent)); color: var(--this-text, var(--text)); }
-	.menu { padding: 8px 4px 2px; border-top: 1px solid var(--background-active); margin-top: 6px; }
-	.actions .gap { flex: 1; }
-	.views button[aria-pressed='true'] { border-color: var(--table-text); }
-	.filters select { flex: 1; min-width: 0; }
-	.view.list { grid-template-columns: 1fr; gap: 4px; }
-	.view.list .tabs { display: none; }
-	.view.list .main small.excerpt { flex-basis: 100%; }
-	.chosen { border-color: var(--table-text); background: var(--background-indent); }
-	input[type='checkbox'] { width: 20px; height: 20px; margin: 9px 2px 0; flex: none; }
-	.star { color: #f59e0b; }
-	.excerpt { font-style: italic; }
-	.swatches { display: flex; gap: 6px; width: 100%; }
-	.swatch { width: 28px; height: 28px; padding: 0; border-radius: 50%; }
-	.swatch.none { background: var(--table-text); opacity: 0.4; }
-	dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; width: 100%; margin: 4px 0; font-size: 0.8rem; }
-	dt { color: var(--text-weak); }
-	dd { margin: 0; overflow-wrap: anywhere; }
-	.toast { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--background-indent); border: 1px solid var(--table-text); border-radius: 10px; z-index: 5; }
-	.toast span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-	.bulk { position: sticky; top: 0; z-index: 4; padding: 6px 12px; background: var(--background); }
-	@media (max-width: 700px) {
-		.library { overflow-y: auto; }
-		.library { overscroll-behavior: contain; }
-		/* no rubber-band bounce behind the drive either */
-		:global(html:has(.library)), :global(html:has(.library) body) { overscroll-behavior: none; }
-		.view { flex: none; overflow: visible; padding-bottom: 12px; }
-		header { padding-bottom: 4px; }
-		.toast { position: fixed; bottom: calc(12px + env(safe-area-inset-bottom)); }
+	.library {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
+		background: var(--background);
+		border-radius: var(--border-radius);
+		color: var(--text);
 	}
-	.history { display: flex; flex-direction: column; gap: 6px; width: 100%; }
-	.version { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.85rem; }
-	.version > span { flex: 1; min-width: 8em; }
-	.sheet-head, .backdrop, .version .narrow { display: none; }
+	header {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 12px 12px 8px;
+	}
+	h1 {
+		margin: 0;
+		line-height: 1.1em;
+	}
+	.actions,
+	nav,
+	.menu {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+	}
+	.find {
+		display: flex;
+		gap: 6px;
+	}
+	.find input {
+		flex: 1;
+		min-width: 0;
+	}
+	.view {
+		flex: 1;
+		overflow-y: auto;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+		align-content: start;
+		gap: 8px;
+		padding: 4px 12px 72px;
+	}
+	button,
+	input,
+	select {
+		font: inherit;
+		font-size: 0.9rem;
+		color: var(--text);
+		background: var(--background-indent);
+		border: 1px solid transparent;
+		border-radius: 8px;
+		padding: 7px 10px;
+		box-sizing: border-box;
+	}
+	button {
+		cursor: pointer;
+	}
+	button:hover {
+		border-color: var(--table-text);
+	}
+	.actions .aff {
+		color: var(--text-accent);
+	}
+	.actions .neg {
+		color: var(--text-accent-secondary);
+	}
+	nav button {
+		background: none;
+		padding: 3px 6px;
+	}
+	.card {
+		border: 1px solid var(--background-active);
+		border-radius: 10px;
+		padding: 6px;
+		min-width: 0;
+	}
+	.over {
+		outline: 2px solid var(--table-text);
+	}
+	form {
+		display: flex;
+		gap: 6px;
+	}
+	form input {
+		flex: 1;
+		min-width: 0;
+	}
+	.line {
+		display: flex;
+		align-items: flex-start;
+		gap: 4px;
+	}
+	.main {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 3px;
+		text-align: left;
+		background: none;
+		overflow-wrap: anywhere;
+	}
+	.folder .main {
+		flex-direction: row;
+		align-items: center;
+		gap: 8px;
+		color: var(--table-text);
+	}
+	.folder .main strong {
+		color: var(--text);
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: break-word;
+	}
+	.folder .main small {
+		white-space: nowrap;
+	}
+	.folder .main svg {
+		flex: none;
+	}
+	.more {
+		background: none;
+	}
+	small {
+		color: var(--text-weak);
+	}
+	.tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+	.tabs span {
+		font-size: 0.75rem;
+		padding: 1px 7px;
+		border-radius: 6px;
+		background: var(--this-background-indent, var(--background-indent));
+		color: var(--this-text, var(--text));
+	}
+	.menu {
+		padding: 8px 4px 2px;
+		border-top: 1px solid var(--background-active);
+		margin-top: 6px;
+	}
+	.actions .gap {
+		flex: 1;
+	}
+	.views button[aria-pressed='true'] {
+		border-color: var(--table-text);
+	}
+	.filters select {
+		flex: 1;
+		min-width: 0;
+	}
+	.view.list {
+		grid-template-columns: 1fr;
+		gap: 4px;
+	}
+	.view.list .tabs {
+		display: none;
+	}
+	.view.list .main small.excerpt {
+		flex-basis: 100%;
+	}
+	.chosen {
+		border-color: var(--table-text);
+		background: var(--background-indent);
+	}
+	input[type='checkbox'] {
+		width: 20px;
+		height: 20px;
+		margin: 9px 2px 0;
+		flex: none;
+	}
+	.star {
+		color: #f59e0b;
+	}
+	.excerpt {
+		font-style: italic;
+	}
+	.swatches {
+		display: flex;
+		gap: 6px;
+		width: 100%;
+	}
+	.swatch {
+		width: 28px;
+		height: 28px;
+		padding: 0;
+		border-radius: 50%;
+	}
+	.swatch.none {
+		background: var(--table-text);
+		opacity: 0.4;
+	}
+	dl {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 2px 10px;
+		width: 100%;
+		margin: 4px 0;
+		font-size: 0.8rem;
+	}
+	dt {
+		color: var(--text-weak);
+	}
+	dd {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+	.toast {
+		position: absolute;
+		left: 12px;
+		right: 12px;
+		bottom: 12px;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 12px;
+		background: var(--background-indent);
+		border: 1px solid var(--table-text);
+		border-radius: 10px;
+		z-index: 5;
+	}
+	.toast span {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.bulk {
+		position: sticky;
+		top: 0;
+		z-index: 4;
+		padding: 6px 12px;
+		background: var(--background);
+	}
+	@media (max-width: 700px) {
+		.library {
+			overflow-y: auto;
+		}
+		.library {
+			overscroll-behavior: contain;
+		}
+		/* no rubber-band bounce behind the drive either */
+		:global(html:has(.library)),
+		:global(html:has(.library) body) {
+			overscroll-behavior: none;
+		}
+		.view {
+			flex: none;
+			overflow: visible;
+			padding-bottom: 12px;
+		}
+		header {
+			padding-bottom: 4px;
+		}
+		.toast {
+			position: fixed;
+			bottom: calc(12px + env(safe-area-inset-bottom));
+		}
+	}
+	.history {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		width: 100%;
+	}
+	.version {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		font-size: 0.85rem;
+	}
+	.version > span {
+		flex: 1;
+		min-width: 8em;
+	}
+	.sheet-head,
+	.backdrop,
+	.version .narrow {
+		display: none;
+	}
 	/* on a phone the options are a sheet from the bottom, like any app */
 	@media (max-width: 700px) {
-		.backdrop { display: block; position: fixed; inset: 0; z-index: 19; border: 0; border-radius: 0; padding: 0; background: rgba(0, 0, 0, 0.55); }
-		.backdrop:hover { border: 0; }
-		.menu { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; max-height: 75vh; max-height: 75dvh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; margin: 0; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); background: var(--background); border-top: 1px solid var(--background-active); border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.35); animation: rise 0.22s ease-out; }
-		.menu > * { flex: none; }
-		.sheet-head { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 1; padding: 14px 0 10px; background: var(--background); }
-		.sheet-head strong { flex: 1; min-width: 0; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-		.sheet-head button { background: none; border: 0; color: var(--table-text); font-weight: 600; font-size: 1rem; padding: 6px 2px; }
-		.menu > button, .menu > label, .history > button { width: 100%; min-height: 50px; display: flex; align-items: center; justify-content: space-between; text-align: left; font-size: 1.05rem; padding: 0 4px; background: none; border: 0; border-bottom: 1px solid var(--background-active); border-radius: 0; }
-		.menu > label select { max-width: 60%; font-size: 1rem; }
-		.menu > .danger { color: #ef4444; }
-		.swatches { justify-content: space-between; width: auto; padding: 12px 2px; border-bottom: 1px solid var(--background-active); }
-		.swatch { width: 34px; height: 34px; }
-		.drill > :not(.history):not(.sheet-head) { display: none !important; }
-		.history { gap: 0; }
-		.history > button { color: var(--table-text); }
-		.history > small { padding: 14px 4px; }
-		.version { flex-wrap: nowrap; min-height: 56px; gap: 8px; font-size: 1rem; padding: 0 4px; border-bottom: 1px solid var(--background-active); }
-		.version span.wide { display: none; }
-		.version span.narrow { display: inline; flex: none; min-width: 0; }
-		.version button { flex: none; border-radius: 999px; padding: 7px 14px; font-size: 0.9rem; color: var(--table-text); }
-		dl { font-size: 0.95rem; gap: 8px 14px; margin: 14px 4px; }
+		.backdrop {
+			display: block;
+			position: fixed;
+			inset: 0;
+			z-index: 19;
+			border: 0;
+			border-radius: 0;
+			padding: 0;
+			background: rgba(0, 0, 0, 0.55);
+		}
+		.backdrop:hover {
+			border: 0;
+		}
+		.menu {
+			position: fixed;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			z-index: 20;
+			max-height: 75vh;
+			max-height: 75dvh;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+			display: flex;
+			flex-direction: column;
+			flex-wrap: nowrap;
+			align-items: stretch;
+			gap: 0;
+			margin: 0;
+			padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+			background: var(--background);
+			border-top: 1px solid var(--background-active);
+			border-radius: 18px 18px 0 0;
+			box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.35);
+			animation: rise 0.22s ease-out;
+		}
+		.menu > * {
+			flex: none;
+		}
+		.sheet-head {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			position: sticky;
+			top: 0;
+			z-index: 1;
+			padding: 14px 0 10px;
+			background: var(--background);
+		}
+		.sheet-head strong {
+			flex: 1;
+			min-width: 0;
+			font-size: 1.05rem;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.sheet-head button {
+			background: none;
+			border: 0;
+			color: var(--table-text);
+			font-weight: 600;
+			font-size: 1rem;
+			padding: 6px 2px;
+		}
+		.menu > button,
+		.menu > label,
+		.history > button {
+			width: 100%;
+			min-height: 50px;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			text-align: left;
+			font-size: 1.05rem;
+			padding: 0 4px;
+			background: none;
+			border: 0;
+			border-bottom: 1px solid var(--background-active);
+			border-radius: 0;
+		}
+		.menu > label select {
+			max-width: 60%;
+			font-size: 1rem;
+		}
+		.menu > .danger {
+			color: #ef4444;
+		}
+		.swatches {
+			justify-content: space-between;
+			width: auto;
+			padding: 12px 2px;
+			border-bottom: 1px solid var(--background-active);
+		}
+		.swatch {
+			width: 34px;
+			height: 34px;
+		}
+		.drill > :not(.history):not(.sheet-head) {
+			display: none !important;
+		}
+		.history {
+			gap: 0;
+		}
+		.history > button {
+			color: var(--table-text);
+		}
+		.history > small {
+			padding: 14px 4px;
+		}
+		.version {
+			flex-wrap: nowrap;
+			min-height: 56px;
+			gap: 8px;
+			font-size: 1rem;
+			padding: 0 4px;
+			border-bottom: 1px solid var(--background-active);
+		}
+		.version span.wide {
+			display: none;
+		}
+		.version span.narrow {
+			display: inline;
+			flex: none;
+			min-width: 0;
+		}
+		.version button {
+			flex: none;
+			border-radius: 999px;
+			padding: 7px 14px;
+			font-size: 0.9rem;
+			color: var(--table-text);
+		}
+		dl {
+			font-size: 0.95rem;
+			gap: 8px 14px;
+			margin: 14px 4px;
+		}
 	}
 	/* phones: every control sits on one four-column grid */
 	@media (max-width: 700px) {
-		header { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-		header > * { grid-column: 1 / -1; order: 8; margin: 0; }
-		header > h1 { grid-column: 1 / 4; order: 1; align-self: center; }
-		.make, .views, header > .find:not(.filters) { display: contents; }
-		header button, header select, header input { width: 100%; min-width: 0; height: 44px; padding: 0 4px; white-space: nowrap; text-align: center; }
-		.make button { grid-column: span 2; order: 3; }
-		.make .tutorial { grid-column: 4; order: 1; height: 36px; background: none; color: var(--table-text); }
-		.views button { order: 4; }
-		.views .gap { display: none; }
-		.find input[type='search'] { grid-column: 1 / -1; order: 5; text-align: left; padding: 0 12px; }
-		.find select[aria-label='Sort by'] { order: 6; text-align-last: center; }
-		.find .filter { order: 6; }
-		.views .tool { order: 6; }
-		.tool .wide { display: none; }
-		.filters { order: 7; }
-		.filters select { flex: 1; }
-		.bulk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-		.bulk strong { align-self: center; }
-		.bulk button, .bulk select { width: 100%; height: 44px; }
+		header {
+			display: grid;
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 8px;
+		}
+		header > * {
+			grid-column: 1 / -1;
+			order: 8;
+			margin: 0;
+		}
+		header > h1 {
+			grid-column: 1 / 4;
+			order: 1;
+			align-self: center;
+		}
+		.make,
+		.views,
+		header > .find:not(.filters) {
+			display: contents;
+		}
+		header button,
+		header select,
+		header input {
+			width: 100%;
+			min-width: 0;
+			height: 44px;
+			padding: 0 4px;
+			white-space: nowrap;
+			text-align: center;
+		}
+		.make button {
+			grid-column: span 2;
+			order: 3;
+		}
+		.make .tutorial {
+			grid-column: 4;
+			order: 1;
+			height: 36px;
+			background: none;
+			color: var(--table-text);
+		}
+		.views button {
+			order: 4;
+		}
+		.views .gap {
+			display: none;
+		}
+		.find input[type='search'] {
+			grid-column: 1 / -1;
+			order: 5;
+			text-align: left;
+			padding: 0 12px;
+		}
+		.find select[aria-label='Sort by'] {
+			order: 6;
+			text-align-last: center;
+		}
+		.find .filter {
+			order: 6;
+		}
+		.views .tool {
+			order: 6;
+		}
+		.tool .wide {
+			display: none;
+		}
+		.filters {
+			order: 7;
+		}
+		.filters select {
+			flex: 1;
+		}
+		.bulk {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.bulk strong {
+			align-self: center;
+		}
+		.bulk button,
+		.bulk select {
+			width: 100%;
+			height: 44px;
+		}
 	}
 	/* laptops: a floating menu by the mouse, cards that answer it, and a two-row toolbar */
 	@media (min-width: 701px) {
-		.backdrop { display: block; position: fixed; inset: 0; z-index: 19; border: 0; border-radius: 0; padding: 0; background: transparent; cursor: default; }
-		.backdrop:hover { border: 0; }
-		.menu { position: fixed; z-index: 20; box-sizing: border-box; width: 248px; max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 1px; margin: 0; padding: 6px; background: var(--background); border: 1px solid var(--background-active); border-radius: 12px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35); animation: pop 0.12s ease-out; }
-		.menu > * { flex: none; }
-		.menu > button, .menu > label, .history > button { width: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; text-align: left; background: none; border: 0; border-radius: 7px; padding: 7px 10px; }
-		.menu > button:hover, .menu > button:focus-visible, .history > button:hover { background: var(--background-indent); }
-		.menu > label select { max-width: 62%; padding: 3px 6px; }
-		.menu > .danger { color: #ef4444; }
-		.menu .sheet-head { display: flex; align-items: center; gap: 6px; padding: 4px 10px 6px; border-bottom: 1px solid var(--background-active); }
-		.sheet-head strong { flex: 1; min-width: 0; font-size: 0.8rem; color: var(--text-weak); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-		.sheet-head button:not(.back) { display: none; }
-		.sheet-head .back { padding: 0 4px; background: none; }
-		.swatches { padding: 6px 10px; box-sizing: border-box; }
-		.swatch { width: 22px; height: 22px; }
-		.drill > :not(.history):not(.sheet-head) { display: none; }
-		.version { padding: 2px 6px; }
-		.card { transition: translate 0.12s ease-out, box-shadow 0.12s ease-out, border-color 0.12s; }
-		:global(.library .view .card:not(:has(> .menu)):hover) { translate: 0 -2px; border-color: var(--table-text); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
-		.main:hover { border-color: transparent; }
-		header { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 16px; }
-		h1 { flex: 1; }
-		.views .gap { display: none; }
-		.find { flex: 1; min-width: 320px; }
-		.filters { flex: 1 0 100%; }
+		.backdrop {
+			display: block;
+			position: fixed;
+			inset: 0;
+			z-index: 19;
+			border: 0;
+			border-radius: 0;
+			padding: 0;
+			background: transparent;
+			cursor: default;
+		}
+		.backdrop:hover {
+			border: 0;
+		}
+		.menu {
+			position: fixed;
+			z-index: 20;
+			box-sizing: border-box;
+			width: 248px;
+			max-height: calc(100vh - 16px);
+			overflow-y: auto;
+			overscroll-behavior: contain;
+			display: flex;
+			flex-direction: column;
+			flex-wrap: nowrap;
+			align-items: stretch;
+			gap: 1px;
+			margin: 0;
+			padding: 6px;
+			background: var(--background);
+			border: 1px solid var(--background-active);
+			border-radius: 12px;
+			box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+			animation: pop 0.12s ease-out;
+		}
+		.menu > * {
+			flex: none;
+		}
+		.menu > button,
+		.menu > label,
+		.history > button {
+			width: 100%;
+			box-sizing: border-box;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			text-align: left;
+			background: none;
+			border: 0;
+			border-radius: 7px;
+			padding: 7px 10px;
+		}
+		.menu > button:hover,
+		.menu > button:focus-visible,
+		.history > button:hover {
+			background: var(--background-indent);
+		}
+		.menu > label select {
+			max-width: 62%;
+			padding: 3px 6px;
+		}
+		.menu > .danger {
+			color: #ef4444;
+		}
+		.menu .sheet-head {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			padding: 4px 10px 6px;
+			border-bottom: 1px solid var(--background-active);
+		}
+		.sheet-head strong {
+			flex: 1;
+			min-width: 0;
+			font-size: 0.8rem;
+			color: var(--text-weak);
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.sheet-head button:not(.back) {
+			display: none;
+		}
+		.sheet-head .back {
+			padding: 0 4px;
+			background: none;
+		}
+		.swatches {
+			padding: 6px 10px;
+			box-sizing: border-box;
+		}
+		.swatch {
+			width: 22px;
+			height: 22px;
+		}
+		.drill > :not(.history):not(.sheet-head) {
+			display: none;
+		}
+		.version {
+			padding: 2px 6px;
+		}
+		.card {
+			transition: translate 0.12s ease-out, box-shadow 0.12s ease-out, border-color 0.12s;
+		}
+		:global(.library .view .card:not(:has(> .menu)):hover) {
+			translate: 0 -2px;
+			border-color: var(--table-text);
+			box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+		}
+		.main:hover {
+			border-color: transparent;
+		}
+		header {
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			column-gap: 16px;
+		}
+		h1 {
+			flex: 1;
+		}
+		.views .gap {
+			display: none;
+		}
+		.find {
+			flex: 1;
+			min-width: 320px;
+		}
+		.filters {
+			flex: 1 0 100%;
+		}
 	}
-	@keyframes pop { from { opacity: 0; scale: 0.96; } }
-	@keyframes rise { from { transform: translateY(100%); } }
-	@media (prefers-reduced-motion: reduce) { .menu { animation: none !important; } }
-	.empty, .note { grid-column: 1 / -1; color: var(--text-weak); margin: 4px 0; }
-	.note { font-size: 0.8rem; }
+	@keyframes pop {
+		from {
+			opacity: 0;
+			scale: 0.96;
+		}
+	}
+	@keyframes rise {
+		from {
+			transform: translateY(100%);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.menu {
+			animation: none !important;
+		}
+	}
+	.empty,
+	.note {
+		grid-column: 1 / -1;
+		color: var(--text-weak);
+		margin: 4px 0;
+	}
+	.note {
+		font-size: 0.8rem;
+	}
 </style>

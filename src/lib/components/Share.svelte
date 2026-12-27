@@ -57,8 +57,8 @@
 					<span class="usePalette palette-accent-secondary">guest</span>.
 				</p>
 				<p>
-					For your debate partner, <strong>Partner flow</strong> in <strong>Round Table</strong> is
-					usually easier: you each keep your own flow and can edit each other's.
+					For your debate partner, <strong>Partner flow</strong> in <strong>Round Table</strong> is usually
+					easier: you each keep your own flow and can edit each other's.
 				</p>
 			</div>
 			<div class="hostGuestButtons">

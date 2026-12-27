@@ -8,7 +8,11 @@ export function glide(container: HTMLElement) {
 
 	function top(el: HTMLElement) {
 		let y = 0;
-		for (let e: HTMLElement | null = el; e && e !== container; e = e.offsetParent as HTMLElement | null)
+		for (
+			let e: HTMLElement | null = el;
+			e && e !== container;
+			e = e.offsetParent as HTMLElement | null
+		)
 			y += e.offsetTop;
 		return y;
 	}

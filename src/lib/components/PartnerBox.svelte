@@ -47,9 +47,17 @@
 		timer = setTimeout(commit, 1200);
 	}
 	onDestroy(commit);
-	const reply = () => { commit(); if (node.id && node.d < columns) add(node.id); };
-	const below = () => { commit(); if (node.id) add(parent, node.id); };
-	const cross = () => { if (node.id) sendEdit(to, { oid: crypto.randomUUID(), k: 'cross', id: node.id, v: !node.c }); };
+	const reply = () => {
+		commit();
+		if (node.id && node.d < columns) add(node.id);
+	};
+	const below = () => {
+		commit();
+		if (node.id) add(parent, node.id);
+	};
+	const cross = () => {
+		if (node.id) sendEdit(to, { oid: crypto.randomUUID(), k: 'cross', id: node.id, v: !node.c });
+	};
 	function remove() {
 		clearTimeout(timer);
 		if (!node.id || node.kids.length) return;
@@ -77,32 +85,62 @@
 	}
 </script>
 
-<div class={`box palette-${palette}`} class:empty={node.e} style={`--speech-hue:var(--${palette}-hue)`}>
+<div
+	class={`box palette-${palette}`}
+	class:empty={node.e}
+	style={`--speech-hue:var(--${palette}-hue)`}
+>
 	{#if node.e}
 		<div class="content spacer" />
 	{:else}
 		<div class="content" class:left={node.kids.length > 0} class:right={first && node.d > 1}>
 			<div class="barcontainer">
 				<div class="line" />
-				<div class="text" class:editable={!node.x && node.id} class:hasPrep={node.p} class:crossed={node.c} class:bold={node.b}>
+				<div
+					class="text"
+					class:editable={!node.x && node.id}
+					class:hasPrep={node.p}
+					class:crossed={node.c}
+					class:bold={node.b}
+				>
 					{#if node.x || !node.id}{node.t}{:else}
 						<textarea
-							rows="1" maxlength="4000" spellcheck="false" aria-label="Partner's argument"
-							bind:this={area} bind:value={draft}
-							on:input={typed} on:keydown={keys}
+							rows="1"
+							maxlength="4000"
+							spellcheck="false"
+							aria-label="Partner's argument"
+							bind:this={area}
+							bind:value={draft}
+							on:input={typed}
+							on:keydown={keys}
 							on:focus={() => (focused = true)}
-							on:blur={() => { commit(); focused = false; }}
+							on:blur={() => {
+								commit();
+								focused = false;
+							}}
 							use:focusIfNew
 						/>
 					{/if}
-					{#if node.x}<span class="arrow"><Icon name="arrowRightThroughCircle" size="1.2em" /></span>{/if}
-					{#if node.p}<span class="prep-button marked" data-prep={node.p} title={`Speech prep: ${node.p}`}>{node.p[0].toUpperCase()}</span>{/if}
+					{#if node.x}<span class="arrow"><Icon name="arrowRightThroughCircle" size="1.2em" /></span
+						>{/if}
+					{#if node.p}<span
+							class="prep-button marked"
+							data-prep={node.p}
+							title={`Speech prep: ${node.p}`}>{node.p[0].toUpperCase()}</span
+						>{/if}
 				</div>
 				<div class="line" />
 			</div>
 			{#if focused}
 				<!-- pointerdown is cancelled so the box keeps focus and the keyboard stays up -->
-				<div class="actions" role="toolbar" aria-label="Box actions" tabindex="-1" on:pointerdown|preventDefault on:mousedown|preventDefault>
+				<div
+					class="actions"
+					role="toolbar"
+					aria-label="Box actions"
+					tabindex="-1"
+					on:pointerdown|preventDefault
+					on:mousedown|preventDefault
+				>
 					{#if node.d < columns}<button type="button" on:click={reply}>Reply</button>{/if}
 					<button type="button" on:click={below}>Below</button>
 					<button type="button" on:click={cross}>Cross</button>
@@ -113,30 +151,134 @@
 	{/if}
 	<div class="children">
 		{#each node.kids as kid, i (kid.id)}
-			<svelte:self node={kid} {invert} first={i === 0 && !node.e} {to} {add} {focusNext} parent={node.id ?? ''} {columns} />
+			<svelte:self
+				node={kid}
+				{invert}
+				first={i === 0 && !node.e}
+				{to}
+				{add}
+				{focusNext}
+				parent={node.id ?? ''}
+				{columns}
+			/>
 		{/each}
 	</div>
 </div>
 
 <style>
-	.box { display: flex; align-items: flex-start; }
-	.content { width: var(--column-width); flex: none; border-radius: var(--border-radius-small); position: relative; color: var(--text); }
-	.spacer { height: 10px; }
-	.content.left { border-radius: var(--border-radius-small) 0 var(--border-radius-small) var(--border-radius-small); }
-	.content.right { border-radius: 0 var(--border-radius-small) var(--border-radius-small) var(--border-radius-small); }
-	.barcontainer { width: var(--column-width); }
-	.text { padding: var(--padding); position: relative; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.45em; }
-	.text.hasPrep { padding-right: 32px; }
+	.box {
+		display: flex;
+		align-items: flex-start;
+	}
+	.content {
+		width: var(--column-width);
+		flex: none;
+		border-radius: var(--border-radius-small);
+		position: relative;
+		color: var(--text);
+	}
+	.spacer {
+		height: 10px;
+	}
+	.content.left {
+		border-radius: var(--border-radius-small) 0 var(--border-radius-small)
+			var(--border-radius-small);
+	}
+	.content.right {
+		border-radius: 0 var(--border-radius-small) var(--border-radius-small)
+			var(--border-radius-small);
+	}
+	.barcontainer {
+		width: var(--column-width);
+	}
+	.text {
+		padding: var(--padding);
+		position: relative;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		min-height: 1.45em;
+	}
+	.text.hasPrep {
+		padding-right: 32px;
+	}
 	/* pre-wrap would turn the markup's own spaces into blank lines around the textarea */
-	.editable { white-space: normal; }
-	.crossed { text-decoration: line-through; opacity: 0.6; }
-	.bold { font-weight: var(--font-weight-bold); }
-	.arrow { display: inline-block; vertical-align: middle; }
-	.prep-button { position: absolute; top: 4px; right: 3px; width: 24px; height: 24px; display: grid; place-items: center; }
-	.line { height: var(--line-width); margin: 0 var(--padding); background: var(--background-indent); border-radius: var(--border-radius-small); }
-	.children { width: max-content; }
-	textarea { display: block; width: 100%; box-sizing: border-box; resize: none; overflow: hidden; border: 0; outline: 0; margin: 0; padding: 0; background: none; color: inherit; font: inherit; text-decoration: inherit; line-height: 1.45em; min-height: 1.45em; }
-	.actions { position: absolute; top: 100%; left: 0; z-index: 20; display: flex; gap: 2px; padding: 3px; background: var(--background); border: 1px solid var(--background-active); border-radius: var(--border-radius); }
-	.actions button { border: 0; background: var(--background-indent); color: var(--text); border-radius: var(--border-radius); padding: 6px 8px; font-size: 0.75rem; white-space: nowrap; cursor: pointer; }
-	@media (max-width: 700px) { textarea { font-size: 16px; } .actions button { min-height: 36px; } }
+	.editable {
+		white-space: normal;
+	}
+	.crossed {
+		text-decoration: line-through;
+		opacity: 0.6;
+	}
+	.bold {
+		font-weight: var(--font-weight-bold);
+	}
+	.arrow {
+		display: inline-block;
+		vertical-align: middle;
+	}
+	.prep-button {
+		position: absolute;
+		top: 4px;
+		right: 3px;
+		width: 24px;
+		height: 24px;
+		display: grid;
+		place-items: center;
+	}
+	.line {
+		height: var(--line-width);
+		margin: 0 var(--padding);
+		background: var(--background-indent);
+		border-radius: var(--border-radius-small);
+	}
+	.children {
+		width: max-content;
+	}
+	textarea {
+		display: block;
+		width: 100%;
+		box-sizing: border-box;
+		resize: none;
+		overflow: hidden;
+		border: 0;
+		outline: 0;
+		margin: 0;
+		padding: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-decoration: inherit;
+		line-height: 1.45em;
+		min-height: 1.45em;
+	}
+	.actions {
+		position: absolute;
+		top: 100%;
+		left: 0;
+		z-index: 20;
+		display: flex;
+		gap: 2px;
+		padding: 3px;
+		background: var(--background);
+		border: 1px solid var(--background-active);
+		border-radius: var(--border-radius);
+	}
+	.actions button {
+		border: 0;
+		background: var(--background-indent);
+		color: var(--text);
+		border-radius: var(--border-radius);
+		padding: 6px 8px;
+		font-size: 0.75rem;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	@media (max-width: 700px) {
+		textarea {
+			font-size: 16px;
+		}
+		.actions button {
+			min-height: 36px;
+		}
+	}
 </style>

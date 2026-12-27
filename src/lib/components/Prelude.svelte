@@ -5,7 +5,8 @@
 	import { savedNodesDatas } from '$lib/models/autoSave';
 
 	let showTutorial = false;
-	$: savedFlowsExist = Object.keys($savedNodesDatas).length > 0 || Object.keys($library.folders).length > 0;
+	$: savedFlowsExist =
+		Object.keys($savedNodesDatas).length > 0 || Object.keys($library.folders).length > 0;
 </script>
 
 {#if savedFlowsExist && !showTutorial}

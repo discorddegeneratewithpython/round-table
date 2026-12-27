@@ -580,7 +580,9 @@
 		event.preventDefault();
 		resolvePendingAction($nodes);
 		prepOpen = true;
-		void tick().then(() => { if (prepMenu && !prepMenu.open) prepMenu.showModal(); });
+		void tick().then(() => {
+			if (prepMenu && !prepMenu.open) prepMenu.showModal();
+		});
 	}
 	function markPrep(value: NonNullable<Box['prep']>) {
 		const boxId = checkIdBox($nodes, id);
@@ -588,7 +590,10 @@
 		resolvePendingAction($nodes);
 		const current = $nodes[boxId]?.value;
 		if (!current) return;
-		doActionBundle(newUpdateAction(boxId, { ...current, prep: current.prep === value ? undefined : value }), current.flowId);
+		doActionBundle(
+			newUpdateAction(boxId, { ...current, prep: current.prep === value ? undefined : value }),
+			current.flowId
+		);
 		prepMenu.close();
 	}
 	function requestResponses() {
@@ -600,7 +605,9 @@
 </script>
 
 <div
-	style={`--speech-hue:var(--${palette}-hue); --column-width: var(--w${node.level - 1}, var(--base-width)); --next-width: var(--w${node.level}, var(--base-width))`}
+	style={`--speech-hue:var(--${palette}-hue); --column-width: var(--w${
+		node.level - 1
+	}, var(--base-width)); --next-width: var(--w${node.level}, var(--base-width))`}
 	class={`box top palette-${palette}`}
 	class:childless={node.children.length == 0}
 	class:empty={box?.empty}
@@ -650,7 +657,13 @@
 				/>
 
 				<!-- svelte-ignore a11y-no-static-element-interactions -->
-				<div class="text" class:hasPrep={box && !box.isExtension && !!content?.trim()} class:crossed={box?.crossed} class:bold={box?.bold} on:contextmenu={openPrep}>
+				<div
+					class="text"
+					class:hasPrep={box && !box.isExtension && !!content?.trim()}
+					class:crossed={box?.crossed}
+					class:bold={box?.bold}
+					on:contextmenu={openPrep}
+				>
 					{#if box != null}
 						<Text
 							on:keydown={handleKeydown}
@@ -666,7 +679,15 @@
 							readonly={box?.isExtension ?? false}
 						/>
 						{#if !box.isExtension && content?.trim()}
-							<button type="button" class="prep-button" class:marked={box.prep} data-prep={box.prep} aria-label="Speech prep options" title={box.prep ? `Speech prep: ${box.prep}` : 'Speech prep options'} on:click={openPrep}>{box.prep ? box.prep[0].toUpperCase() : '⋯'}</button>
+							<button
+								type="button"
+								class="prep-button"
+								class:marked={box.prep}
+								data-prep={box.prep}
+								aria-label="Speech prep options"
+								title={box.prep ? `Speech prep: ${box.prep}` : 'Speech prep options'}
+								on:click={openPrep}>{box.prep ? box.prep[0].toUpperCase() : '⋯'}</button
+							>
 						{/if}
 					{/if}
 				</div>
@@ -736,25 +757,80 @@
 </div>
 
 {#if prepOpen}
-	<dialog class="prep-menu" bind:this={prepMenu} aria-label="Speech prep options" on:close={() => prepOpen = false}>
+	<dialog
+		class="prep-menu"
+		bind:this={prepMenu}
+		aria-label="Speech prep options"
+		on:close={() => (prepOpen = false)}
+	>
 		<strong>Speech prep</strong>
-		<button type="button" aria-pressed={box?.prep === 'extend'} on:click={() => markPrep('extend')}>{box?.prep === 'extend' ? '✓ ' : ''}Extend in speech</button>
-		<button type="button" aria-pressed={box?.prep === 'read'} on:click={() => markPrep('read')}>{box?.prep === 'read' ? '✓ ' : ''}Read in speech</button>
-		<button type="button" aria-pressed={box?.prep === 'drop'} on:click={() => markPrep('drop')}>{box?.prep === 'drop' ? '✓ ' : ''}Drop from speech</button>
+		<button type="button" aria-pressed={box?.prep === 'extend'} on:click={() => markPrep('extend')}
+			>{box?.prep === 'extend' ? '✓ ' : ''}Extend in speech</button
+		>
+		<button type="button" aria-pressed={box?.prep === 'read'} on:click={() => markPrep('read')}
+			>{box?.prep === 'read' ? '✓ ' : ''}Read in speech</button
+		>
+		<button type="button" aria-pressed={box?.prep === 'drop'} on:click={() => markPrep('drop')}
+			>{box?.prep === 'drop' ? '✓ ' : ''}Drop from speech</button
+		>
 		<button type="button" on:click={requestResponses}>Generate analytics</button>
 		<button type="button" on:click={() => prepMenu.close()}>Close</button>
 	</dialog>
 {/if}
 
 <style>
-	.text.hasPrep { padding-right: 30px; }
-	.prep-button { position:absolute; top:4px; right:3px; width:24px; height:24px; line-height:1; padding:0; border:1px solid transparent; border-radius:5px; background:transparent; color:var(--this-text); cursor:pointer; }
-	.prep-button:hover, .prep-button:focus-visible, .prep-button.marked { border-color:currentColor; }
-	.prep-menu { color:var(--text); background:var(--background); border:1px solid var(--background-active); border-radius:12px; min-width:215px; }
-	.prep-menu::backdrop { background:#12132a55; }
-	.prep-menu strong { display:block; margin-bottom:8px; }
-	.prep-menu button { display:block; text-align:left; width:100%; color:inherit; background:var(--background-indent); border:1px solid transparent; border-radius:6px; padding:7px 10px; margin:5px 0; cursor:pointer; }
-	.prep-menu button:hover, .prep-menu button[aria-pressed=true] { border-color:var(--text-accent); }
+	.text.hasPrep {
+		padding-right: 30px;
+	}
+	.prep-button {
+		position: absolute;
+		top: 4px;
+		right: 3px;
+		width: 24px;
+		height: 24px;
+		line-height: 1;
+		padding: 0;
+		border: 1px solid transparent;
+		border-radius: 5px;
+		background: transparent;
+		color: var(--this-text);
+		cursor: pointer;
+	}
+	.prep-button:hover,
+	.prep-button:focus-visible,
+	.prep-button.marked {
+		border-color: currentColor;
+	}
+	.prep-menu {
+		color: var(--text);
+		background: var(--background);
+		border: 1px solid var(--background-active);
+		border-radius: 12px;
+		min-width: 215px;
+	}
+	.prep-menu::backdrop {
+		background: #12132a55;
+	}
+	.prep-menu strong {
+		display: block;
+		margin-bottom: 8px;
+	}
+	.prep-menu button {
+		display: block;
+		text-align: left;
+		width: 100%;
+		color: inherit;
+		background: var(--background-indent);
+		border: 1px solid transparent;
+		border-radius: 6px;
+		padding: 7px 10px;
+		margin: 5px 0;
+		cursor: pointer;
+	}
+	.prep-menu button:hover,
+	.prep-menu button[aria-pressed='true'] {
+		border-color: var(--text-accent);
+	}
 
 	.top {
 		display: grid;

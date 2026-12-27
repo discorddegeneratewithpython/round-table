@@ -18,7 +18,6 @@ export function readVersions(key: string): Version[] {
 	}
 }
 
-// newest first
 export function addVersion(key: string, data: string, now = false) {
 	const list = readVersions(key);
 	if (list[0]?.data === data) return;
