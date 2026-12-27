@@ -8,8 +8,8 @@
 		saveOpenWork,
 		unsetFlowKey,
 		copySaved,
-		refreshSaved,
 		saveNodes,
+		refreshSaved,
 		type SavedNodesData
 	} from '$lib/models/autoSave';
 	import {
@@ -22,8 +22,18 @@
 		renameFlow,
 		forgetFlow,
 		folderPath,
+		inTrash,
+		flowInTrash,
+		isWithin,
+		moveItems,
+		starItems,
+		trashItems,
+		restoreItems,
+		colorFolder,
+		destroyFolders,
 		type Library
 	} from '$lib/models/library';
+	import { downloadSelection } from '$lib/models/backup';
 	import { nodes, newNodes, sideDocText } from '$lib/models/store';
 	import { selectedFlowId, focusId } from '$lib/models/focus';
 	import { addNewFlow, replaceNodes } from '$lib/models/nodeDecorateAction';
@@ -32,49 +42,117 @@
 
 	export let tutorial: () => void;
 
+	const colors = ['#8b5cf6', '#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#ec4899'];
+	const remembered = (key: string, fallback: string) =>
+		(typeof localStorage !== 'undefined' && localStorage.getItem(key)) || fallback;
+
+	let view: 'mine' | 'starred' | 'trash' = 'mine';
 	let search = '';
-	let sort: 'recent' | 'name' = 'recent';
-	// the card or folder whose options are open, and the name being typed
+	let side = 'all';
+	let age = 'all';
+	let sort = remembered('librarySort', 'recent');
+	let layout = remembered('libraryLayout', 'grid');
+	$: if (typeof localStorage !== 'undefined') {
+		try {
+			localStorage.setItem('librarySort', sort);
+			localStorage.setItem('libraryLayout', layout);
+		} catch {
+			// a full browser only forgets the preference
+		}
+	}
+	// the card or folder whose options are open, its details, and the name being typed
 	let menu = '';
+	let details = '';
 	let naming = '';
 	let typed = '';
 	let over = '';
+	let selecting = false;
+	let filtering = false;
+	let picked: string[] = [];
+	let done: { text: string; undo: () => void } | null = null;
+	let searchBox: HTMLInputElement;
 
 	const nameOf = (l: Library, key: string, data: SavedNodesData) =>
 		l.names[key] ||
 		[...new Set(data.flowInfos.map((f) => f.content.trim()).filter(Boolean))].join(' · ') ||
 		'Untitled flow';
 
-	$: here = $openFolder && $library.folders[$openFolder] ? $openFolder : null;
+	// everything typed in a flow, read once per edit, so search can look inside
+	const cache = new Map<string, { modified: string; text: string }>();
+	function textOf(key: string, modified: string) {
+		const hit = cache.get(key);
+		if (hit?.modified === modified) return hit.text;
+		let text = '';
+		try {
+			const data = JSON.parse(localStorage.getItem(key) || '{}');
+			const all = Object.values((data.nodes ?? data) as Record<string, { value?: { content?: unknown } }>);
+			text = all.map((n) => (typeof n?.value?.content === 'string' ? n.value.content : '')).filter(Boolean).join(' · ');
+		} catch {
+			// unreadable flows are still listed by name
+		}
+		cache.set(key, { modified, text });
+		return text;
+	}
+	function excerpt(text: string, q: string) {
+		const at = text.toLowerCase().indexOf(q);
+		return at < 0 ? '' : (at > 30 ? '…' : '') + text.slice(Math.max(0, at - 30), at + q.length + 40);
+	}
+	const since = (age: string) =>
+		age === 'all' ? 0 : age === 'today' ? new Date().setHours(0, 0, 0, 0) : Date.now() - (age === 'week' ? 7 : 30) * 864e5;
+
+	$: here = $openFolder && $library.folders[$openFolder] && !inTrash($library, $openFolder) ? $openFolder : null;
 	$: query = search.trim().toLowerCase();
-	$: files = Object.entries($savedNodesDatas)
-		.map(([key, data]) => ({ key, data, name: nameOf($library, key, data), at: $library.folders[$library.place[key]] ? $library.place[key] : null }))
-		.filter((f) =>
+	$: searching = !!query || side !== 'all' || age !== 'all';
+	$: all = Object.entries($savedNodesDatas).map(([key, data]) => ({
+		key,
+		data,
+		name: nameOf($library, key, data),
+		at: $library.folders[$library.place[key]] ? $library.place[key] : null,
+		gone: flowInTrash($library, key)
+	}));
+	$: files = all
+		.filter((f) => {
+			if (view === 'trash') return !!$library.trash[f.key] && !inTrash($library, f.at) && f.name.toLowerCase().includes(query);
+			if (f.gone) return false;
+			if (side !== 'all' && !f.data.flowInfos.some((i) => i.invert === (side === 'neg'))) return false;
+			if (new Date(f.data.modified).getTime() < since(age)) return false;
 			// a search looks everywhere, not just in this folder
-			query
-				? [f.name, ...f.data.flowInfos.map((i) => i.content)].join(' ').toLowerCase().includes(query)
-				: f.at === here
-		)
+			if (query) return `${f.name} ${textOf(f.key, f.data.modified)}`.toLowerCase().includes(query);
+			if (view === 'starred') return !!$library.stars[f.key];
+			return searching || f.at === here;
+		})
 		.sort((a, b) =>
 			sort === 'name'
 				? a.name.localeCompare(b.name, undefined, { numeric: true })
-				: new Date(b.data.modified).getTime() - new Date(a.data.modified).getTime()
+				: sort === 'created'
+					? new Date(b.data.created).getTime() - new Date(a.data.created).getTime()
+					: new Date(b.data.modified).getTime() - new Date(a.data.modified).getTime()
 		);
 	$: folders = Object.entries($library.folders)
-		.filter(([, f]) => (query ? f.name.toLowerCase().includes(query) : f.parent === here))
+		.filter(([id, f]) => {
+			if (view === 'trash') return !!f.trashed && !inTrash($library, f.parent) && f.name.toLowerCase().includes(query);
+			if (inTrash($library, id) || side !== 'all' || age !== 'all') return false;
+			if (query) return f.name.toLowerCase().includes(query);
+			return view === 'starred' ? !!$library.stars[id] : f.parent === here;
+		})
 		.sort(([, a], [, b]) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 	$: allFolders = Object.keys($library.folders)
+		.filter((id) => !inTrash($library, id))
 		.map((id) => ({ id, path: folderPath($library, id) }))
 		.sort((a, b) => a.path.localeCompare(b.path));
 	$: trail = (() => {
 		const steps: { id: string; name: string }[] = [];
-		for (let id = here; id && $library.folders[id] && steps.length < 20; id = $library.folders[id].parent)
+		for (let id = here; id && $library.folders[id] && steps.length < 40; id = $library.folders[id].parent)
 			steps.unshift({ id, name: $library.folders[id].name });
 		return steps;
 	})();
-	const count = (l: Library, id: string, saved: object) =>
-		Object.keys(saved).filter((k) => l.place[k] === id).length +
-		Object.values(l.folders).filter((f) => f.parent === id).length;
+	// only what is on screen can stay picked
+	$: shown = [...folders.map(([id]) => id), ...files.map((f) => f.key)];
+	$: chosen = picked.filter((id) => shown.includes(id));
+	$: used = all.reduce((n, f) => n + (typeof localStorage === 'undefined' ? 0 : (localStorage.getItem(f.key)?.length ?? 0)), 0);
+	const count = (l: Library, id: string, list: { at: string | null; gone: boolean }[]) =>
+		list.filter((f) => f.at === id && (!f.gone || inTrash(l, id))).length +
+		Object.values(l.folders).filter((f) => f.parent === id && (!f.trashed || inTrash(l, id))).length;
 
 	const when = (date: string) => {
 		const d = new Date(date);
@@ -82,11 +160,25 @@
 			? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 			: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 	};
+	const size = (chars: number) => (chars < 1024 ? `${chars} B` : chars < 1048576 ? `${Math.round(chars / 1024)} KB` : `${(chars / 1048576).toFixed(1)} MB`);
 
+	function reset() {
+		menu = naming = details = '';
+		picked = [];
+		selecting = false;
+	}
 	function go(id: string | null) {
+		view = 'mine';
 		openFolder.set(id);
 		search = '';
-		menu = naming = '';
+		side = age = 'all';
+		reset();
+	}
+	function show(which: typeof view) {
+		view = which;
+		search = '';
+		side = age = 'all';
+		reset();
 	}
 	function enter() {
 		const first = get(nodes).root.children[0] ?? null;
@@ -121,17 +213,59 @@
 		fileFlow(copy, $library.place[key] ?? null);
 		menu = '';
 	}
-	function remove(key: string, name: string) {
-		if (!confirm(`Delete "${name}" for good?`)) return;
-		if (key === openKey()) {
-			unsetFlowKey();
-			selectedFlowId.set(null);
-			replaceNodes(newNodes());
-		}
-		deleteNodes(key);
-		forgetFlow(key);
-		menu = '';
+	// the board must not keep saving into something that was just thrown out
+	function letGo(gone: (key: string) => boolean) {
+		const key = openKey();
+		if (!key || !gone(key)) return;
+		unsetFlowKey();
+		selectedFlowId.set(null);
+		replaceNodes(newNodes());
 	}
+	const label = (ids: string[]) =>
+		ids.length > 1
+			? `${ids.length} items`
+			: `"${$library.folders[ids[0]]?.name ?? all.find((f) => f.key === ids[0])?.name ?? 'Item'}"`;
+	function trash(ids: string[]) {
+		if (!ids.length || !saveOpenWork()) return;
+		const what = label(ids);
+		trashItems(ids);
+		letGo((key) => flowInTrash(get(library), key));
+		done = { text: `Moved ${what} to trash`, undo: () => restoreItems(ids) };
+		reset();
+	}
+	function move(ids: string[], to: string | null) {
+		const moving = ids.filter((id) => !$library.folders[id] || !isWithin($library, to, id));
+		if (!moving.length) return;
+		const what = label(moving);
+		const before = moving.map((id) => ({ id, from: ($library.folders[id] ? $library.folders[id].parent : $library.place[id]) ?? null }));
+		moveItems(moving, to);
+		done = {
+			text: `Moved ${what} to ${to ? $library.folders[to]?.name : 'My flows'}`,
+			undo: () => before.forEach((b) => moveItems([b.id], b.from))
+		};
+		reset();
+	}
+	function destroy(ids: string[]) {
+		if (!ids.length || !confirm(`Delete ${label(ids)} for good? This can't be undone.`)) return;
+		const inside = destroyFolders(ids.filter((id) => $library.folders[id]), Object.keys($savedNodesDatas));
+		const keys = [...ids.filter((id) => id.startsWith('flow:')), ...inside];
+		letGo((key) => keys.includes(key));
+		for (const key of keys) {
+			deleteNodes(key);
+			forgetFlow(key);
+		}
+		done = null;
+		reset();
+	}
+	function download(ids: string[]) {
+		if (!saveOpenWork()) return;
+		const tops = ids.filter((id) => $library.folders[id]);
+		if (!tops.length && ids.length === 1) return downloadSavedNodes(ids[0], all.find((f) => f.key === ids[0])?.name);
+		const inside = Object.keys($library.folders).filter((f) => !inTrash($library, f) && tops.some((id) => isWithin($library, f, id)));
+		const keys = all.filter((f) => ids.includes(f.key) || (!f.gone && f.at && inside.includes(f.at))).map((f) => f.key);
+		downloadSelection(keys, inside, tops.length === 1 && ids.length === 1 ? $library.folders[tops[0]].name : 'round-table-flows');
+	}
+	const toggle = (id: string) => (picked = picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]);
 	function startNaming(id: string, current: string) {
 		naming = id;
 		typed = current;
@@ -146,19 +280,51 @@
 		} else renameFlow(naming, name);
 		naming = '';
 	}
+	const drag = (event: DragEvent, id: string) => {
+		const ids = chosen.includes(id) ? chosen : [id];
+		event.dataTransfer?.setData('text/x-flow', JSON.stringify(ids));
+	};
 	function drop(event: DragEvent, folder: string | null) {
 		over = '';
-		const key = event.dataTransfer?.getData('text/x-flow');
-		if (!key) return;
+		const data = event.dataTransfer?.getData('text/x-flow');
+		if (!data) return;
 		event.preventDefault();
 		event.stopPropagation();
-		fileFlow(key, folder);
+		move(JSON.parse(data), folder);
 	}
 	const holds = (e: DragEvent, id: string) => {
-		if (!e.dataTransfer?.types.includes('text/x-flow')) return;
+		if (view === 'trash' || !e.dataTransfer?.types.includes('text/x-flow')) return;
 		e.preventDefault();
 		over = id;
 	};
+	function context(event: MouseEvent, id: string) {
+		if (event.target instanceof HTMLInputElement) return;
+		event.preventDefault();
+		menu = id;
+		details = '';
+	}
+	function keys(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			if (menu || naming || selecting) reset();
+			return;
+		}
+		const target = event.target as HTMLElement;
+		if (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) || target.isContentEditable || !searchBox?.offsetParent) return;
+		if (event.key === '/') {
+			event.preventDefault();
+			return searchBox.focus();
+		}
+		const id = target.closest<HTMLElement>('.card')?.dataset.id;
+		if (selecting && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
+			event.preventDefault();
+			picked = [...shown];
+		} else if (id && view !== 'trash' && event.key === 'F2') startNaming(id, $library.folders[id]?.name ?? all.find((f) => f.key === id)?.name ?? '');
+		else if ((event.key === 'Delete' || (event.metaKey && event.key === 'Backspace')) && (chosen.length || id)) {
+			event.preventDefault();
+			const ids = chosen.length ? chosen : [id as string];
+			view === 'trash' ? destroy(ids) : trash(ids);
+		}
+	}
 	const upload = () => document.getElementById('uploadId')?.click();
 	const focus = (node: HTMLInputElement) => {
 		node.focus();
@@ -167,7 +333,7 @@
 </script>
 
 <svelte:window
-	on:keydown={(e) => e.key === 'Escape' && (menu || naming) && (menu = naming = '')}
+	on:keydown={keys}
 	on:click={(e) => menu && e.target instanceof Element && e.target.isConnected && !e.target.closest('.card') && (menu = '')}
 />
 
@@ -177,24 +343,63 @@
 		<div class="actions">
 			<button type="button" class="neg" on:click={() => create('secondary')}>+ Neg flow</button>
 			<button type="button" class="aff" on:click={() => create('primary')}>+ Aff flow</button>
-			<button type="button" on:click={() => startNaming('new', '')}>+ Folder</button>
+			<button type="button" on:click={() => { show('mine'); startNaming('new', ''); }}>+ Folder</button>
 			<button type="button" on:click={upload}>Upload</button>
 			<button type="button" on:click={tutorial}>Tutorial</button>
 		</div>
-		<div class="find">
-			<input type="search" aria-label="Search flows" placeholder="Search all flows" bind:value={search} />
-			<select aria-label="Sort by" bind:value={sort}><option value="recent">Recent</option><option value="name">Name</option></select>
+		<div class="actions views" role="group" aria-label="View">
+			<button type="button" aria-pressed={view === 'mine'} on:click={() => go(here)}>Flows</button>
+			<button type="button" aria-pressed={view === 'starred'} on:click={() => show('starred')}>★ Starred</button>
+			<button type="button" aria-pressed={view === 'trash'} on:click={() => show('trash')}>Trash</button>
+			<span class="gap" />
+			<button type="button" aria-pressed={selecting} on:click={() => { selecting = !selecting; picked = []; menu = ''; }}>Select</button>
+			<button type="button" on:click={() => (layout = layout === 'grid' ? 'list' : 'grid')}>{layout === 'grid' ? 'List view' : 'Grid view'}</button>
 		</div>
-		<nav aria-label="Folder path">
-			<button type="button" class:over={over === 'top'} on:click={() => go(null)} on:dragover={(e) => holds(e, 'top')} on:dragleave={() => (over = '')} on:drop={(e) => drop(e, null)}>My flows</button>
-			{#each trail as step}
-				<span aria-hidden="true">›</span>
-				<button type="button" class:over={over === `p${step.id}`} on:click={() => go(step.id)} on:dragover={(e) => holds(e, `p${step.id}`)} on:dragleave={() => (over = '')} on:drop={(e) => drop(e, step.id)}>{step.name}</button>
-			{/each}
-		</nav>
+		<div class="find">
+			<input type="search" aria-label="Search flows" placeholder="Search names and what's inside" bind:value={search} bind:this={searchBox} />
+			<select aria-label="Sort by" bind:value={sort}><option value="recent">Last edited</option><option value="created">Newest</option><option value="name">Name</option></select>
+			{#if view !== 'trash'}<button type="button" aria-expanded={filtering} on:click={() => { filtering = !filtering; if (!filtering) side = age = 'all'; }}>Filter</button>{/if}
+		</div>
+		{#if view !== 'trash' && (filtering || side !== 'all' || age !== 'all')}
+			<div class="find filters">
+				<select aria-label="Side" bind:value={side}><option value="all">Any side</option><option value="aff">Aff</option><option value="neg">Neg</option></select>
+				<select aria-label="Edited" bind:value={age}><option value="all">Any time</option><option value="today">Today</option><option value="week">Past week</option><option value="month">Past month</option></select>
+			</div>
+		{/if}
+		{#if view === 'mine' && trail.length}
+			<nav aria-label="Folder path">
+				<button type="button" class:over={over === 'top'} on:click={() => go(null)} on:dragover={(e) => holds(e, 'top')} on:dragleave={() => (over = '')} on:drop={(e) => drop(e, null)}>My flows</button>
+				{#each trail as step}
+					<span aria-hidden="true">›</span>
+					<button type="button" class:over={over === `p${step.id}`} on:click={() => go(step.id)} on:dragover={(e) => holds(e, `p${step.id}`)} on:dragleave={() => (over = '')} on:drop={(e) => drop(e, step.id)}>{step.name}</button>
+				{/each}
+			</nav>
+		{:else if view === 'trash' && shown.length}
+			<div class="actions"><button type="button" on:click={() => destroy(shown)}>Empty trash</button></div>
+		{/if}
 	</header>
 
-	<div class="view">
+		{#if selecting}
+			<div class="actions bulk" role="toolbar" aria-label="Selected items">
+				<strong>{chosen.length} selected</strong>
+				<button type="button" on:click={() => (picked = chosen.length === shown.length ? [] : [...shown])}>{chosen.length === shown.length && shown.length ? 'Clear' : 'Select all'}</button>
+				{#if view === 'trash'}
+					<button type="button" disabled={!chosen.length} on:click={() => { restoreItems(chosen); reset(); }}>Restore</button>
+					<button type="button" disabled={!chosen.length} on:click={() => destroy(chosen)}>Delete forever</button>
+				{:else}
+					<select aria-label="Move selected to" disabled={!chosen.length} value="-" on:change={(e) => move(chosen, e.currentTarget.value || null)}>
+						<option value="-" disabled>Move to…</option>
+						<option value="">My flows</option>
+						{#each allFolders.filter((f) => !chosen.some((id) => isWithin($library, f.id, id))) as f}<option value={f.id}>{f.path}</option>{/each}
+					</select>
+					<button type="button" disabled={!chosen.length} on:click={() => { starItems(chosen, !chosen.every((id) => $library.stars[id])); reset(); }}>Star</button>
+					<button type="button" disabled={!chosen.length} on:click={() => download(chosen)}>Download</button>
+					<button type="button" disabled={!chosen.length} on:click={() => trash(chosen)}>Trash</button>
+				{/if}
+			</div>
+		{/if}
+
+	<div class="view" class:list={layout === 'list'}>
 		{#if naming === 'new'}
 			<form class="card" on:submit|preventDefault={saveName}>
 				<input aria-label="Folder name" placeholder="Folder name" bind:value={typed} use:focus />
@@ -202,65 +407,109 @@
 			</form>
 		{/if}
 		{#each folders as [id, folder] (id)}
-			<div class="card folder" class:over={over === id} role="group" aria-label="Folder {folder.name}" on:dragover={(e) => holds(e, id)} on:dragleave={() => (over = '')} on:drop={(e) => drop(e, id)}>
+			<div class="card folder" class:over={over === id} class:chosen={chosen.includes(id)} data-id={id} role="group" aria-label="Folder {folder.name}" draggable={view !== 'trash' && naming !== id} on:dragstart={(e) => drag(e, id)} on:dragover={(e) => holds(e, id)} on:dragleave={() => (over = '')} on:drop={(e) => drop(e, id)} on:contextmenu={(e) => context(e, id)}>
 				{#if naming === id}
 					<form on:submit|preventDefault={saveName}><input aria-label="New name" bind:value={typed} use:focus /><button type="submit">Save</button></form>
 				{:else}
 					<div class="line">
-						<button type="button" class="main" on:click={() => go(id)}>
-							<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 5h6l2 2h10v12H3z" /></svg>
-							<strong>{folder.name}</strong><small>{count($library, id, $savedNodesDatas)} inside</small>
+						{#if selecting}<input type="checkbox" aria-label="Select {folder.name}" checked={chosen.includes(id)} on:change={() => toggle(id)} />{/if}
+						<button type="button" class="main" on:click={() => (selecting ? toggle(id) : view === 'trash' ? (menu = id) : go(id))}>
+							<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style={folder.color ? `color: ${folder.color}` : ''}><path fill="currentColor" d="M3 5h6l2 2h10v12H3z" /></svg>
+							<strong>{folder.name}</strong>{#if $library.stars[id]}<span class="star" aria-label="Starred">★</span>{/if}<small>{count($library, id, all)} inside</small>
 						</button>
-						<button type="button" class="more" aria-label="Options for {folder.name}" aria-expanded={menu === id} on:click={() => (menu = menu === id ? '' : id)}>⋯</button>
+						<button type="button" class="more" aria-label="Options for {folder.name}" aria-expanded={menu === id} on:click={() => { menu = menu === id ? '' : id; details = ''; }}>⋯</button>
 					</div>
 					{#if menu === id}
 						<div class="menu">
-							<button type="button" on:click={() => startNaming(id, folder.name)}>Rename</button>
-							<button type="button" on:click={() => { removeFolder(id); menu = ''; }}>Remove folder, keep flows</button>
+							{#if view === 'trash'}
+								<button type="button" on:click={() => { restoreItems([id]); reset(); }}>Restore</button>
+								<button type="button" on:click={() => destroy([id])}>Delete forever</button>
+							{:else}
+								<button type="button" on:click={() => startNaming(id, folder.name)}>Rename</button>
+								<button type="button" on:click={() => { starItems([id], !$library.stars[id]); menu = ''; }}>{$library.stars[id] ? 'Unstar' : 'Star'}</button>
+								<label>Move to
+									<select value={folder.parent ?? ''} on:change={(e) => move([id], e.currentTarget.value || null)}>
+										<option value="">My flows</option>
+										{#each allFolders.filter((f) => !isWithin($library, f.id, id)) as f}<option value={f.id}>{f.path}</option>{/each}
+									</select>
+								</label>
+								<div class="swatches" role="group" aria-label="Folder color">
+									<button type="button" aria-label="Default color" class="swatch none" on:click={() => colorFolder(id, '')} />
+									{#each colors as color, i}<button type="button" aria-label="Color {i + 1}" class="swatch" style="background: {color}" on:click={() => colorFolder(id, color)} />{/each}
+								</div>
+								<button type="button" on:click={() => download([id])}>Download folder</button>
+								<button type="button" on:click={() => { removeFolder(id); menu = ''; }}>Remove folder, keep flows</button>
+								<button type="button" on:click={() => trash([id])}>Move to trash</button>
+							{/if}
 						</div>
 					{/if}
 				{/if}
 			</div>
 		{/each}
 		{#each files as file (file.key)}
-			<div class="card" role="group" aria-label="Flow {file.name}" draggable={naming !== file.key} on:dragstart={(e) => e.dataTransfer?.setData('text/x-flow', file.key)}>
+			<div class="card" class:chosen={chosen.includes(file.key)} data-id={file.key} role="group" aria-label="Flow {file.name}" draggable={view !== 'trash' && naming !== file.key} on:dragstart={(e) => drag(e, file.key)} on:contextmenu={(e) => context(e, file.key)}>
 				{#if naming === file.key}
 					<form on:submit|preventDefault={saveName}><input aria-label="New name" bind:value={typed} use:focus /><button type="submit">Save</button></form>
 				{:else}
 					<div class="line">
-						<button type="button" class="main" on:click={() => open(file.key)}>
-							<strong>{file.name}</strong>
-							<small>{when(file.data.modified)}{file.key === openKey() && $nodes.root.children.length ? ' · open now' : ''}{query && file.at ? ` · in ${folderPath($library, file.at)}` : ''}</small>
+						{#if selecting}<input type="checkbox" aria-label="Select {file.name}" checked={chosen.includes(file.key)} on:change={() => toggle(file.key)} />{/if}
+						<button type="button" class="main" on:click={() => (selecting ? toggle(file.key) : view === 'trash' ? (menu = file.key) : open(file.key))}>
+							<strong>{file.name}{#if $library.stars[file.key]} <span class="star" aria-label="Starred">★</span>{/if}</strong>
+							<small>{when(file.data.modified)}{file.key === openKey() && $nodes.root.children.length ? ' · open now' : ''}{(searching || view === 'starred') && file.at ? ` · in ${folderPath($library, file.at)}` : ''}</small>
+							{#if query && !file.name.toLowerCase().includes(query)}<small class="excerpt">{excerpt(textOf(file.key, file.data.modified), query)}</small>{/if}
 							<span class="tabs">{#each file.data.flowInfos.slice(0, 6) as info}<span class:palette-accent={!info.invert} class:palette-accent-secondary={info.invert}>{info.content.trim() || (info.invert ? 'Neg' : 'Aff')}</span>{/each}{#if file.data.flowInfos.length > 6}<span>+{file.data.flowInfos.length - 6}</span>{/if}</span>
 						</button>
-						<button type="button" class="more" aria-label="Options for {file.name}" aria-expanded={menu === file.key} on:click={() => (menu = menu === file.key ? '' : file.key)}>⋯</button>
+						<button type="button" class="more" aria-label="Options for {file.name}" aria-expanded={menu === file.key} on:click={() => { menu = menu === file.key ? '' : file.key; details = ''; }}>⋯</button>
 					</div>
 					{#if menu === file.key}
 						<div class="menu">
-							<button type="button" on:click={() => startNaming(file.key, file.name)}>Rename</button>
-							<label>Move to
-								<select value={file.at ?? ''} on:change={(e) => { fileFlow(file.key, e.currentTarget.value || null); menu = ''; }}>
-									<option value="">My flows</option>
-									{#each allFolders as f}<option value={f.id}>{f.path}</option>{/each}
-								</select>
-							</label>
-							<button type="button" on:click={() => duplicate(file.key, file.name)}>Make a copy</button>
-							<button type="button" on:click={() => downloadSavedNodes(file.key, file.name)}>Download</button>
-							<button type="button" on:click={() => remove(file.key, file.name)}>Delete</button>
+							{#if view === 'trash'}
+								<button type="button" on:click={() => { restoreItems([file.key]); reset(); }}>Restore</button>
+								<button type="button" on:click={() => destroy([file.key])}>Delete forever</button>
+							{:else}
+								<button type="button" on:click={() => startNaming(file.key, file.name)}>Rename</button>
+								<button type="button" on:click={() => { starItems([file.key], !$library.stars[file.key]); menu = ''; }}>{$library.stars[file.key] ? 'Unstar' : 'Star'}</button>
+								<label>Move to
+									<select value={file.at ?? ''} on:change={(e) => move([file.key], e.currentTarget.value || null)}>
+										<option value="">My flows</option>
+										{#each allFolders as f}<option value={f.id}>{f.path}</option>{/each}
+									</select>
+								</label>
+								<button type="button" on:click={() => duplicate(file.key, file.name)}>Make a copy</button>
+								<button type="button" on:click={() => download([file.key])}>Download</button>
+								<button type="button" aria-expanded={details === file.key} on:click={() => (details = details ? '' : file.key)}>Details</button>
+								<button type="button" on:click={() => trash([file.key])}>Move to trash</button>
+								{#if details === file.key}
+									<dl>
+										<dt>Where</dt><dd>{folderPath($library, file.at) || 'My flows'}</dd>
+										<dt>Made</dt><dd>{new Date(file.data.created).toLocaleString('en-US')}</dd>
+										<dt>Last edit</dt><dd>{new Date(file.data.modified).toLocaleString('en-US')}</dd>
+										<dt>Sheets</dt><dd>{file.data.flowInfos.length}</dd>
+										<dt>Size</dt><dd>{size(localStorage.getItem(file.key)?.length ?? 0)}</dd>
+									</dl>
+								{/if}
+							{/if}
 						</div>
 					{/if}
 				{/if}
 			</div>
 		{/each}
 		{#if !folders.length && !files.length && naming !== 'new'}
-			<p class="empty">{query ? 'Nothing matches that.' : 'This folder is empty.'}</p>
+			<p class="empty">{searching ? 'Nothing matches that.' : view === 'trash' ? 'Trash is empty.' : view === 'starred' ? 'Nothing starred yet. Use ⋯ on a flow or folder.' : 'This folder is empty.'}</p>
 		{/if}
-		<p class="note">Kept in this browser until you delete them. Clearing site data erases them, so download the ones that matter.</p>
+		<p class="note">{view === 'trash' ? 'Trash keeps things until you delete them for good.' : 'Kept in this browser until you delete them. Clearing site data erases them, so download the ones that matter.'} Flows use {size(used)} of about 5 MB.</p>
 	</div>
+	{#if done}
+		<div class="toast" role="status">
+			<span>{done.text}</span>
+			<button type="button" on:click={() => { done?.undo(); done = null; }}>Undo</button>
+			<button type="button" aria-label="Dismiss" on:click={() => (done = null)}>×</button>
+		</div>
+	{/if}
 </div>
 
 <style>
-	.library { display: flex; flex-direction: column; height: 100%; width: 100%; min-width: 0; box-sizing: border-box; background: var(--background); border-radius: var(--border-radius); color: var(--text); }
+	.library { position: relative; display: flex; flex-direction: column; height: 100%; width: 100%; min-width: 0; box-sizing: border-box; background: var(--background); border-radius: var(--border-radius); color: var(--text); }
 	header { display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 8px; }
 	h1 { margin: 0; line-height: 1.1em; }
 	.actions, nav, .menu { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -280,12 +529,39 @@
 	.line { display: flex; align-items: flex-start; gap: 4px; }
 	.main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; background: none; overflow-wrap: anywhere; }
 	.folder .main { flex-direction: row; align-items: center; gap: 8px; color: var(--table-text); }
-	.folder .main strong { color: var(--text); }
+	.folder .main strong { color: var(--text); flex: 1; min-width: 0; overflow-wrap: break-word; }
+	.folder .main small { white-space: nowrap; }
+	.folder .main svg { flex: none; }
 	.more { background: none; }
 	small { color: var(--text-weak); }
 	.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
 	.tabs span { font-size: 0.75rem; padding: 1px 7px; border-radius: 6px; background: var(--this-background-indent, var(--background-indent)); color: var(--this-text, var(--text)); }
 	.menu { padding: 8px 4px 2px; border-top: 1px solid var(--background-active); margin-top: 6px; }
+	.actions .gap { flex: 1; }
+	.views button[aria-pressed='true'] { border-color: var(--table-text); }
+	.filters select { flex: 1; min-width: 0; }
+	.view.list { grid-template-columns: 1fr; gap: 4px; }
+	.view.list .tabs { display: none; }
+	.view.list .main small.excerpt { flex-basis: 100%; }
+	.chosen { border-color: var(--table-text); background: var(--background-indent); }
+	input[type='checkbox'] { width: 20px; height: 20px; margin: 9px 2px 0; flex: none; }
+	.star { color: #f59e0b; }
+	.excerpt { font-style: italic; }
+	.swatches { display: flex; gap: 6px; width: 100%; }
+	.swatch { width: 28px; height: 28px; padding: 0; border-radius: 50%; }
+	.swatch.none { background: var(--table-text); opacity: 0.4; }
+	dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; width: 100%; margin: 4px 0; font-size: 0.8rem; }
+	dt { color: var(--text-weak); }
+	dd { margin: 0; overflow-wrap: anywhere; }
+	.toast { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--background-indent); border: 1px solid var(--table-text); border-radius: 10px; z-index: 5; }
+	.toast span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+	.bulk { position: sticky; top: 0; z-index: 4; padding: 6px 12px; background: var(--background); }
+	@media (max-width: 700px) {
+		.library { overflow-y: auto; }
+		.view { flex: none; overflow: visible; }
+		header { padding-bottom: 4px; }
+		.toast { position: fixed; bottom: calc(12px + env(safe-area-inset-bottom)); }
+	}
 	.empty, .note { grid-column: 1 / -1; color: var(--text-weak); margin: 4px 0; }
 	.note { font-size: 0.8rem; }
 </style>

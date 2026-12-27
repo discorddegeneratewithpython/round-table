@@ -4,6 +4,7 @@ import { readLibrary, mergeLibrary, type Library } from './library';
 // best we can do is one download holding every saved flow.
 import { get, writable } from 'svelte/store';
 import { downloadString, getJson } from './file';
+import { fileName as safeName } from './autoSave';
 import { isNodesWorthSaving } from './node';
 import { nodes, sideDocText, subscribeFlowsChange } from './store';
 
@@ -105,6 +106,27 @@ export async function startBackup() {
 	if (!folder) return;
 	const granted = (await folder.queryPermission({ mode: 'readwrite' })) === 'granted';
 	backupStatus.set({ state: granted ? 'on' : 'paused', folder: folder.name });
+}
+
+// Some flows, and the folders they sit in, as one file that Open can read back.
+export function downloadSelection(keys: string[], folders: string[], name: string) {
+	const all = readLibrary();
+	const index = JSON.parse(localStorage.getItem('savedFlows') || '{}');
+	const part = { folders: {} as Library['folders'], place: {} as Library['place'], names: {} as Library['names'] };
+	// the top of what was picked becomes the top of the file
+	for (const id of folders)
+		if (all.folders[id]) part.folders[id] = { ...all.folders[id], parent: folders.includes(all.folders[id].parent ?? '') ? all.folders[id].parent : null };
+	const flows: { [key: string]: string } = {};
+	const picked: { [key: string]: unknown } = {};
+	for (const key of keys) {
+		const data = localStorage.getItem(key);
+		if (!data || !index[key]) continue;
+		flows[key] = data;
+		picked[key] = index[key];
+		if (part.folders[all.place[key]]) part.place[key] = all.place[key];
+		if (all.names[key]) part.names[key] = all.names[key];
+	}
+	downloadString(JSON.stringify({ isBackup: true, index: picked, flows, library: part }), safeName(name));
 }
 
 // Everything saved in this browser, as one file that Open can read back.

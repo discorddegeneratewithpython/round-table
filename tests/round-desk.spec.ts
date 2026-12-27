@@ -895,7 +895,6 @@ test('the home screen files flows into folders without losing any', async ({ pag
 	await expect(page.getByPlaceholder('type here')).toHaveValue('First words');
 	await page.reload();
 	await home.click();
-	await lib.getByRole('button', { name: 'My flows' }).click();
 	await lib.getByRole('button', { name: /^Spring/ }).click();
 	await lib.getByRole('button', { name: 'Options for Spring' }).count();
 	await lib.getByRole('button', { name: 'My flows' }).click();
@@ -903,11 +902,11 @@ test('the home screen files flows into folders without losing any', async ({ pag
 	await lib.getByRole('button', { name: 'Remove folder, keep flows' }).click();
 	for (const name of ['Quarterfinal', 'Quarterfinal (copy)', 'Second set'])
 		await expect(lib.getByRole('group', { name: `Flow ${name}`, exact: true })).toBeVisible();
-	page.once('dialog', (d) => d.accept());
 	await lib.getByRole('button', { name: 'Options for Quarterfinal (copy)' }).click();
-	await lib.getByRole('button', { name: 'Delete' }).click();
+	await lib.getByRole('button', { name: 'Move to trash' }).click();
 	await expect(lib.getByRole('group', { name: 'Flow Quarterfinal (copy)' })).toHaveCount(0);
-	await lib.getByLabel('Search flows').fill('first words');
+	// search looks inside flows too
+	await lib.getByLabel('Search flows').fill('zzz');
 	await expect(lib.getByText('Nothing matches that.')).toBeVisible();
 	await lib.getByLabel('Search flows').fill('quarter');
 	await expect(lib.getByRole('group', { name: 'Flow Quarterfinal' })).toBeVisible();
