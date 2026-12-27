@@ -295,3 +295,11 @@ a:active {
 		scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-background);
 	}
 }
+
+/* Keyboard users can see where they are. */
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+	outline: 2px solid var(--brand, #7c3aed);
+	outline-offset: 1px;
+}

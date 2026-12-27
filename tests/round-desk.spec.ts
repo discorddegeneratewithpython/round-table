@@ -500,3 +500,35 @@ test('a running timer shows while the clock is closed, and the beep is opt-in', 
 	await page.clock.runFor(5000);
 	expect(await tones()).toBe(after);
 });
+
+test('desktop shortcuts run the clocks, switch flows and save', async ({ page }) => {
+	await page.goto(BASE + '/app');
+	const add = page.locator('button.palette-accent').filter({ hasText: /aff/i }).first();
+	await add.click();
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('first');
+	await add.click();
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('second');
+	await page.keyboard.press('Alt+Digit1');
+	await expect(page.locator('.flow textarea')).toHaveValue('first');
+	await page.keyboard.press('Alt+KeyS');
+	await expect(page).toHaveTitle(/^0\d:\d\d AC - Round Table$/);
+	// opening the menu shows the same clock still ticking, and pausing it works from the keys
+	await page.locator('.timer .buttons button').first().click();
+	const digits = page.locator('div.over + div.timer input.seconds');
+	const before = await digits.inputValue();
+	await expect.poll(() => digits.inputValue()).not.toBe(before);
+	await page.keyboard.press('Alt+KeyS');
+	const stopped = await digits.inputValue();
+	await page.waitForTimeout(1300);
+	await expect(digits).toHaveValue(stopped);
+	await expect(page).not.toHaveTitle(/AC - /);
+	await page.keyboard.press('Alt+KeyS');
+	await expect.poll(() => digits.inputValue()).not.toBe(stopped);
+	const saved = page.waitForEvent('download');
+	await page.keyboard.press('ControlOrMeta+KeyS');
+	expect((await saved).suggestedFilename()).toMatch(/json$/);
+	await page.keyboard.press('ControlOrMeta+Slash');
+	await expect(page.getByText('Start or pause the speech timer')).toBeVisible();
+});

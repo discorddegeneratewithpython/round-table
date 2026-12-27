@@ -15,15 +15,20 @@
 
 	let interval: NodeJS.Timeout | null = null;
 
-	if (state.name == 'running') {
-		startInterval();
+	// The clock follows its state, so a keyboard shortcut can start or stop it too.
+	$: follow(state.name);
+	$: time, updateMinutesSeconds();
+	function follow(name: TimeState['name']) {
+		if (name == 'running' && !interval) {
+			startInterval();
+		} else if (name != 'running' && interval) {
+			clearInterval(interval);
+			interval = null;
+		}
 	}
 
 	export function pause() {
 		if (state.name == 'running') {
-			if (interval) {
-				clearInterval(interval);
-			}
 			state = { name: 'paused' };
 		}
 	}
@@ -52,7 +57,6 @@
 			startTime: Date.now(),
 			ogTime: time
 		};
-		startInterval();
 	}
 
 	export function set(newTime: number) {
@@ -218,5 +222,8 @@
 
 	.time input:disabled {
 		cursor: not-allowed;
+		/* Safari greys out disabled fields, which hid the running time */
+		-webkit-text-fill-color: currentColor;
+		opacity: 1;
 	}
 </style>

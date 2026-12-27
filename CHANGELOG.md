@@ -4,6 +4,11 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.1
 
+- Computer keyboard shortcuts for the timers (Alt+S, X, A, N), saving and opening files, and jumping between flows. Press Ctrl+/ or Cmd+/ to see them all
+- A running timer shows in the browser tab title
+- Dragging a file onto the window now shows where to drop it
+- Clearer outline when you move around with the keyboard
+- Running timer digits are no longer greyed out in Safari
 - Fixed the purple table not showing on the front page in iPhone Safari
 - A running timer stays visible, small, when you close the clock
 - New "Annoying beep" switch in the clock menu for when time is up (off unless you turn it on)

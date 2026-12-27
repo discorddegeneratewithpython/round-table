@@ -36,6 +36,26 @@
 			]
 		},
 		{
+			name: 'Timers',
+			context: 'Start and stop without the mouse',
+			shortcuts: [
+				{ keys: ['option', 's'], description: 'Start or pause the speech timer' },
+				{ keys: ['option', 'x'], description: 'Go to the next speech' },
+				{ keys: ['option', 'a'], description: 'Start or pause the first prep timer' },
+				{ keys: ['option', 'n'], description: 'Start or pause the second prep timer' }
+			]
+		},
+		{
+			name: 'Files and flows',
+			context: 'Available anywhere in the app',
+			shortcuts: [
+				{ keys: ['commandControl', 's'], description: 'Save flows to a file' },
+				{ keys: ['commandControl', 'o'], description: 'Open a saved file' },
+				{ keys: ['commandControl', '/'], description: 'Show this list' },
+				{ keys: ['option', '1'], description: 'Jump to flow 1 (up to 9)' }
+			]
+		},
+		{
 			name: 'Navigation',
 			context: 'When a cell is focused',
 			shortcuts: [

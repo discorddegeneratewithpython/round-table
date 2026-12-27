@@ -130,6 +130,7 @@
 			<TableMark size={88} />
 			<strong>Pull up a chair</strong>
 			<span>Tap + aff or + neg to start a new flow.</span>
+			<span class="keys-hint">On a computer, press Ctrl or Cmd + / for keyboard shortcuts.</span>
 			<span class="start-tutorial">Start the tutorial</span>
 		</div>
 	{:else}
@@ -215,4 +216,6 @@
 	.continue p {
 		color: var(--text-weak);
 	}
+	.keys-hint { display: none; font-size: 0.8rem; opacity: 0.6; }
+	@media (hover: hover) and (min-width: 701px) { .keys-hint { display: block; } }
 </style>

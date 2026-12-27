@@ -103,6 +103,57 @@
 			stopBeeping();
 		}
 		ticking = next;
+		// a running clock also shows on the browser tab
+		const soonest = next[next.length - 1];
+		if (soonest) {
+			document.title = `${show(soonest.left)} ${soonest.label} - Round Table`;
+		} else if (titled) {
+			document.title = titled;
+		}
+	}
+	let titled = '';
+
+	function startOrPause(clock: TimerState | SpeechTimerState, full: number) {
+		if (clock.state.name === 'running') {
+			const left = clock.state.ogTime - (Date.now() - clock.state.startTime);
+			clock.time = Math.max(0, left);
+			clock.state = { name: 'paused' };
+		} else {
+			if (clock.time <= 0) clock.time = full;
+			clock.state = { name: 'running', startTime: Date.now(), ogTime: clock.time };
+		}
+		states = states;
+		check();
+	}
+
+	// Alt + a letter runs the clocks without the mouse. e.code, because a Mac
+	// types symbols when Option is held.
+	function shortcut(e: KeyboardEvent) {
+		if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+		if (e.target instanceof HTMLElement && e.target.closest('dialog')) return;
+		const speeches = debateStyle.timerSpeeches;
+		const at = states.speech.resetTimeIndex;
+		let run: (() => void) | undefined;
+		if (e.code === 'KeyS') run = () => startOrPause(states.speech, speeches[at].time);
+		const { prep, prepSecondary } = states;
+		if (e.code === 'KeyA' && prep) run = () => startOrPause(prep, prep.resetTime);
+		if (e.code === 'KeyN' && prepSecondary)
+			run = () => startOrPause(prepSecondary, prepSecondary.resetTime);
+		if (e.code === 'KeyX' && speeches.length > 1)
+			run = () => {
+				const next = (at + 1) % speeches.length;
+				states.speech = {
+					resetTimeIndex: next,
+					time: speeches[next].time,
+					state: { name: 'paused' }
+				};
+				check();
+			};
+		if (!run) return;
+		e.preventDefault();
+		if (e.repeat) return;
+		if (beep) unlock();
+		run();
 	}
 
 	const BEEP = 'rt-beep';
@@ -110,10 +161,12 @@
 		try {
 			beep = localStorage.getItem(BEEP) === 'on';
 		} catch {}
+		titled = document.title;
 		const every = setInterval(check, 200);
 		return () => {
 			clearInterval(every);
 			stopBeeping();
+			document.title = titled;
 		};
 	});
 
@@ -136,6 +189,8 @@
 		return `${two(Math.floor(seconds / 60))}:${two(seconds % 60)}`;
 	};
 </script>
+
+<svelte:window on:keydown={shortcut} />
 
 <!-- any tap here (play, usually) lets the phone make sound later -->
 <!-- svelte-ignore a11y-no-static-element-interactions -->

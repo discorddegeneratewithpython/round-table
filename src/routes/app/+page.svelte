@@ -20,7 +20,7 @@
 	import { activeMouse, analyticRequest, flowsChange, nodes, pendingAction, sideDocText } from '$lib/models/store';
 	import { createKeyDownHandler } from '$lib/models/key';
 	import Prelude from '$lib/components/Prelude.svelte';
-	import { loadNodes, importSettingsJson } from '$lib/models/file';
+	import { loadNodes, importSettingsJson, downloadJson } from '$lib/models/file';
 	import Timers from '$lib/components/Timers.svelte';
 	import Help from '$lib/components/Help.svelte';
 	import Shortcuts from '$lib/components/Shortcuts.svelte';
@@ -270,13 +270,52 @@
 	function handleKeydown(e: KeyboardEvent) {
 		if (e.target instanceof HTMLElement && e.target.closest('dialog')) return;
 		$activeMouse = false;
+		if (desktopKeys(e)) return;
 		// Shortcuts edit my flows, so they stay off while a partner's is showing.
 		if ($viewing) return;
 		keyDownHandler(e);
 	}
 
+	// What people expect from a desktop app: save, open, help, and jump to a flow.
+	function desktopKeys(e: KeyboardEvent): boolean {
+		const command = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
+		const typing = e.target instanceof HTMLElement && e.target.closest('input, textarea, select');
+		let run: (() => void) | undefined;
+		if (command && e.code === 'KeyS')
+			run = () => {
+				if (!$nodes.root.children.length) return;
+				resolvePendingAction($nodes);
+				downloadJson($nodes, $sideDocText);
+			};
+		else if (command && e.code === 'KeyO')
+			run = () => document.getElementById('uploadId')?.click();
+		else if ((command && e.code === 'Slash') || (e.key === '?' && !typing))
+			run = () => openPopup(Shortcuts, 'Shortcuts');
+		else if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^Digit[1-9]$/.test(e.code)) {
+			const id = $nodes.root.children[Number(e.code.slice(5)) - 1];
+			if (id && !$viewing) run = () => clickTab(id);
+		}
+		if (!run) return false;
+		e.preventDefault();
+		if (!e.repeat) run();
+		return true;
+	}
+
+	// While a file hangs over the window, say what letting go will do.
+	let dropping = false;
+	let dropTimer: ReturnType<typeof setTimeout>;
+	function fileOver(e: DragEvent) {
+		if (!e.dataTransfer?.types.includes('Files')) return;
+		if (e.target instanceof Element && e.target.closest('dialog')) return;
+		e.preventDefault();
+		dropping = true;
+		clearTimeout(dropTimer);
+		dropTimer = setTimeout(() => (dropping = false), 200);
+	}
+
 	function readUploadDragged(e: DragEvent) {
 		e.preventDefault();
+		dropping = false;
 		let file = e?.dataTransfer?.files[0];
 		if (file == undefined) {
 			return;
@@ -391,6 +430,7 @@
 	on:keydown={handleKeydown}
 	on:mousemove={handleMouseMove}
 	on:dragenter={preventDefault}
+	on:dragover={fileOver}
 	on:drop={readUploadDragged}
 />
 <main class:activeMouse class="palette-plain">
@@ -400,6 +440,9 @@
 			<span>{$storageWarning}</span>
 			<button type="button" aria-label="Dismiss warning" on:click={() => storageWarning.set('')}>&times;</button>
 		</div>
+	{/if}
+	{#if dropping}
+		<div class="drop-hint"><div><strong>Drop to open</strong><span>A saved flow (.json) from Round Table</span></div></div>
 	{/if}
 	{#if deleted}
 		<div class="undo-toast" role="status">
@@ -677,6 +720,9 @@
 		height: var(--main-height);
 		grid-area: side-doc;
 	}
+	.drop-hint { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgba(10, 10, 16, 0.6); pointer-events: none; }
+	.drop-hint div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; border: 3px dashed var(--brand); border-radius: 16px; color: white; }
+	.drop-hint strong { font-size: 1.6rem; }
 	.undo-toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; background: var(--background); color: var(--text); border: 1px solid var(--background-active); border-radius: 10px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3); white-space: nowrap; }
 	.undo-toast button { min-height: 44px; min-width: 44px; border: 0; border-radius: 8px; background: var(--background-indent); color: var(--text); font-weight: 700; cursor: pointer; }
 	.storage-warning { position: fixed; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); margin: 0 auto; max-width: 520px; z-index: 31; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; background: var(--background); color: var(--text); border: 2px solid #c2571a; border-radius: 10px; }
