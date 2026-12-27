@@ -5,7 +5,7 @@
 	export let spin = false;
 </script>
 
-<img class="table-mark" class:spin src="{base}/favicon.png?v=2" alt="" aria-hidden="true" width={size} height={size} />
+<img class="table-mark" class:spin src="{base}/favicon.png?v=3" alt="" aria-hidden="true" width={size} height={size} />
 
 <style>
 	img { display: inline-block; vertical-align: middle; flex: none; }

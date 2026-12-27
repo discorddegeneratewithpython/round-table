@@ -496,7 +496,7 @@
 					resize
 					buttons={[
 						{
-							icon: 'link',
+							icon: 'question',
 							onclick: () => openPopup(Help, 'Help'),
 							tooltip: $isChangelogVersionCurrent ? 'help' : 'new updates',
 							tutorialHighlight: 1,
@@ -524,7 +524,7 @@
 				/>
 			</div>
 			<div class="tools">
-				<button class="round-desk" type="button" on:click={() => roundDesk.open()} aria-label="Round Table"><span>Round Table</span><img src="{base}/favicon.png?v=2" alt="" width="34" height="34" /></button>
+				<button class="round-desk" type="button" on:click={() => roundDesk.open()} aria-label="Round Table"><span>Round Table</span><img src="{base}/favicon.png?v=3" alt="" width="34" height="34" /></button>
 				<VibePicker />
 			</div>
 			<PartnerSwitch />

@@ -30,4 +30,4 @@ s = s.replace('		<meta name="apple-mobile-web-app-title"', `		<link rel="manifes
 ${tags}		<meta name="apple-mobile-web-app-title"`);
 fs.writeFileSync('src/app.html', s);
 fs.writeFileSync('static/manifest.webmanifest', JSON.stringify({ id: '/app', name: 'Round Table', short_name: 'Round Table', description: 'Flow debate rounds with your partner.', start_url: '/app', scope: '/', display: 'standalone', orientation: 'any', background_color: BG, theme_color: BG, icons: [
-  { src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }, null, '\t') + '\n');
+  { src: '/icon-192.png?v=3', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png?v=3', sizes: '512x512', type: 'image/png' }, { src: '/icon-maskable-512.png?v=3', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }, null, '\t') + '\n');

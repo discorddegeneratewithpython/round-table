@@ -11,7 +11,7 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="refresh" content="30">
 <title>Round Table: back in a sec</title>
-<link rel="icon" href="/favicon.png?v=2">
+<link rel="icon" href="/favicon.png?v=3">
 <style>
 	body { margin:0; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; padding:24px; box-sizing:border-box; background:#0e0e18; color:#e4e5ee; font-family:Inter,-apple-system,system-ui,sans-serif; text-align:center; }
 	h1 { margin:0; font-size:2.6rem; }

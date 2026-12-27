@@ -707,3 +707,16 @@ test('cards sit under the answer they back, and the order and wording are mine t
 	await page.getByRole('button', { name: 'Remove Card 2' }).click();
 	await expect(draft).not.toHaveValue(/Buses are cheaper/);
 });
+
+test('the question mark opens a help center', async ({ page }) => {
+	await page.goto(BASE + '/app');
+	await page.locator('.header').getByRole('button').first().click();
+	await page.getByText('How do I use the Speech builder?').click();
+	await expect(page.getByText('No AI writes anything.', { exact: false })).toBeVisible();
+	if (process.env.HELP_SHOT) {
+		await page.screenshot({ path: '/tmp/sp/help-desk.png' });
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.waitForTimeout(1200);
+		await page.screenshot({ path: '/tmp/sp/help-phone.png' });
+	}
+});

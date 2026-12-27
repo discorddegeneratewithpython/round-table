@@ -196,6 +196,14 @@
 			`
 		},
 		{
+			name: 'question',
+			svg: `
+<circle cx="50" cy="50" r="40" stroke="currentColor" stroke-width="8"/>
+<path d="M38 39C38 32 43 27 50 27C57 27 62 32 62 38C62 48 50 47 50 58" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="50" cy="72" r="6" fill="currentColor"/>
+			`
+		},
+		{
 			name: 'delta',
 			svg: `
 <path d="M54.3301 24.5L80.3109 69.5C82.2354 72.8333 79.8298 77 75.9808 77H24.0192C20.1702 77 17.7646 72.8333 19.6891 69.5L45.6699 24.5C47.5944 21.1667 52.4056 21.1667 54.3301 24.5Z" stroke="currentColor" stroke-width="10"/>

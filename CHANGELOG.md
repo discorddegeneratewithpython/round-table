@@ -4,6 +4,8 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.1
 
+- New page title, "Round Table · Pull up a chair and flow", and the purple table is now every icon, including the ones browsers fetch on their own
+- New help center behind the ? button: short answers about rounds, partner flow, the speech builder, timers, saving and more
 - The draft is one speech in reading order: each answer from your flow, then the cards under it
 - Drag or use arrows to reorder it, edit any part in place, or add your own lines
 - Cards line up with your answers, with a little arrow (↳) showing which answer they sit under
