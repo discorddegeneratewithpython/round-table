@@ -433,7 +433,6 @@
 					<strong>{theirBoard ? theirBoard.title || (theirBoard.invert ? 'Neg' : 'Aff') : 'No flows yet'}</strong>
 					<span>{$viewing.name}'s flow, view only</span>
 				</div>
-				<button type="button" on:click={() => ($viewing = null)}>Back to mine</button>
 			</div>
 			<div class="flow" class:customScrollbar={settings.data.customScrollbar.value}>
 				{#if theirBoard}<PartnerBoard board={theirBoard} />{/if}
@@ -532,7 +531,7 @@
 	.their-title { grid-column: 2 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; padding: 0 var(--padding); min-width: 0; }
 	.their-name { display: flex; flex-direction: column; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 	.their-name span { font-size: 0.75rem; opacity: 0.7; }
-	.their-title button, .their-tab { min-height: 34px; border: 1px solid var(--background-active); border-radius: var(--border-radius); background: var(--background-indent); color: var(--text); cursor: pointer; padding: 5px 10px; white-space: nowrap; }
+	.their-tab { min-height: 34px; border: 1px solid var(--background-active); border-radius: var(--border-radius); background: var(--background-indent); color: var(--text); cursor: pointer; padding: 5px 10px; white-space: nowrap; }
 	.their-tab { display: block; width: 100%; text-align: left; margin-bottom: 4px; color: var(--text-accent); background: transparent; border-color: transparent; }
 	.their-tab.invert { color: var(--text-accent-secondary); }
 	.their-tab[aria-pressed='true'] { background: var(--background-accent-indent); }

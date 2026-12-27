@@ -47,15 +47,12 @@ test('room exchanges docs, gates partner notes and respects prep markings', asyn
 	await expect(host.getByRole('textbox', { name: 'Speech draft' })).not.toHaveValue(/One block/);
 	if (process.env.FLOWER_SCREENSHOTS) await host.screenshot({ path: '/downloads/flower-speech-builder.png' });
 	await host.getByRole('button', { name: 'Partner flow' }).click();
-	await host.getByLabel('Share my flow with partners').check();
 	await partner.getByRole('button', { name: 'Partner flow' }).click();
 	await expect(partner.getByText('Our independent warrant', { exact: false })).toBeVisible({ timeout: 10000 });
 	await expect(partner.getByText('Possible gap', { exact: true })).toBeVisible();
 	await opponent.getByRole('button', { name: 'Partner flow' }).click();
 	await expect(opponent.getByText('Our independent warrant', { exact: false })).toHaveCount(0);
 	if (process.env.FLOWER_SCREENSHOTS) await opponent.screenshot({ path: '/downloads/flower-mobile.png' });
-	await host.getByLabel('Share my flow with partners').uncheck();
-	await expect(partner.getByText('Our independent warrant', { exact: false })).toHaveCount(0, { timeout: 10000 });
 	const anonymous = await request.get(BASE + '/api/round', { headers: { 'x-round-code': code } });
 	expect(anonymous.status()).toBe(401);
 	const aiOff = await request.post(BASE + '/api/debate-ai', { headers: { origin: BASE }, data: { task: 'analytics', text: 'synthetic argument' } });
@@ -178,7 +175,6 @@ test('a partner flow can be viewed on the main board without touching my own', a
 	await sam.getByLabel('Partner code').fill(team);
 	await sam.getByRole('button', { name: 'Join round' }).click();
 	await sam.getByRole('button', { name: 'Close', exact: true }).click();
-	await sam.getByLabel('Share mine').check();
 	const sides = me.getByRole('group', { name: 'Whose flow' });
 	await sides.getByRole('button', { name: 'Sam' }).click({ timeout: 10000 });
 	await expect(me.locator('.partner-board')).toContainText('Sam case');
@@ -189,7 +185,8 @@ test('a partner flow can be viewed on the main board without touching my own', a
 	await sides.getByRole('button', { name: 'Mine' }).click();
 	await expect(me.locator('.flow textarea')).toHaveValue('Mine only');
 	await sides.getByRole('button', { name: 'Sam' }).click();
-	await sam.getByLabel('Share mine').uncheck();
+	await sam.getByRole('button', { name: 'Round Desk' }).click();
+	await sam.getByRole('button', { name: 'Leave round' }).click();
 	await expect(me.locator('.flow textarea')).toHaveValue('Mine only', { timeout: 10000 });
 	await expect(sides.getByRole('button', { name: 'Sam' })).toHaveCount(0);
 });

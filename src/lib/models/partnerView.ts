@@ -18,7 +18,6 @@ export type Partner = { id?: string; name: string; boards?: Board[] | null; upda
 
 export const partnerKey = (p: Partner) => p.id ?? p.name;
 export const inTeam = writable(false);
-export const sharing = writable(false);
 export const partners = writable<Partner[]>([]);
 export const viewing = writable<{ key: string; name: string } | null>(null);
 
