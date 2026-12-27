@@ -83,6 +83,7 @@
 					on:pointerdown={(e) => grab(e, item.key)}
 					on:keydown={(e) => key(e, i)}>⠿</button
 				>
+				<span class="mark" aria-hidden="true">{item.kind === 'card' ? '↳' : '•'}</span>
 				<strong>{name(item)}</strong>
 				<span class="space"></span>
 				<button type="button" aria-label="Move {name(item)} {i + 1} up" disabled={i === 0} on:click={() => (items = move(items, i, i - 1))}>↑</button>
@@ -97,7 +98,8 @@
 <style>
 	ol { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 	li { border: 1px solid var(--background-active); border-radius: 8px; padding: 2px 6px 6px; background: var(--background); }
-	li.card { margin-left: 16px; background: var(--background-indent); }
+	li.card { background: var(--background-indent); }
+	.mark { display: inline-block; width: 1.2em; text-align: center; font-size: 1.1rem; line-height: 1; color: var(--table-text); }
 	li.dragging { border-color: var(--table-text); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); }
 	.bar { display: flex; align-items: center; gap: 2px; font-size: 0.8rem; }
 	.space { flex: 1; }

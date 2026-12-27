@@ -6,6 +6,7 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 - The draft is one speech in reading order: each answer from your flow, then the cards under it
 - Drag or use arrows to reorder it, edit any part in place, or add your own lines
+- Cards line up with your answers, with a little arrow (↳) showing which answer they sit under
 - ▸ CARD marks where each card's text starts, so you can read the tag slowly and then speed up
 - Speech builder reads Verbatim-style .docx files: it finds the cards, and ticking one adds the tag, the cite and only the highlighted words (there's a checkbox to turn that off)
 - The draft now shows how many words you have to say and about how long that takes, and you can download it
