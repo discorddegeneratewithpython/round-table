@@ -69,8 +69,8 @@ body.dark .speech-header .top > .text {
 }
 body.dark .speech-column {
 	background-image: linear-gradient(
-		hsl(var(--speech-hue) 60% calc(50% + var(--pastel, 0) * 0.28%) / calc(var(--pastel, 0) * 0.00165)),
-		hsl(var(--speech-hue) 60% calc(50% + var(--pastel, 0) * 0.28%) / calc(var(--pastel, 0) * 0.00125))
+		hsl(var(--speech-hue) 60% calc(50% + var(--pastel, 0) * 0.28%) / calc(0.045 + var(--pastel, 0) * 0.0012)),
+		hsl(var(--speech-hue) 60% calc(50% + var(--pastel, 0) * 0.28%) / calc(0.015 + var(--pastel, 0) * 0.0011))
 	);
 }
 
