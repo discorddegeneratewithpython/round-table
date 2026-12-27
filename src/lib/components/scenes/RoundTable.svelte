@@ -3,12 +3,13 @@
 	// iPhone Safari never painted the old zero-size version that a script animated.
 	// With no animation at all, the whole table is simply there.
 	export let hover = false;
+	export let size = '26rem';
 
 	// eight chairs, rounder at the back than at the front
 	const chair = 'M-2.3-10.6a1.4 1.4 0 0 1 1.4-1.4h1.8a1.4 1.4 0 0 1 1.4 1.4v0.1a0.5 0.5 0 0 1-0.5 0.5h-3.6a0.5 0.5 0 0 1-0.5-0.5z';
 </script>
 
-<svg class="top" class:hover viewBox="0 0 26 26" role="img" aria-label="A purple round table">
+<svg class="top" style="--size: {size}" class:hover viewBox="0 0 26 26" role="img" aria-label="A purple round table">
 	<g transform="translate(13 13)">
 		<g class="spin">
 			{#each [0, 45, 90, 135, 180, 225, 270, 315] as angle, i}
@@ -34,9 +35,9 @@
 		position: absolute;
 		top: 50%;
 		left: 50%;
-		width: 26rem;
-		height: 26rem;
-		margin: -13rem 0 0 -13rem;
+		width: var(--size);
+		height: var(--size);
+		margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
 		overflow: visible;
 		transition: transform var(--transition-speed) ease-in-out;
 		pointer-events: none;

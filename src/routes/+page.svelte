@@ -15,6 +15,7 @@
 	import RoundTable from '$lib/components/scenes/RoundTable.svelte';
 
 	let hover = false;
+	let hoverBottom = false;
 </script>
 
 <main>
@@ -93,11 +94,19 @@
 				component={OfflineScene}
 			/>
 		</section>
-		<a href="./app">
+		<a
+			href="./app"
+			on:mouseenter={() => (hoverBottom = true)}
+			on:mouseleave={() => (hoverBottom = false)}
+			on:focus={() => (hoverBottom = true)}
+			on:blur={() => (hoverBottom = false)}
+		>
 			<section class="tryagain">
-				<button class="tryit">
-					Try it<Icon name="arrowRight" size="4rem" />
-				</button>
+				<span>Try it</span>
+				<span class="minitable">
+					<RoundTable hover={hoverBottom} size="14rem" />
+					<span class="disc"><Icon name="arrowRight" size="3.5rem" /></span>
+				</span>
 			</section>
 		</a>
 		<section class="footer">
@@ -225,6 +234,7 @@
 		background: hsl(220, 8%, 84%);
 		cursor: pointer;
 	}
+	:global(body.dark) .disc,
 	:global(body.dark) .flowerholder button.tryit {
 		background: hsl(220, 7%, 30%);
 	}
@@ -249,9 +259,29 @@
 		background: var(--background);
 		transition: background var(--transition-speed) ease-in-out;
 	}
-	.tryagain .tryit {
-		height: 100%;
-		padding: 3rem;
+	section.tryagain {
+		gap: 2rem;
+		padding: 1rem;
+		font-size: 3rem;
+		font-weight: var(--font-weight-bold);
+	}
+	.minitable {
+		position: relative;
+		width: 14rem;
+		height: 14rem;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.disc {
+		position: relative;
+		width: 7rem;
+		height: 7rem;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border-radius: 50%;
+		background: hsl(220, 8%, 84%);
 	}
 	.tryagain:hover {
 		background: var(--table-tint);
@@ -305,12 +335,8 @@
 		}
 
 		section.tryagain {
-			flex-direction: column;
-			padding: 1rem;
-			gap: 3rem;
-		}
-		.tryagain .tryit {
-			padding: 1rem;
+			gap: 1rem;
+			font-size: 2rem;
 		}
 	}
 </style>

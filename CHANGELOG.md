@@ -4,6 +4,7 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.3
 
+- The "Try it" button at the bottom of the front page has its own little table around the arrow
 - The front page now lists the drive, speech builder, Speech drop, partner flow and offline mode
 
 ## December 27, 2026: 1.3, purple drive
