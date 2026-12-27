@@ -4,6 +4,7 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.3
 
+- Phones: the drive no longer scrolls when everything already fits
 - The "didn't load" screen now looks like Round Table
 - Phones: flow tabs are hidden on the home screen, and the top bar is shorter so the board and your drive get more of the screen
 - On phones the drive buttons now line up in even rows

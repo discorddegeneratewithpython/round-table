@@ -608,7 +608,10 @@
 	.bulk { position: sticky; top: 0; z-index: 4; padding: 6px 12px; background: var(--background); }
 	@media (max-width: 700px) {
 		.library { overflow-y: auto; }
-		.view { flex: none; overflow: visible; }
+		.library { overscroll-behavior: contain; }
+		/* no rubber-band bounce behind the drive either */
+		:global(html:has(.library)), :global(html:has(.library) body) { overscroll-behavior: none; }
+		.view { flex: none; overflow: visible; padding-bottom: 12px; }
 		header { padding-bottom: 4px; }
 		.toast { position: fixed; bottom: calc(12px + env(safe-area-inset-bottom)); }
 	}
