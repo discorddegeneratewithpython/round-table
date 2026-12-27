@@ -250,3 +250,26 @@ test('partners can edit each other and neither side loses words', async ({ brows
 	await expect(me.locator('.flow textarea')).toHaveValue('Mine');
 	expect(errors).toEqual([]);
 });
+
+test('speech drop reads PDFs and Word files', async ({ page }) => {
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'Round Table' }).click();
+	await page.getByLabel('Display name').fill('Alex');
+	await page.getByRole('button', { name: 'Create round' }).click();
+	const input = page.getByLabel('Choose a speech file');
+	await input.setInputFiles('test-files/scan.pdf');
+	await expect(page.getByText('No text in that PDF', { exact: false })).toBeVisible();
+	for (const file of ['round-sample.pdf', 'round-sample.docx']) {
+		await input.setInputFiles('test-files/' + file);
+		await expect(page.getByLabel('Title')).toHaveValue(file);
+		await page.getByRole('button', { name: 'Share speech with room' }).click();
+		await expect(page.locator('article').getByText(file, { exact: true })).toBeVisible();
+	}
+	const pdf = page.locator('article', { hasText: 'round-sample.pdf' });
+	await pdf.getByRole('button', { name: 'Read speech' }).click();
+	await expect(pdf.locator('pre')).toContainText('Ridership rose 14 percent');
+	await expect(pdf.locator('pre')).toContainText('Expansion creates construction');
+	const download = page.waitForEvent('download');
+	await pdf.getByRole('button', { name: 'Download text' }).click();
+	expect((await download).suggestedFilename()).toBe('round-sample.txt');
+});

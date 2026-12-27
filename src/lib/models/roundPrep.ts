@@ -42,8 +42,18 @@ export function makeOutline(notes: Note[], blocks: string[], selected: Set<numbe
 	return sections.length < 2 ? '' : sections.join('\n\n');
 }
 
+export const SPEECH_FILE = /\.(pdf|docx|txt|md)$/i;
+
 export async function documentText(file: File) {
-	if (file.size > 1_500_000) throw new Error('Choose a file under 1.5 MB.');
+	if (!SPEECH_FILE.test(file.name)) throw new Error('Use a PDF, .docx, .txt or .md file.');
+	// Only the text is uploaded, so PDFs and Word files can be large.
+	if (/\.(pdf|docx)$/i.test(file.name)) {
+		if (file.size > 10_000_000) throw new Error('Choose a file under 10 MB.');
+	} else if (file.size > 1_500_000) throw new Error('Choose a file under 1.5 MB.');
+	if (/\.pdf$/i.test(file.name)) {
+		const { pdfText } = await import('./pdfText');
+		return pdfText(await file.arrayBuffer());
+	}
 	if (/\.docx$/i.test(file.name)) {
 		const mammoth = await import('mammoth');
 		const result = await mammoth
@@ -53,7 +63,6 @@ export async function documentText(file: File) {
 			});
 		return result.value.trim();
 	}
-	if (!/\.(txt|md)$/i.test(file.name)) throw new Error('Use a .docx, .txt or .md file.');
 	return (await file.text()).trim();
 }
 

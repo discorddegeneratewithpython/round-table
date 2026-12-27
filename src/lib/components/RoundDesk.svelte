@@ -5,7 +5,7 @@
 	import { newBoxId, newFlowId } from '$lib/models/node';
 	import { doActionBundle, type ActionBundle } from '$lib/models/nodeAction';
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
-	import { askPrep, documentText, makeOutline, splitBlocks, summarize, type Note } from '$lib/models/roundPrep';
+	import { askPrep, documentText, SPEECH_FILE, makeOutline, splitBlocks, summarize, type Note } from '$lib/models/roundPrep';
 
 	import { boardsOf, inTeam, outbox, partnerKey, partners as boardPartners, viewing, type Board, type Edit } from '$lib/models/partnerView';
 	import { applyPartnerEdits } from '$lib/models/partnerEdits';
@@ -190,7 +190,6 @@
 	async function readFile(file: File, kind: 'drop' | 'blocks') {
 		if (kind === 'drop') dropError = '';
 		try {
-			if (!/\.(docx|txt|md)$/i.test(file.name)) throw new Error('Use a .docx, .txt or .md file.');
 			const text = await documentText(file);
 			if (!text) throw new Error('No readable text in that file.');
 			if (kind === 'drop') { dropName = file.name.slice(0, 100); dropText = text; }
@@ -250,7 +249,7 @@
 	function downloadText(doc: Doc) {
 		const url = URL.createObjectURL(new Blob([doc.text], { type: 'text/plain' }));
 		const a = document.createElement('a');
-		a.href = url; a.download = doc.name.replace(/\.(docx|md|txt)$/i, '') + '.txt'; a.click();
+		a.href = url; a.download = doc.name.replace(SPEECH_FILE, '') + '.txt'; a.click();
 		setTimeout(() => URL.revokeObjectURL(url), 1000);
 	}
 </script>
@@ -294,13 +293,13 @@
 						on:dragleave={(e) => { if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) dragging = false; }}
 						on:drop|preventDefault={dropFile}
 					>
-						<input type="file" aria-label="Choose a speech file" accept=".docx,.txt,.md" on:change={(e) => loadFile(e, 'drop')} />
+						<input type="file" aria-label="Choose a speech file" accept=".pdf,.docx,.txt,.md" on:change={(e) => loadFile(e, 'drop')} />
 						<svg viewBox="0 0 24 24" width="38" height="38" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
 							{#if dropText}<path d="M20 6 9 17l-5-5" />{:else}<path d="M12 3v11m0 0-4-4m4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />{/if}
 						</svg>
 						{#if dragging}<strong>Let go to add it</strong>
 						{:else if dropText}<strong>{dropName || 'Speech text ready'}</strong><span>Drop or choose another file to replace it</span>
-						{:else}<strong>Drop your speech here</strong><span>or tap to choose a .docx, .txt or .md file</span>{/if}
+						{:else}<strong>Drop your speech here</strong><span>or tap to choose a PDF, .docx, .txt or .md file</span>{/if}
 					</label>
 					<button type="button" class="swap" on:click={() => { dropMode = 'text'; dropError = ''; }}>or drop text</button>
 				{:else}
@@ -340,7 +339,7 @@
 		{/if}
 	{:else if tab === 'prep'}
 		<p>Right-click flow boxes to mark them <strong>Extend</strong>, <strong>Read</strong>, or <strong>Drop</strong>. Unmarked and dropped notes stay out of the draft.</p>
-		<div class="card"><strong>{scoped.length} flow note{scoped.length === 1 ? '' : 's'} selected</strong><label>Upload a block file (.docx, .txt or .md)<input type="file" accept=".docx,.txt,.md" on:change={(e) => loadFile(e, 'blocks')} /></label>
+		<div class="card"><strong>{scoped.length} flow note{scoped.length === 1 ? '' : 's'} selected</strong><label>Upload a block file (PDF, .docx, .txt or .md)<input type="file" accept=".pdf,.docx,.txt,.md" on:change={(e) => loadFile(e, 'blocks')} /></label>
 		{#if blockName}<small>{blockName}. Blank lines or lines of three dashes separate blocks.</small>{/if}
 		{#each blocks as block, i}
 			<label class="check block"><input type="checkbox" checked={selected.has(i)} on:change={() => toggleBlock(i)} /> <span>{block}</span></label>

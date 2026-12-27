@@ -10,6 +10,7 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 - Phones got tighter cards and a table button up top
 - You can flip between your flow and your partner's on the main board, and edit theirs. If you both hit the same card, both versions stay
 - Got rid of the share checkbox. The partner code is enough
+- Speech drop reads PDFs now, along with .docx. You get the text, not the formatting
 - Drag in speech files. Reloading doesn't kick you out of your seat anymore
 - If Create or Join is greyed out it actually tells you why
 - Moved to [roundtabledebate.com](https://roundtabledebate.com), added a "be right back" page for big updates, fixed some typos

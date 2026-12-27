@@ -26,7 +26,7 @@ It does PF, LD, Policy, Congress and Worlds.
 
 - Rounds disappear after 4 hours. Save your flow if you want to keep it.
 - Anyone with a code can get in, so don't post them places.
-- Speech drop only keeps the text. No Word formatting, no images, no PDFs.
+- Speech drop takes PDFs, Word files or plain text, but only the words come through. No formatting, pictures or scans, and it tops out at 24,000 characters a speech.
 - There's some AI stuff in the code. It's turned off.
 
 I write down what changes in the [changelog](CHANGELOG.md).
