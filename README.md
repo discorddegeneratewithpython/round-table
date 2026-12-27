@@ -1,10 +1,67 @@
-# Flower Round Table
+<p align="center">
+  <a href="https://roundtabledebate.com"><img src="docs/banner.png" alt="Round Table. Pull up a chair. Flow the round." width="100%"></a>
+</p>
 
-A GPL-3.0 fork of [Flower](https://github.com/Ashwagandhae/debate-flow), based on upstream commit `5bc63b8`. The original Flower flow editor, debate templates, timers, saves, and exports are still part of the app. The new Round Table adds speech sharing and prep tools beside the flow.
+<p align="center">
+  <a href="https://roundtabledebate.com"><img src="https://img.shields.io/badge/take%20a%20seat-roundtabledebate.com-6c3fb5?style=for-the-badge" alt="Open Round Table"></a>
+</p>
 
-## Run it
+<p align="center">
+  <img src="https://img.shields.io/badge/formats-PF%20%C2%B7%20LD%20%C2%B7%20Policy%20%C2%B7%20Congress%20%C2%B7%20Worlds-8552d1" alt="Formats">
+  <img src="https://img.shields.io/badge/sign--up-not%20needed-a47be0" alt="No sign-up">
+  <img src="https://img.shields.io/badge/license-GPL--3.0-4f3570" alt="GPL-3.0">
+</p>
 
-Use Node.js 22.6 or newer. Unzip the source, open a terminal in the `flower-round-desk` folder, and run:
+**Round Table is a debate flowing app for the whole table.** Flow on your phone or laptop, drop speeches to the room, and work your partner's flow with them while the round is still going. It's fast when the 1AR is, and calm when you aren't.
+
+![The landing page, the start screen, the round menu and a live flow on a phone](docs/phones.png)
+
+## The flow
+
+Columns follow the speeches. Arguments slide out of the way as responses come in, so you write instead of rearranging.
+
+![A Public Forum flow on a laptop](docs/flow.png)
+
+- Public Forum, Lincoln-Douglas, Policy, Congress and World Schools layouts
+- Aff and neg tabs you can rename and reorder
+- Keyboard shortcuts, undo and redo, strikethrough, bold and extension arrows
+- Speech and prep timers, plus a built-in tutorial
+- Save your flow to a file, or export it to Excel
+
+## The table
+
+Hit the table button to set one up.
+
+| | What you get | Who sees it |
+|---|---|---|
+| **Round code** | Speeches dropped to the room | Everyone at the table, opponents included |
+| **Partner code** | Live partner flows you can both edit | Your partner. Keep it that way |
+
+- **Speech drop.** Share a `.docx`, `.txt` or `.md` file, or paste the text. Others read it in the app or download it as text.
+- **Partner flow.** Switch between yours and theirs on the main board. Edits sync card by card. If you both change one card, both versions are kept.
+- **Speech builder.** Mark cards **Extend**, **Read** or **Drop**, add your blocks, and copy a ready outline.
+
+A table holds 12 people and 16 speeches, and clears itself after 4 hours.
+
+## Make it yours
+
+Dark or light. Pick your aff and neg colors, turn them pastel, or gray out the cards. Table purple comes standard.
+
+## Good to know
+
+- Anyone with a code can use it, so share codes only with the people who should have them.
+- Speech drop shares the text of a document. Word formatting, images and PDFs don't come along.
+- AI helpers are in the works and switched off.
+
+## Under the hood
+
+SvelteKit on Cloudflare Workers, with one Durable Object per round.
+
+## Run your own table
+
+### Run it
+
+Use Node.js 22.6 or newer. Clone the repo, open a terminal in it, and run:
 
 ```sh
 npm ci
@@ -14,26 +71,16 @@ npx wrangler dev
 
 Rooms need Durable Objects, so use `wrangler dev`; with plain `npm run dev` the editor works but rooms don't. Open the local address it prints, then click **Start** or open `/app`. Click **Round Table** in the sidebar. Open the same local app in separate private windows or browser profiles to try the different room roles. No account, AI access code, or provider key is needed for the editor, speech exchange, partner flow, or local speech outline.
 
-## Use it during a round
-
-- **Speech drop:** Create a round and share the round code with participants. Paste a speech or import `.docx`, `.txt` or `.md`. Recipients can preview and download the extracted text. This version does not send the original file or preserve Word formatting, images, or footnotes reliably. PDF and legacy `.doc` are not supported.
-- **Partner flow:** Send the separate partner code only to your teammate. In Partner flow, opt in to share. Partners see your read-only flow notes, speech column, prep flags, and possible response gaps. A gap means no response is entered in the next column, not proof that a speaker missed or conceded an argument. Switching sharing off retracts the server's snapshot on the next successful refresh; it cannot retract previously viewed or copied material.
-- **Prep flags:** Right-click a non-empty flow box (or click its three-dot button) and choose **Extend**, **Read**, or **Drop**. Choose the same flag again to clear it. The flags are distinct from Flower's existing extension arrows.
-- **Speech builder:** Upload a block file and check the blocks you want to read. Separate blocks with a blank line or a line of three dashes. The local outline combines those blocks verbatim with your Extend and Read notes, grouped by flow tab. Dropped and unmarked notes are left out. The optional AI draft uses that outline. Verify the draft and citations before reading.
-- **AI pre-flow:** With AI configured and explicitly enabled in the app, generate a draft from a shared speech. The automatic option drafts new room speeches without clicking each one; review, edit and import as a separate flow tab. It doesn't overwrite the current flow or guess where an argument belongs in an existing tab.
-- **Generate analytics:** Right-click a specific box and choose **Generate analytics**. Confirm generation in Round Table, then review and copy the suggested responses. AI never changes your flow automatically.
-
-## Deploy on Cloudflare Workers
+### Deploy on Cloudflare Workers
 
 SvelteKit runs through `@sveltejs/adapter-cloudflare`. Each room is a Durable Object (`worker/rooms.ts`) that deletes its own data with an alarm when the room expires after four hours. No database setup or environment variables are needed for the preview.
 
-1. A parent or guardian creates the Cloudflare account and accepts its terms.
-2. `npx wrangler login --device`, approved by the account holder.
-3. `npm run deploy`
+1. `npx wrangler login`
+2. `npm run deploy`
 
 Anyone who has the address can create rooms; there is no login. Room codes are bearer access. Limits: about 80 open rooms, 12 people and 16 speeches per room. The Free plan has daily request and Durable Object limits, and requests fail once they are used up. Open rooms check for changes every three seconds, so close the tab when a round is over.
 
-### Enable AI only if you want it
+#### Enable AI only if you want it
 
 Configure these server-side environment variables. Do not paste a provider key into the browser, commit it, or send it in chat. In development, an ignored `.env` file works; in production use your hosting platform's protected environment settings.
 
@@ -43,7 +90,7 @@ Configure these server-side environment variables. Do not paste a provider key i
 
 AI sends the input text to the provider. Get any needed permission for shared material, and check your tournament's AI rules. Use is limited to eight requests per minute per running function instance. On Cloudflare several instances can run at once, so this is not a real limit or a billing cap. Add provider-level budget controls. The provider integration is wired but not verified with a live key. The app was tested using simulated AI output and with AI disabled.
 
-## Checks
+### Checks
 
 ```sh
 npm run check
@@ -53,3 +100,11 @@ npm run test:round
 ```
 
 The tests run the built app in Cloudflare's local runtime. They cover document sharing and team isolation across separate browsers, live flow changes, prep flags feeding the local outline, disabled AI, draft pre-flow/import and per-box analytics with a simulated provider, room limits, and simultaneous writes.
+
+## Credit where it's due
+
+Round Table is a fork of **[Flower](https://github.com/Ashwagandhae/debate-flow)** by [Ashwagandhae](https://github.com/Ashwagandhae). The flow editor, debate templates, timers and saves that make this a great place to debate started there. Go give it a star.
+
+Released under [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.html), same as Flower.
+
+<p align="center"><sub>Save your partner a chair.</sub></p>

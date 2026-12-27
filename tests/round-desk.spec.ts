@@ -37,7 +37,7 @@ test('room exchanges docs, gates partner notes and respects prep markings', asyn
 	await box.fill('Our independent warrant');
 	await box.click({ button: 'right' });
 	await expect(host.getByRole('button', { name: 'Extend in speech' })).toBeVisible();
-	if (process.env.FLOWER_SCREENSHOTS) await host.screenshot({ path: '/downloads/flower-box-prep.png' });
+	if (process.env.FLOWER_SCREENSHOTS) await host.screenshot({ path: 'test-results/flower-box-prep.png' });
 	await host.getByRole('button', { name: 'Extend in speech' }).click();
 	await host.getByRole('button', { name: 'Round Table' }).click();
 	await host.getByRole('button', { name: 'Speech builder' }).click();
@@ -45,14 +45,14 @@ test('room exchanges docs, gates partner notes and respects prep markings', asyn
 	await host.getByLabel('Two block').check();
 	await expect(host.getByRole('textbox', { name: 'Speech draft' })).toHaveValue(/Extend.*Our independent warrant[\s\S]*Two block/);
 	await expect(host.getByRole('textbox', { name: 'Speech draft' })).not.toHaveValue(/One block/);
-	if (process.env.FLOWER_SCREENSHOTS) await host.screenshot({ path: '/downloads/flower-speech-builder.png' });
+	if (process.env.FLOWER_SCREENSHOTS) await host.screenshot({ path: 'test-results/flower-speech-builder.png' });
 	await host.getByRole('button', { name: 'Partner flow' }).click();
 	await partner.getByRole('button', { name: 'Partner flow' }).click();
 	await expect(partner.getByText('Our independent warrant', { exact: false })).toBeVisible({ timeout: 10000 });
 	await expect(partner.getByText('Possible gap', { exact: true })).toBeVisible();
 	await opponent.getByRole('button', { name: 'Partner flow' }).click();
 	await expect(opponent.getByText('Our independent warrant', { exact: false })).toHaveCount(0);
-	if (process.env.FLOWER_SCREENSHOTS) await opponent.screenshot({ path: '/downloads/flower-mobile.png' });
+	if (process.env.FLOWER_SCREENSHOTS) await opponent.screenshot({ path: 'test-results/flower-mobile.png' });
 	const anonymous = await request.get(BASE + '/api/round', { headers: { 'x-round-code': code } });
 	expect(anonymous.status()).toBe(401);
 	const aiOff = await request.post(BASE + '/api/debate-ai', { headers: { origin: BASE }, data: { task: 'analytics', text: 'synthetic argument' } });
