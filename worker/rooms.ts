@@ -39,7 +39,7 @@ export class RoomObject extends DurableObject {
 				.map(({ id, author, name, text }) => ({ id, author, name, text })),
 			partners: [...members]
 				.filter(([key, m]) => m.team && key !== `member:${token}` && m.flow !== null)
-				.map(([, { name, flow, updated }]) => ({ name, flow, updated }))
+				.map(([, { id, name, flow, boards, updated }]) => ({ id, name, flow, boards, updated }))
 		};
 	}
 
@@ -54,7 +54,7 @@ export class RoomObject extends DurableObject {
 
 	async create(expires: number, teamCode: string, token: string, name: string): Promise<Joined> {
 		const meta: Meta = { expires, teamCode, version: 1 };
-		const me: Member = { name, team: true, flow: null, updated: 0 };
+		const me: Member = { id: crypto.randomUUID(), name, team: true, flow: null, updated: 0 };
 		await this.ctx.storage.put({ meta, [`member:${token}`]: me });
 		await this.ctx.storage.setAlarm(expires);
 		return { teamCode, ...(await this.state(meta, token, me)) };
@@ -67,7 +67,7 @@ export class RoomObject extends DurableObject {
 		if (members.size >= 12) return { error: 'Room is full.', status: 409 };
 		if (teamCode && teamCode !== meta.teamCode)
 			return { error: 'The partner code is incorrect.', status: 401 };
-		const me: Member = { name, team: teamCode === meta.teamCode, flow: null, updated: 0 };
+		const me: Member = { id: crypto.randomUUID(), name, team: teamCode === meta.teamCode, flow: null, updated: 0 };
 		await this.ctx.storage.put(`member:${token}`, me);
 		await this.bump(meta);
 		return { teamCode: me.team ? meta.teamCode : '', ...(await this.state(meta, token, me)) };
@@ -92,12 +92,13 @@ export class RoomObject extends DurableObject {
 		return this.state(meta, token, me);
 	}
 
-	async snapshot(token: string, flow: unknown): Promise<State | Failure> {
+	async snapshot(token: string, flow: unknown, boards: unknown): Promise<State | Failure> {
 		const meta = await this.meta();
 		const me = meta && (await this.member(token));
 		if (!meta || !me) return denied();
 		if (!me.team) return { error: 'A partner code is required.', status: 401 };
 		me.flow = flow;
+		me.boards = boards;
 		me.updated = Date.now();
 		await this.ctx.storage.put(`member:${token}`, me);
 		await this.bump(meta);

@@ -34,7 +34,7 @@ export const POST: RequestHandler = async ({ request, url, platform }) => {
 		const item = await reader.read();
 		if (item.done) break;
 		bytes += item.value.byteLength;
-		if (bytes > 180_000) { await reader.cancel(); return fail('Input is too large.', 413); }
+		if (bytes > 400_000) { await reader.cancel(); return fail('Input is too large.', 413); }
 		payload += decoder.decode(item.value, { stream: true });
 	}
 	payload += decoder.decode();
@@ -80,7 +80,9 @@ async function act(data: Record<string, unknown>, token: string, rooms: RoomName
 		const flow = data.flow;
 		if (flow !== null && (!Array.isArray(flow) || flow.length > 800 || !flow.every(validNote)))
 			return fail('Invalid flow summary.');
-		return send(await room.snapshot(token, flow));
+		const boards = data.boards ?? null;
+		if (boards !== null && !validBoards(boards)) return fail('Invalid flow.');
+		return send(await room.snapshot(token, flow, flow === null ? null : boards));
 	}
 	return fail('Unknown action.');
 }
@@ -91,4 +93,21 @@ function validNote(value: unknown) {
 	return typeof n.tab === 'string' && typeof n.speech === 'string' && typeof n.text === 'string' &&
 		typeof n.gap === 'boolean' && Number.isInteger(n.depth) && Number(n.depth) >= 1 &&
 		(n.prep === undefined || n.prep === 'extend' || n.prep === 'read' || n.prep === 'drop');
+}
+
+function validBoards(value: unknown) {
+	if (!Array.isArray(value) || value.length > 20) return false;
+	let total = 0;
+	return value.every((board) => {
+		if (!board || typeof board !== 'object') return false;
+		const { title, invert, columns, boxes } = board as Record<string, unknown>;
+		if (typeof title !== 'string' || typeof invert !== 'boolean') return false;
+		if (!Array.isArray(columns) || columns.length > 16 || !columns.every((c) => typeof c === 'string'))
+			return false;
+		if (!Array.isArray(boxes) || (total += boxes.length) > 1500) return false;
+		return boxes.every(
+			(b) => b && typeof b === 'object' && typeof b.t === 'string' && Number.isInteger(b.d) &&
+				b.d >= 1 && b.d <= 16 && (b.p === undefined || ['extend', 'read', 'drop'].includes(b.p))
+		);
+	});
 }

@@ -33,7 +33,22 @@
 	import { addNewFlow, deleteFlow, moveFlow, replaceNodes } from '$lib/models/nodeDecorateAction';
 	import { getDebateStyleFlow, type DebateStyleFlow } from '$lib/models/debateStyle';
 
+	import PartnerBoard from '$lib/components/PartnerBoard.svelte';
+	import PartnerSwitch from '$lib/components/PartnerSwitch.svelte';
+	import { partners, viewing, partnerKey } from '$lib/models/partnerView';
+
 	let roundDesk: RoundDesk;
+	let partnerTab = 0;
+	$: theirs = ($viewing && $partners.find((p) => partnerKey(p) === $viewing?.key)?.boards) || null;
+	$: theirBoard = theirs?.[Math.min(partnerTab, theirs.length - 1)];
+	let watched: string | null = null;
+	$: if (($viewing?.key ?? null) !== watched) switched($viewing?.key ?? null);
+	function switched(key: string | null) {
+		watched = key;
+		partnerTab = 0;
+		// Nothing of mine stays focused while someone else's flow is on screen.
+		if (key) $focusId = null;
+	}
 	let keyboardUp = false;
 	$: if (roundDesk && $analyticRequest) {
 		roundDesk.generateFor($analyticRequest);
@@ -233,6 +248,8 @@
 	function handleKeydown(e: KeyboardEvent) {
 		if (e.target instanceof HTMLElement && e.target.closest('dialog')) return;
 		$activeMouse = false;
+		// Shortcuts edit my flows, so they stay off while a partner's is showing.
+		if ($viewing) return;
 		keyDownHandler(e);
 	}
 
@@ -349,7 +366,7 @@
 />
 <main class:activeMouse class="palette-plain">
 	<input id="uploadId" type="file" hidden on:change={readUpload} />
-	<div class="grid" class:showPrelude={!($nodes.root.children.length > 0)}>
+	<div class="grid" class:showPrelude={!$viewing && !($nodes.root.children.length > 0)}>
 		<div class="sidebar">
 			<div class="header">
 				<ButtonBar
@@ -387,8 +404,14 @@
 				<button class="round-desk" class:keyboardUp type="button" on:click={() => roundDesk.open()}>Round Desk</button>
 				<VibePicker />
 			</div>
+			<PartnerSwitch />
 			<div class="tabs" class:customScrollbar={settings.data.customScrollbar.value}>
 				<div class="tabScroll">
+					{#if $viewing}
+						{#each theirs ?? [] as board, i}
+							<button type="button" class="their-tab" class:invert={board.invert} aria-pressed={board === theirBoard} on:click={() => (partnerTab = i)}>{board.title || (board.invert ? 'Neg' : 'Aff')}</button>
+						{/each}
+					{:else}
 					<SortableList list={$nodes.root.children} on:sort={handleSort} let:index>
 						<Tab
 							on:click={() => clickTab($nodes.root.children[index])}
@@ -397,13 +420,25 @@
 						/>
 					</SortableList>
 					<AddTab {addFlow} bind:switchSpeakers />
+					{/if}
 				</div>
 			</div>
 			<div class="timer">
 				<Timers />
 			</div>
 		</div>
-		{#if $nodes.root.children.length > 0}
+		{#if $viewing}
+			<div class="title their-title">
+				<div class="their-name">
+					<strong>{theirBoard ? theirBoard.title || (theirBoard.invert ? 'Neg' : 'Aff') : 'No flows yet'}</strong>
+					<span>{$viewing.name}'s flow, view only</span>
+				</div>
+				<button type="button" on:click={() => ($viewing = null)}>Back to mine</button>
+			</div>
+			<div class="flow" class:customScrollbar={settings.data.customScrollbar.value}>
+				{#if theirBoard}<PartnerBoard board={theirBoard} />{/if}
+			</div>
+		{:else if $nodes.root.children.length > 0}
 			{#if $selectedFlowId != null && $nodes[$selectedFlowId]}
 				{#key $selectedFlowId}
 					<div class="title">
@@ -494,6 +529,14 @@
 		padding-bottom: calc(var(--view-height) * 0.6);
 	}
 
+	.their-title { grid-column: 2 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; padding: 0 var(--padding); min-width: 0; }
+	.their-name { display: flex; flex-direction: column; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+	.their-name span { font-size: 0.75rem; opacity: 0.7; }
+	.their-title button, .their-tab { min-height: 34px; border: 1px solid var(--background-active); border-radius: var(--border-radius); background: var(--background-indent); color: var(--text); cursor: pointer; padding: 5px 10px; white-space: nowrap; }
+	.their-tab { display: block; width: 100%; text-align: left; margin-bottom: 4px; color: var(--text-accent); background: transparent; border-color: transparent; }
+	.their-tab.invert { color: var(--text-accent-secondary); }
+	.their-tab[aria-pressed='true'] { background: var(--background-accent-indent); }
+	.their-tab.invert[aria-pressed='true'] { background: var(--background-accent-secondary-indent); }
 	.title {
 		background: var(--background);
 		border-radius: var(--border-radius);
@@ -566,6 +609,8 @@
 			box-shadow: 0 8px 24px hsl(228 40% 5% / 0.35);
 		}
 		.round-desk.keyboardUp { display: none; }
+		.their-tab { width: auto; margin: 0; }
+		.their-title { grid-column: auto; min-height: var(--title-height); }
 		.box-control { min-width: 0; overflow-x: auto; overflow-y: hidden; }
 		.box-control :global(.top) { width: max-content; }
 		.title, .flow { min-width: 0; }

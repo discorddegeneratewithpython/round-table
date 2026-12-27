@@ -7,8 +7,9 @@
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
 	import { askPrep, documentText, makeOutline, splitBlocks, summarize, type Note } from '$lib/models/roundPrep';
 
+	import { boardsOf, inTeam, partnerKey, partners as boardPartners, sharing, viewing, type Board } from '$lib/models/partnerView';
 	type Doc = { id: string; author: string; name: string; text: string };
-	type Partner = { name: string; flow: Note[]; updated: number };
+	type Partner = { id?: string; name: string; flow: Note[]; boards?: Board[] | null; updated: number };
 	type RoomState = { code?: string; token?: string; teamCode?: string; docs: Doc[]; partners: Partner[]; ownId?: string; error?: string; version?: string; unchanged?: boolean };
 	let dialog: HTMLDialogElement;
 	let tab: 'room' | 'partner' | 'prep' | 'analytics' = 'room';
@@ -20,7 +21,7 @@
 	let dropName = '', dropText = '', roomError = '', roomStatus = '';
 	let dropMode: 'file' | 'text' = 'file';
 	let dragging = false, dropError = '';
-	let busy = false, polling = false, share = false, lastSnapshot = '';
+	let busy = false, polling = false, lastSnapshot = '';
 	let version = '';
 	let access = '', auto = false, aiStatus = '', aiBusy = false, aiAllowed = false;
 	let preflow = '', preflowDoc = '';
@@ -28,6 +29,10 @@
 	let blocks: string[] = [], selected = new Set<number>(), blockName = '', draft = '', prepError = '', copied = false;
 	let notes: Note[] = [];
 	let scoped: Note[] = [];
+	$: inTeam.set(Boolean(token && team));
+	$: boardPartners.set(partners);
+	// Fall back to my own board if the partner I'm watching stops sharing or leaves.
+	$: if ($viewing && !partners.some((p) => p.boards && partnerKey(p) === $viewing?.key)) viewing.set(null);
 	$: notes = summarize($nodes);
 	$: scoped = notes.filter((n) => n.prep === 'extend' || n.prep === 'read');
 	$: localOutline = makeOutline(notes, blocks, selected);
@@ -72,16 +77,17 @@
 	async function tickRoom() {
 		if (!token || polling || busy) return;
 		// A hidden page only calls the server if it has flow changes to publish.
-		if (document.hidden && !share) return;
+		if (document.hidden && !$sharing) return;
 		const session = token;
 		polling = true;
 		try {
-			if (share) resolvePendingAction($nodes);
-			const flow = share ? summarize($nodes) : null;
-			const snap = JSON.stringify(flow);
-			if (share && new TextEncoder().encode(snap).byteLength > 165_000) throw new Error('This flow is too large to share live.');
-			const update = Boolean(team && (share || lastSnapshot) && snap !== lastSnapshot);
-			const state = await (update ? api('snapshot', { flow }) : api());
+			if ($sharing) resolvePendingAction($nodes);
+			const flow = $sharing ? summarize($nodes) : null;
+			const boards = $sharing ? boardsOf($nodes) : null;
+			const snap = JSON.stringify({ flow, boards });
+			if ($sharing && new TextEncoder().encode(snap).byteLength > 350_000) throw new Error('This flow is too large to share live.');
+			const update = Boolean(team && ($sharing || lastSnapshot) && snap !== lastSnapshot);
+			const state = await (update ? api('snapshot', { flow, boards }) : api());
 			if (session !== token) return;
 			if (update) lastSnapshot = snap;
 			apply(state); roomError = '';
@@ -96,7 +102,7 @@
 	const SEAT = 'flower-round';
 	let ready = false;
 	$: if (ready) {
-		if (token) sessionStorage.setItem(SEAT, JSON.stringify({ code, token, team, share }));
+		if (token) sessionStorage.setItem(SEAT, JSON.stringify({ code, token, team, share: $sharing }));
 		else sessionStorage.removeItem(SEAT);
 	}
 	function failed(e: unknown) {
@@ -112,7 +118,7 @@
 			const seat = JSON.parse(sessionStorage.getItem(SEAT) || 'null');
 			if (seat?.code && seat?.token) {
 				({ code, token, team } = seat);
-				share = Boolean(seat.share);
+				$sharing = Boolean(seat.share);
 			}
 		} catch { /* a damaged entry just means joining again */ }
 		ready = true;
@@ -121,7 +127,7 @@
 		catch (e) { failed(e); }
 	}
 	function reset() {
-		code = ''; token = ''; version = ''; team = ''; docs = []; partners = []; share = false; auto = false;
+		code = ''; token = ''; version = ''; team = ''; docs = []; partners = []; $sharing = false; auto = false;
 		lastSnapshot = ''; joinCode = ''; joinTeam = ''; preflow = ''; preflowDoc = ''; activeDoc = '';
 		seen = new Set(); ownIds = new Set(); dropName = ''; dropText = ''; dropError = ''; dropMode = 'file';
 	}
@@ -281,12 +287,13 @@
 	{:else if tab === 'partner'}
 		{#if !team}<p>Join your round with the partner code to see team-only notes. The round code alone only shares speech documents.</p>
 		{:else}
-			<label class="check"><input type="checkbox" bind:checked={share} /> Share my flow with partners in this round</label>
+			<label class="check"><input type="checkbox" bind:checked={$sharing} /> Share my flow with partners in this round</label>
 			<p class="muted">Read-only notes refresh about every three seconds while your partner's app is open. A possible gap means no response was entered in the next column, not that a speech dropped the argument.</p>
 			{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
 			{#if !partners.length}<p>No partner is sharing a flow yet.</p>{/if}
 			{#each partners as partner}
 				<article class="card partner"><h3>{partner.name}</h3><small>Last change: {new Date(partner.updated).toLocaleTimeString()}</small>
+				{#if partner.boards}<button class="primary" on:click={() => { viewing.set({ key: partnerKey(partner), name: partner.name }); dialog.close(); }}>View on board</button>{/if}
 				{#if !partner.flow.length}<p>No notes yet.</p>{/if}
 				{#each partner.flow as note}
 					<p class="note" style:margin-left={`${Math.min(note.depth - 1, 4) * 0.7}rem`}><strong>{note.tab} / {note.speech}</strong> {note.text} {#if note.prep}<span class="chip">{note.prep}</span>{/if} {#if note.gap}<span class="chip gap">Possible gap</span>{/if}</p>

@@ -153,3 +153,43 @@ test('a reload keeps the flow and the seat, and an ended round says so', async (
 	await expect(page.getByText('That round has ended')).toBeVisible({ timeout: 10000 });
 	await expect(page.getByRole('button', { name: 'Create round' })).toBeVisible();
 });
+
+test('a partner flow can be viewed on the main board without touching my own', async ({ browser }) => {
+	const [me, sam] = await Promise.all([browser.newPage(), browser.newPage()]);
+	const type = async (page: typeof me, text: string) => page.locator('textarea:focus').fill(text);
+	for (const page of [me, sam]) await page.goto(BASE + '/app');
+	await me.getByRole('button', { name: 'aff', exact: true }).click();
+	await me.locator('.flow textarea').first().click();
+	await type(me, 'Mine only');
+	await me.getByRole('button', { name: 'Round Desk' }).click();
+	await me.getByLabel('Display name').fill('Alex');
+	await me.getByRole('button', { name: 'Create round' }).click();
+	const code = await me.locator('dialog code').nth(0).innerText();
+	const team = await me.locator('dialog code').nth(1).innerText();
+	await me.getByRole('button', { name: 'Close', exact: true }).click();
+	for (const [flow, text] of [['aff', 'Sam case'], ['neg', 'Sam turn']]) {
+		await sam.getByRole('button', { name: flow, exact: true }).click();
+		await sam.locator('.flow textarea').first().click();
+		await type(sam, text);
+	}
+	await sam.getByRole('button', { name: 'Round Desk' }).click();
+	await sam.getByLabel('Display name').fill('Sam');
+	await sam.getByLabel('Round code', { exact: true }).fill(code);
+	await sam.getByLabel('Partner code').fill(team);
+	await sam.getByRole('button', { name: 'Join round' }).click();
+	await sam.getByRole('button', { name: 'Close', exact: true }).click();
+	await sam.getByLabel('Share mine').check();
+	const sides = me.getByRole('group', { name: 'Whose flow' });
+	await sides.getByRole('button', { name: 'Sam' }).click({ timeout: 10000 });
+	await expect(me.locator('.partner-board')).toContainText('Sam case');
+	await expect(me.locator('.partner-board textarea')).toHaveCount(0);
+	await me.getByRole('button', { name: 'Neg', exact: true }).click();
+	await expect(me.locator('.partner-board')).toContainText('Sam turn');
+	await me.keyboard.press('Control+n');
+	await sides.getByRole('button', { name: 'Mine' }).click();
+	await expect(me.locator('.flow textarea')).toHaveValue('Mine only');
+	await sides.getByRole('button', { name: 'Sam' }).click();
+	await sam.getByLabel('Share mine').uncheck();
+	await expect(me.locator('.flow textarea')).toHaveValue('Mine only', { timeout: 10000 });
+	await expect(sides.getByRole('button', { name: 'Sam' })).toHaveCount(0);
+});
