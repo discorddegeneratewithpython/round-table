@@ -657,7 +657,7 @@ test('a Verbatim block file is read by its cards and highlighting', async ({ pag
 	await page.getByLabel(/Upload a block file/).setInputFiles(await blockFile());
 	await expect(page.getByText('Read as Verbatim: 3 cards.')).toBeVisible();
 	await page.getByRole('button', { name: 'Tick every highlighted card' }).click();
-	await expect(page.getByLabel('Speech draft')).toHaveValue(/Trains cut traffic\nRivera 25\n▸ CARD\nridership rose roads cleared\n\nBuses are cheaper\nOkafor 24\n▸ CARD\nhalf as high/);
+	await expect(page.getByLabel('Speech draft')).toHaveValue(/Trains cut traffic\nRivera 25\n\nridership rose roads cleared\n\n\nBuses are cheaper\nOkafor 24\n\nhalf as high/);
 	// an analytic has no evidence under it: the tag is the whole thing
 	await page.getByLabel(/No link/).check();
 	await expect(page.getByLabel('Speech draft')).toHaveValue(/No link: the plan is narrow\./);
@@ -688,7 +688,7 @@ test('cards sit under the answer they back, and the order and wording are mine t
 	await page.getByLabel(/Upload a block file/).setInputFiles(await blockFile());
 	await page.getByRole('button', { name: 'Tick every highlighted card' }).click();
 	const draft = page.getByRole('textbox', { name: 'Speech draft' });
-	await expect(draft).toHaveValue(/Ridership proves trains work\n\nTrains cut traffic[^]*▸ CARD\nridership rose roads cleared\n\nBuses cost far less per rider\n\nBuses are cheaper/);
+	await expect(draft).toHaveValue(/Ridership proves trains work\n+Trains cut traffic\nRivera 25\n\nridership rose roads cleared\n+Buses cost far less per rider\n+Buses are cheaper/);
 	await expect(draft).not.toHaveValue(/EVIDENCE|SELECTED BLOCKS|A long study/);
 	await page.getByLabel('Answer 1 text').fill('First, ridership.');
 	// drag the second answer's card to the top
@@ -701,9 +701,9 @@ test('cards sit under the answer they back, and the order and wording are mine t
 	await page.mouse.down();
 	await page.mouse.move(from.x + 8, top.y + 5, { steps: 25 });
 	await page.mouse.up();
-	await expect(draft).toHaveValue(/review before reading\n\nBuses are cheaper[^]*First, ridership\./);
+	await expect(draft).toHaveValue(/review before reading\n+Buses are cheaper[^]*First, ridership\./);
 	await page.getByRole('button', { name: 'Move Card 1 down' }).click();
-	await expect(draft).toHaveValue(/review before reading\n\nFirst, ridership\.\n\nBuses are cheaper/);
+	await expect(draft).toHaveValue(/review before reading\n+First, ridership\.\n+Buses are cheaper/);
 	await page.getByRole('button', { name: 'Remove Card 2' }).click();
 	await expect(draft).not.toHaveValue(/Buses are cheaper/);
 });

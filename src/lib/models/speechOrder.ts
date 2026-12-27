@@ -57,7 +57,7 @@ export function bestAnswer(card: Card, answers: Answer[]) {
 	const sets = answers.map((a) => terms(`${a.text} ${a.against}`));
 	// the block's own heading says more about it than anything in the evidence
 	const label = card.section?.split(' / ').slice(1).join(' ') ?? '';
-	const tag = card.text.split('▸')[0];
+	const tag = card.text.split('\n\n')[0];
 	const about = topics(label).length ? topics(label) : topics(tag);
 	const head = terms(tag);
 	let best: string | null = null;
@@ -148,5 +148,5 @@ export function composeSpeech(items: Item[]) {
 		if (titles.size > 1 && item.flow && item.flow !== flow) parts.push((flow = item.flow).toUpperCase());
 		parts.push(item.text.trim());
 	}
-	return parts.length < 2 ? '' : parts.join('\n\n');
+	return parts.length < 2 ? '' : parts.join('\n\n\n');
 }

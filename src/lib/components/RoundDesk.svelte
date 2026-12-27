@@ -87,7 +87,7 @@
 	// A real block file runs to thousands of blocks, too many to put on screen at once.
 	$: matches = blocks.map((_, i) => i).filter((i) => !blockSearch.trim() || (cardInfo[i]?.search ?? blocks[i].toLowerCase()).includes(blockSearch.trim().toLowerCase()));
 	// headings and the (AR): labels in the outline are not said out loud
-	$: speechWords = wordCount((draft || localOutline).replace(/^SPEECH DRAFT.*$|^▸ CARD$|^Extend:|\(nothing highlighted in this card\)/gm, ''));
+	$: speechWords = wordCount((draft || localOutline).replace(/^SPEECH DRAFT.*$|^Extend:|\(nothing highlighted in this card\)/gm, ''));
 	const clock = (minutes: number) => `${Math.floor(minutes)}:${String(Math.round((minutes % 1) * 60) % 60).padStart(2, '0')}`;
 	$: shown = [...new Set([...selected, ...matches.slice(0, 40)])].sort((a, b) => a - b);
 

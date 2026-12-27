@@ -128,9 +128,8 @@ export async function verbatimCards(file: File) {
 }
 
 // What goes into the speech for one card: the tag and cite, to be read slowly,
-// then a marker, then only the highlighted words.
-export const CARD_MARK = '▸ CARD';
+// then a blank line, then only the highlighted words.
 export const spokenCard = (c: Card) =>
-	[c.tag, c.cite, ...(c.analytic !== null ? [c.analytic] : [CARD_MARK, c.read || '(nothing highlighted in this card)'])]
-		.filter(Boolean)
-		.join('\n');
+	c.analytic !== null
+		? [c.tag, c.cite, c.analytic].filter(Boolean).join('\n')
+		: `${[c.tag, c.cite].filter(Boolean).join('\n')}\n\n${c.read || '(nothing highlighted in this card)'}`;
