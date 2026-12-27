@@ -1,4 +1,5 @@
 <script lang="ts">
+	let online = true;
 	import { keepOpenWork, restoreOpenWork, storageWarning } from '$lib/models/autoSave';
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
 	import Flow from '$lib/components/Flow.svelte';
@@ -453,6 +454,8 @@
 	// add capitalization
 </script>
 
+<svelte:window bind:online />
+
 <svelte:body
 	on:keydown={handleKeydown}
 	on:mousemove={handleMouseMove}
@@ -462,6 +465,9 @@
 />
 <main class:activeMouse class:presenting={$presenting} class="palette-plain">
 	<input id="uploadId" type="file" hidden on:change={readUpload} />
+	{#if !online}
+		<div class="offline-note" role="status">Offline. Your flow still saves on this device.</div>
+	{/if}
 	{#if $storageWarning}
 		<div class="storage-warning" role="alert">
 			<span>{$storageWarning}</span>
@@ -772,6 +778,7 @@
 	.drop-hint strong { font-size: 1.6rem; }
 	.undo-toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; background: var(--background); color: var(--text); border: 1px solid var(--background-active); border-radius: 10px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3); white-space: nowrap; }
 	.undo-toast button { min-height: 44px; min-width: 44px; border: 0; border-radius: 8px; background: var(--background-indent); color: var(--text); font-weight: 700; cursor: pointer; }
+	.offline-note { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 20; width: max-content; max-width: calc(100% - 140px); padding: 6px 14px; background: var(--background); color: var(--text); border: 2px solid #c2571a; border-radius: 999px; font-size: 0.8rem; text-align: center; pointer-events: none; }
 	.storage-warning { position: fixed; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); margin: 0 auto; max-width: 520px; z-index: 31; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; background: var(--background); color: var(--text); border: 2px solid #c2571a; border-radius: 10px; }
 	.storage-warning button { min-height: 44px; min-width: 44px; border: 0; background: none; color: var(--text); font-size: 1.3rem; cursor: pointer; }
 </style>

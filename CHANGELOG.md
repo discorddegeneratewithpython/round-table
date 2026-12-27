@@ -4,6 +4,7 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.1
 
+- Works with no signal: after one visit the whole app opens offline, including the speech builder and reading your files. Rounds still need a connection, and changes catch up when you're back
 - New page title, "Round Table · Pull up a chair and flow", and the purple table is now every icon, including the ones browsers fetch on their own
 - New help center behind the ? button: short answers about rounds, partner flow, the speech builder, timers, saving and more
 - The draft is one speech in reading order: each answer from your flow, then the cards under it

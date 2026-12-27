@@ -720,3 +720,32 @@ test('the question mark opens a help center', async ({ page }) => {
 		await page.screenshot({ path: '/tmp/sp/help-phone.png' });
 	}
 });
+
+test('the app opens and works with no signal, and catches up afterwards', async ({ browser }) => {
+	const context = await browser.newContext();
+	const page = await context.newPage();
+	await page.goto(BASE + '/app');
+	await page.evaluate(() => navigator.serviceWorker.ready);
+	await page.getByRole('button', { name: 'Round Table' }).click();
+	await page.getByLabel('Display name').fill('Alex');
+	await page.getByRole('button', { name: 'Create round' }).click();
+	await expect(page.getByRole('button', { name: 'Leave round' })).toBeVisible();
+	await context.setOffline(true);
+	await page.reload();
+	await expect(page.getByText('Offline. Your flow still saves on this device.')).toBeVisible();
+	await page.getByRole('button', { name: 'Round Table' }).click();
+	// the seat is kept, and a speech shared now waits its turn
+	await page.getByRole('button', { name: 'or drop text' }).click();
+	await page.getByLabel('Title').fill('Offline speech');
+	await page.getByLabel('Speech text').fill('Written with no signal.');
+	await page.getByRole('button', { name: 'Share speech with room' }).click();
+	await expect(page.getByText('will send when you', { exact: false })).toBeVisible();
+	// readers that load on demand are already on the device
+	await page.getByRole('button', { name: 'Speech builder' }).click();
+	await page.getByLabel(/Upload a block file/).setInputFiles('test-files/round-sample.docx');
+	await expect(page.getByText('round-sample.docx.', { exact: false })).toBeVisible();
+	await page.getByRole('button', { name: 'Speech drop' }).click();
+	await context.setOffline(false);
+	await expect(page.locator('article').getByText('Offline speech', { exact: true })).toBeVisible({ timeout: 15000 });
+	await context.close();
+});

@@ -165,7 +165,9 @@
 			seatName = name.trim().slice(0, 30);
 			apply(result);
 			for (const doc of docs) seen.add(doc.id);
-		} catch (e) { roomError = (e as Error).message; } finally { busy = false; joining = ''; }
+		}
+		catch (e) { roomError = navigator.onLine ? (e as Error).message : "You're offline. Rounds need a connection. Your flow and speech builder still work."; }
+		finally { busy = false; joining = ''; }
 		void tickRoom();
 	}
 	async function tickRoom() {
@@ -205,6 +207,18 @@
 		if (token) sessionStorage.setItem(SEAT, JSON.stringify({ code, token, team, seatName }));
 		else sessionStorage.removeItem(SEAT);
 	}
+	// The last thing the room sent, and edits still waiting to go, so a reload with
+	// no signal keeps the speeches on screen and loses nothing.
+	const LAST = 'flower-round-last';
+	$: if (ready) {
+		try {
+			if (token) sessionStorage.setItem(LAST, JSON.stringify({ token, version, docs, partners, inbox, waiting: $outbox }));
+			else sessionStorage.removeItem(LAST);
+		} catch {
+			// Too big to keep: better nothing than a stale copy.
+			sessionStorage.removeItem(LAST);
+		}
+	}
 	function failed(e: unknown) {
 		if ((e as { status?: number }).status === 401) {
 			reset();
@@ -219,6 +233,13 @@
 			if (seat?.code && seat?.token) {
 				({ code, token, team } = seat);
 				seatName = seat.seatName ?? '';
+				const last = JSON.parse(sessionStorage.getItem(LAST) || 'null');
+				if (last?.token === token) {
+					({ version, docs, partners, inbox } = last);
+					boardPartners.set(partners);
+					$outbox = last.waiting ?? [];
+					for (const doc of docs) seen.add(doc.id);
+				}
 			}
 		} catch { /* a damaged entry just means joining again */ }
 		ready = true;
@@ -229,7 +250,7 @@
 	function reset() {
 		code = ''; token = ''; version = ''; team = ''; seatName = ''; docs = []; partners = []; auto = false;
 		lastSnapshot = ''; joinCode = ''; joinTeam = ''; preflow = ''; preflowDoc = ''; activeDoc = '';
-		inbox = []; $outbox = []; seen = new Set(); ownIds = new Set(); dropName = ''; dropText = ''; attached = null; dropError = ''; dropMode = 'file';
+		inbox = []; $outbox = []; seen = new Set(); ownIds = new Set(); dropName = ''; dropText = ''; attached = null; dropError = ''; dropMode = 'file'; queued = false;
 	}
 	// Every seat asking every 1.5s uses up the server's daily requests, so a quiet
 	// seat asks less often and goes straight back to full speed on any activity.
@@ -250,10 +271,12 @@
 		const signs = ['keydown', 'pointerdown', 'input', 'focus', 'online'];
 		for (const sign of signs) window.addEventListener(sign, wake, true);
 		document.addEventListener('visibilitychange', wake);
+		window.addEventListener('online', back);
 		return () => {
 			clearInterval(timer);
 			for (const sign of signs) window.removeEventListener(sign, wake, true);
 			document.removeEventListener('visibilitychange', wake);
+			window.removeEventListener('online', back);
 		};
 	});
 	async function leave() {
@@ -301,7 +324,19 @@
 		} catch (e) { needsReload = e instanceof NeedsReload; if (kind === 'drop') dropError = (e as Error).message; else prepError = (e as Error).message; }
 		finally { if (kind === 'blocks') reading = false; }
 	}
+	// Shared with no signal: it goes by itself once the device is back online.
+	let queued = false;
+	function back() {
+		if (queued && token) void drop();
+	}
 	async function drop() {
+		if (!navigator.onLine) {
+			queued = true;
+			roomError = '';
+			roomStatus = "You're offline. This speech will send when you're back. Keep this tab open.";
+			return;
+		}
+		queued = false;
 		busy = true; sharing = true; roomError = ''; roomStatus = '';
 		try { apply(await api('drop', { name: dropName, text: dropText }, attached)); dropName = ''; dropText = ''; attached = null; roomStatus = 'Speech shared with the room.'; }
 		catch (e) { roomError = (e as Error).name === 'TimeoutError' ? 'The upload timed out. Check the speeches list before trying again.' : (e as Error).message; }

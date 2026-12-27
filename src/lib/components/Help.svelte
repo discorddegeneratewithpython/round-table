@@ -31,7 +31,7 @@
 		]],
 		['How do I join or start a round?', [
 			'Press the **Round Table** button. Type your name and **Create round**, then send people the round code. They type it in and **Join round**.',
-			'Rooms close after 4 hours and hold up to 12 people. No signal means no room, but your own flow keeps working.'
+			'Rooms close after 4 hours and hold up to 12 people. No signal means no room, but the rest of the app keeps working.'
 		]],
 		['How do I use Speech drop?', [
 			'In a round, open **Speech drop**, drop a PDF or Word file (or paste text) and share it. Everyone in the room can read it, **opponents included**.',
@@ -61,6 +61,10 @@
 		]],
 		['Can I put it on my phone’s home screen?', [
 			'Yes. iPhone: in Safari, Share, then **Add to Home Screen**. Android: the browser menu, then **Add to home screen** or **Install**.'
+		]],
+		['Does it work without internet?', [
+			'Yes, after you have opened it once with signal: flowing, timers, saved flows, the speech builder and reading your files.',
+			'Rounds need a connection. Partner changes catch up when you are back, and a speech you share with no signal is sent once you reconnect, if you keep the tab open.'
 		]],
 		['Why do I see empty chairs?', [
 			'The table is being worked on. Give it a few minutes and reload. Flows saved on your device stay put.'
