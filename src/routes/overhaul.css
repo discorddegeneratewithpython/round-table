@@ -5,10 +5,8 @@ body {
 	color-scheme: light;
 	-webkit-text-size-adjust: 100%;
 	--speech-sat: 72%;
-	--brand: hsl(var(--accent-hue) 68% calc(38% + var(--pastel, 0) * 0.4%));
-	/* White text on vivid fills, dark text once the fill turns pastel. */
-	--on-brand: hsl(228 30% clamp(12%, calc((25 - var(--pastel, 0)) * 20%), 100%));
-	--brand-strong: hsl(var(--accent-hue) 72% calc(30% + var(--pastel, 0) * 0.4%));
+	--brand: hsl(var(--accent-hue) 68% 38%);
+	--brand-strong: hsl(var(--accent-hue) 72% 30%);
 }
 body:not(.custom) {
 	--background-back: hsl(var(--accent-hue) 18% 93%);
@@ -17,8 +15,8 @@ body:not(.custom) {
 }
 body.dark {
 	color-scheme: dark;
-	--brand: hsl(var(--accent-hue) 58% calc(40% + var(--pastel, 0) * 0.36%));
-	--brand-strong: hsl(var(--accent-hue) 62% calc(48% + var(--pastel, 0) * 0.32%));
+	--brand: hsl(var(--accent-hue) 58% 40%);
+	--brand-strong: hsl(var(--accent-hue) 62% 48%);
 }
 body.dark:not(.custom) {
 	--background-back: hsl(228 22% 7%);
@@ -40,42 +38,73 @@ body.dark:not(.custom) {
 	--scrollbar-thumb: hsl(228 12% 32%);
 }
 
-/* Speech columns: the header carries the color, the column a faint wash. */
+/* Speech columns: the header carries the color, the column a wash. The Pastel
+   slider changes only these two, turning them into soft pale fills. */
 .speech-header {
 	box-shadow: inset 0 3px 0 hsl(var(--speech-hue) var(--speech-sat) calc(48% + var(--pastel, 0) * 0.3%));
+	background-image: linear-gradient(
+		hsl(var(--speech-hue) 75% 80% / calc(var(--pastel, 0) * 0.0075)),
+		hsl(var(--speech-hue) 75% 80% / calc(var(--pastel, 0) * 0.0075))
+	) !important;
 	font-weight: 700;
 	letter-spacing: 0.03em;
 }
 .speech-header .top > .text {
-	color: hsl(var(--speech-hue) calc(70% - var(--pastel, 0) * 0.3%) 32%);
+	color: hsl(var(--speech-hue) 70% calc(32% - var(--pastel, 0) * 0.08%));
 }
 .speech-column {
 	background-image: linear-gradient(
-		hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.28%) / calc(0.045 + var(--pastel, 0) * 0.0016)),
-		hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.28%) / calc(0.015 + var(--pastel, 0) * 0.0008))
+		hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.3%) / calc(0.045 + var(--pastel, 0) * 0.0033)),
+		hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.3%) / calc(0.015 + var(--pastel, 0) * 0.0028))
 	);
 }
+body.dark .speech-header {
+	background-image: linear-gradient(
+		hsl(var(--speech-hue) 65% 76% / calc(var(--pastel, 0) * 0.0026)),
+		hsl(var(--speech-hue) 65% 76% / calc(var(--pastel, 0) * 0.0026))
+	) !important;
+}
 body.dark .speech-header .top > .text {
-	color: hsl(var(--speech-hue) 85% calc(76% + var(--pastel, 0) * 0.08%));
+	color: hsl(var(--speech-hue) 85% calc(76% + var(--pastel, 0) * 0.12%));
+}
+body.dark .speech-column {
+	background-image: linear-gradient(
+		hsl(var(--speech-hue) 60% calc(50% + var(--pastel, 0) * 0.28%) / calc(0.045 + var(--pastel, 0) * 0.0012)),
+		hsl(var(--speech-hue) 60% calc(50% + var(--pastel, 0) * 0.28%) / calc(0.015 + var(--pastel, 0) * 0.0011))
+	);
 }
 
 /* Argument boxes read as tagged cards. */
 .box:not(.empty) > .content:not(.root) {
-	background-color: hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.28%) / calc(0.09 + var(--pastel, 0) * 0.0033));
-	box-shadow: inset 3px 0 0 hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.28%));
+	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09)), var(--background);
+	box-shadow: inset 3px 0 0 hsl(var(--speech-hue) var(--speech-sat) 50%);
 }
 .box.childFocus:not(.empty) > .content:not(.root),
 .box.activeMouse:not(.empty) > .content:not(.root):hover {
-	background-color: hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.28%) / calc(0.16 + var(--pastel, 0) * 0.0038));
+	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.16), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.16)), var(--background);
 }
 .box.focus:not(.empty) > .content:not(.root) {
-	background-color: hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.28%) / calc(0.22 + var(--pastel, 0) * 0.0042));
+	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.22), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.22)), var(--background);
 }
 body.dark .box:not(.empty) > .content:not(.root) {
-	background-color: hsl(var(--speech-hue) var(--speech-sat) calc(58% + var(--pastel, 0) * 0.22%) / 0.14);
+	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 58% / 0.14), hsl(var(--speech-hue) var(--speech-sat) 58% / 0.14)), var(--background);
 }
 body.dark .box.focus:not(.empty) > .content:not(.root) {
-	background-color: hsl(var(--speech-hue) var(--speech-sat) calc(58% + var(--pastel, 0) * 0.22%) / 0.28);
+	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 58% / 0.28), hsl(var(--speech-hue) var(--speech-sat) 58% / 0.28)), var(--background);
+}
+/* Light mode boxes keep their own near-white fill, whatever the column behind them does. */
+body:not(.dark):not(.custom) .box:not(.empty) > .content:not(.root) {
+	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.035), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.035)),
+		var(--background);
+}
+body:not(.dark):not(.custom) .box.childFocus:not(.empty) > .content:not(.root),
+body:not(.dark):not(.custom) .box.activeMouse:not(.empty) > .content:not(.root):hover {
+	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09)),
+		var(--background);
+}
+body:not(.dark):not(.custom) .box.focus:not(.empty) > .content:not(.root) {
+	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.16), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.16)),
+		var(--background);
 }
 .box > .content:not(.root) > .barcontainer > .text {
 	padding-left: calc(var(--padding) + 3px);

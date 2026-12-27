@@ -502,7 +502,7 @@ export const settings: Settings = new Settings({
 			max: 100,
 			step: 1
 		},
-		info: 'Slide right for softer aff and neg colors',
+		info: 'Slide right for soft pastel column backgrounds',
 		visibilityCondition: () => {
 			return settings.data.colorTheme.value != 3;
 		}

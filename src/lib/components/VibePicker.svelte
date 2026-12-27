@@ -66,7 +66,7 @@
 					>
 						<span
 							class="chip"
-							style={`background: linear-gradient(90deg, hsl(${pair.aff} 72% ${45 + pastel * 0.33}%) 50%, hsl(${pair.neg} 72% ${50 + pastel * 0.28}%) 50%)`}
+							style={`background: linear-gradient(90deg, hsl(${pair.aff} 72% 45%) 50%, hsl(${pair.neg} 72% 50%) 50%)`}
 						/>
 						{pair.name}
 					</button>
@@ -81,7 +81,7 @@
 				<input type="range" min="0" max="360" value={neg} on:input={(e) => pick(aff, Number(e.currentTarget.value))} />
 			</label>
 			<label>
-				Pastel
+				Pastel columns
 				<input type="range" min="0" max="100" value={pastel} on:input={(e) => setPastel(Number(e.currentTarget.value))} />
 			</label>
 		</div>
@@ -110,7 +110,7 @@
 		width: 18px;
 		height: 18px;
 		border-radius: 50%;
-		background: linear-gradient(135deg, hsl(var(--accent-hue) 70% calc(48% + var(--pastel, 0) * 0.3%)) 50%, hsl(var(--accent-secondary-hue) 80% calc(55% + var(--pastel, 0) * 0.23%)) 50%);
+		background: linear-gradient(135deg, hsl(var(--accent-hue) 70% 48%) 50%, hsl(var(--accent-secondary-hue) 80% 55%) 50%);
 	}
 	.panel {
 		position: absolute;
