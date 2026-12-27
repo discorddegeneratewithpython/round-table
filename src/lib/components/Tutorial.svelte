@@ -6,6 +6,7 @@
 	import { tutorialStep } from '$lib/models/store';
 	import { tutorialSpan, tutorialBlock } from '$lib/models/transition';
 	import Button from './Button.svelte';
+	import TableMark from './TableMark.svelte';
 
 	let transitionSpeed: number = settings.data['transitionSpeed'].value as number;
 
@@ -125,9 +126,11 @@
 			{/if}
 		</div>
 	{:else if $tutorialStep == 0}
-		<div class="instruction continue start">
-			<Icon name="add" />
-			<p>click to start tutorial</p>
+		<div class="welcome">
+			<TableMark size={88} />
+			<strong>Pull up a chair</strong>
+			<span>Tap + aff or + neg to start a new flow.</span>
+			<span class="start-tutorial">Start the tutorial</span>
 		</div>
 	{:else}
 		<div class="instruction continue">
@@ -154,7 +157,7 @@
 		box-sizing: border-box;
 		display: flex;
 		flex-direction: column;
-		min-width: 38ch;
+		min-width: min(38ch, 100%);
 	}
 	.instruction {
 		display: flex;
@@ -202,14 +205,14 @@
 	.tipsWrapper {
 		padding-bottom: var(--padding);
 	}
+	.welcome { align-self: center; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; margin: auto; padding: 16px; color: var(--text); }
+	.welcome strong { font-size: 1.4rem; }
+	.welcome span { opacity: 0.8; }
+	.welcome .start-tutorial { opacity: 1; margin-top: 8px; padding: 9px 16px; border-radius: var(--border-radius); background: var(--brand); color: white; font-weight: 600; }
 	.continue {
 		color: var(--text-weak);
 	}
 	.continue p {
 		color: var(--text-weak);
-	}
-	.continue.start,
-	.continue.start p {
-		color: var(--text);
 	}
 </style>

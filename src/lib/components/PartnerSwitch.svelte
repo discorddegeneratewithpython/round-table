@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TableMark from './TableMark.svelte';
 	import { inTeam, partners, viewing, partnerKey } from '$lib/models/partnerView';
 </script>
 
@@ -9,7 +10,7 @@
 			{#each $partners.filter((p) => p.boards) as p (partnerKey(p))}
 				<button type="button" aria-pressed={$viewing?.key === partnerKey(p)} on:click={() => ($viewing = { key: partnerKey(p), name: p.name })}>{p.name}</button>
 			{/each}
-			{#if !$partners.some((p) => p.boards)}<span class="waiting">Waiting for your partner</span>{/if}
+			{#if !$partners.some((p) => p.boards)}<span class="waiting"><TableMark spin size={18} /> Waiting for your partner to pull up a chair</span>{/if}
 		</div>
 	</div>
 {/if}

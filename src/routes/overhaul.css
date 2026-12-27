@@ -8,8 +8,12 @@ body {
 	color-scheme: light;
 	-webkit-text-size-adjust: 100%;
 	--speech-sat: 72%;
-	--brand: hsl(var(--accent-hue) 68% 38%);
-	--brand-strong: hsl(var(--accent-hue) 72% 30%);
+	/* Table purple: buttons, links and highlights. Aff and neg keep their own colors. */
+	--brand: hsl(266 52% 46%);
+	--brand-strong: hsl(266 55% 38%);
+	--table-text: hsl(266 55% 40%);
+	--table-tint: hsl(266 60% 94%);
+	accent-color: var(--brand);
 }
 body:not(.custom) {
 	--background-back: hsl(var(--accent-hue) 18% 93%);
@@ -18,10 +22,12 @@ body:not(.custom) {
 }
 body.dark {
 	color-scheme: dark;
-	--brand: hsl(var(--accent-hue) 44% 37%);
+	--brand: hsl(266 42% 47%);
+	--table-text: hsl(266 75% 80%);
+	--table-tint: hsl(266 30% 20%);
 	--hat-sat: 50%;
 	--hat-light: 47%;
-	--brand-strong: hsl(var(--accent-hue) 48% 45%);
+	--brand-strong: hsl(266 48% 56%);
 }
 body.dark:not(.custom) {
 	--background-back: hsl(228 22% 7%);
@@ -227,3 +233,8 @@ body.app button.top.notification:not(:hover):not(:active) {
 		margin: 0;
 	}
 }
+
+/* Links and focus rings in table purple. */
+body a:visited, body a:hover, body a:active { color: var(--table-text); }
+body :focus-visible { outline-color: var(--table-text); }
+body.app button.top .dot { background: var(--brand); }

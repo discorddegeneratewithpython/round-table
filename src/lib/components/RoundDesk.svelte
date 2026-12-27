@@ -14,7 +14,10 @@
 	type RoomState = { code?: string; token?: string; teamCode?: string; docs: Doc[]; partners: Partner[]; ownId?: string; error?: string; version?: string; unchanged?: boolean; edits?: Edit[] };
 	let inbox: Edit[] = [], sending = false;
 	$: if ($outbox.length) void flush();
+	import TableMark from './TableMark.svelte';
+	import Chair from './Chair.svelte';
 	let dialog: HTMLDialogElement;
+	let joining: '' | 'create' | 'join' = '';
 	let tab: 'room' | 'partner' | 'prep' | 'analytics' = 'room';
 	let code = '', token = '', team = '', joinCode = '', joinTeam = '', name = '';
 	let docs: Doc[] = [], partners: Partner[] = [];
@@ -90,13 +93,13 @@
 		} finally { sending = false; }
 	}
 	async function join(create: boolean) {
-		busy = true; roomError = ''; roomStatus = '';
+		busy = true; roomError = ''; roomStatus = ''; joining = create ? 'create' : 'join';
 		try {
 			const result = await api(create ? 'create' : 'join', { name, code: joinCode, teamCode: joinTeam.replace(/[\s-]/g, '').toUpperCase() });
 			code = result.code ?? ''; token = result.token ?? ''; team = result.teamCode ?? '';
 			apply(result);
 			for (const doc of docs) seen.add(doc.id);
-		} catch (e) { roomError = (e as Error).message; } finally { busy = false; }
+		} catch (e) { roomError = (e as Error).message; } finally { busy = false; joining = ''; }
 		void tickRoom();
 	}
 	async function tickRoom() {
@@ -253,22 +256,28 @@
 </script>
 
 <dialog bind:this={dialog} aria-labelledby="round-title">
-	<header><h2 id="round-title">Round Table</h2><button class="quiet" type="button" on:click={() => dialog.close()}>Close</button></header>
+	<header><h2 id="round-title"><TableMark size={26} /> Round Table</h2><button class="quiet" type="button" on:click={() => dialog.close()}>Close</button></header>
 	<nav aria-label="Round tools">
-		<button class:active={tab === 'room'} on:click={() => tab = 'room'}>Speech drop</button>
-		<button class:active={tab === 'partner'} on:click={() => tab = 'partner'}>Partner flow</button>
-		<button class:active={tab === 'prep'} on:click={() => tab = 'prep'}>Speech builder</button>
-		{#if analyticsTarget}<button class:active={tab === 'analytics'} on:click={() => tab = 'analytics'}>Analytics</button>{/if}
+		<button class:active={tab === 'room'} on:click={() => tab = 'room'}><Chair />Speech drop</button>
+		<button class:active={tab === 'partner'} on:click={() => tab = 'partner'}><Chair />Partner flow</button>
+		<button class:active={tab === 'prep'} on:click={() => tab = 'prep'}><Chair />Speech builder</button>
+		{#if analyticsTarget}<button class:active={tab === 'analytics'} on:click={() => tab = 'analytics'}><Chair />Analytics</button>{/if}
 	</nav>
 	<div class="body">
 	{#if tab === 'room'}
 		{#if !code}
-			<p>Open one room for this round. Everyone with the round code can read dropped speeches. People who also enter the partner code see and edit each other's flows.</p>
-			<label>Display name <input bind:value={name} maxlength="30" placeholder="e.g. Alex" /></label>
-			{#if !name.trim()}<p class="needs">Type a display name above to create or join a round.</p>{/if}
+			<p>One table per round. Everyone with the round code can read dropped speeches. Partners who also enter the partner code see and edit each other's flows.</p>
+			<h3>Take a seat</h3>
+			<label>Your display name <input bind:value={name} maxlength="30" placeholder="e.g. Alex" /></label>
+			{#if !name.trim()}<p class="needs">Type your display name above to create or join a round.</p>{/if}
+			<h3>Set a new table</h3>
 			<button class="primary" disabled={busy || !name.trim()} on:click={() => join(true)}>Create round</button>
-			<div class="card join"><label>Round code <input bind:value={joinCode} maxlength="28" /></label><label>Partner code <small>(team only)</small><input bind:value={joinTeam} maxlength="28" /></label><button disabled={busy || !name.trim() || !joinCode.trim()} on:click={() => join(false)}>Join round</button>{#if joinTeam.trim() && joinTeam.replace(/[\s-]/g, '').toUpperCase() === joinCode.replace(/[\s-]/g, '').toUpperCase()}<p class="needs" role="alert">Both boxes have the same code. The partner code is a different one. Copy it from your partner, or leave that box empty to join for speeches only.</p>{/if}</div>
+			{#if joining === 'create'}<p class="loading" role="status"><TableMark spin size={28} /> Setting the table. Creating your round…</p>{/if}
+			<h3>Pull up a chair</h3>
+			<div class="card join"><p class="hint">Join a round someone else made. Enter their codes.</p><label>Round code <input bind:value={joinCode} maxlength="28" /></label><label>Partner code <small>(team only)</small><input bind:value={joinTeam} maxlength="28" /></label><button disabled={busy || !name.trim() || !joinCode.trim()} on:click={() => join(false)}>Join round</button>{#if joinTeam.trim() && joinTeam.replace(/[\s-]/g, '').toUpperCase() === joinCode.replace(/[\s-]/g, '').toUpperCase()}<p class="needs" role="alert">Both boxes have the same code. The partner code is a different one. Copy it from your partner, or leave that box empty to join for speeches only.</p>{/if}</div>
+			{#if joining === 'join'}<p class="loading" role="status"><TableMark spin size={28} /> Pulling up a chair. Joining the round…</p>{/if}
 		{:else}
+			<h3>Your table</h3>
 			<div class="card">
 				<div class="row codes"><strong>Round code</strong><code>{code}</code><button aria-label="Copy round code" on:click={() => copy(code)}>Copy</button></div>
 				{#if team}<div class="row codes"><strong>Partner code</strong><code>{team}</code><button aria-label="Copy partner code" on:click={() => copy(team)}>Copy</button></div><small>Keep the partner code within your team.</small>{/if}
@@ -303,8 +312,8 @@
 				{#if dropError}<p class="error" role="alert">{dropError}</p>{/if}
 				{#if dropMode === 'text' || dropText}<button class="primary" disabled={busy || !dropText.trim() || !dropName.trim() || dropText.length > 24000} on:click={drop}>Share speech with room</button>{/if}
 			</div>
-			<h3>Room speeches <small>({docs.length})</small></h3>
-			{#if !docs.length}<p>No speeches have been dropped yet.</p>{/if}
+			<h3>Speeches on the table <small>({docs.length})</small></h3>
+			{#if !docs.length}<div class="empty"><TableMark size={44} /><strong>The table is clear</strong><span>No speeches have been dropped yet.</span></div>{/if}
 			{#each docs as doc (doc.id)}
 				<article class="card"><div class="row"><strong>{doc.name}</strong><small>by {doc.author}</small></div><div class="row"><button on:click={() => activeDoc = activeDoc === doc.id ? '' : doc.id}>{activeDoc === doc.id ? 'Hide speech' : 'Read speech'}</button><button on:click={() => downloadText(doc)}>Download text</button><button disabled={!access || !aiAllowed || aiBusy} on:click={() => flowDoc(doc)}>AI pre-flow</button></div>{#if activeDoc === doc.id}<pre>{doc.text}</pre>{/if}</article>
 			{/each}
@@ -315,11 +324,11 @@
 		{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
 		{#if roomStatus}<p role="status">{roomStatus}</p>{/if}
 	{:else if tab === 'partner'}
-		{#if !team}<p>Join your round with the partner code to see team-only notes. The round code alone only shares speech documents.</p>
+		{#if !team}<div class="empty"><TableMark size={44} /><strong>Save your partner a chair</strong><span>Join your round with the partner code to see team-only notes. The round code alone only shares speech documents.</span></div>
 		{:else}
 			<p class="muted">Notes refresh every couple of seconds while your partner's app is open. To edit, tap View on board. A possible gap means no response was entered in the next column, not that a speech dropped the argument.</p>
 			{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
-			{#if !partners.length}<p>No partner has joined yet.</p>{/if}
+			{#if !partners.length}<div class="empty"><TableMark spin size={44} /><strong>Your partner's chair is empty</strong><span>No partner has joined yet. Send them both codes.</span></div>{/if}
 			{#each partners as partner}
 				<article class="card partner"><h3>{partner.name}</h3><small>Last change: {new Date(partner.updated).toLocaleTimeString()}</small>
 				{#if partner.boards}<button class="primary" on:click={() => { viewing.set({ key: partnerKey(partner), name: partner.name }); dialog.close(); }}>View on board</button>{/if}
@@ -351,7 +360,7 @@
 			<label>AI access code from your server admin<input type="password" autocomplete="off" bind:value={access} /></label>
 			<label class="check"><input type="checkbox" bind:checked={aiAllowed} on:change={() => { if (!aiAllowed) auto = false; }} /> Allow sending selected material to the AI provider</label>
 		</details>
-		{#if aiStatus}<p role="status">{aiStatus}</p>{/if}
+		{#if aiStatus}<p class="loading" role="status">{#if aiBusy}<TableMark spin size={28} />{/if} {aiStatus}</p>{/if}
 	{/if}
 	{#if copied}<p role="status">Copied.</p>{/if}
 	</div>
@@ -361,13 +370,18 @@
 	dialog { box-sizing:border-box; border:1px solid var(--background-active); background:var(--background); color:var(--text); border-radius:12px; width:min(720px, calc(100vw - 24px)); max-height:min(88dvh, 880px); padding:0; letter-spacing:.01em; }
 	dialog::backdrop { background:rgba(15,18,34,.54); }
 	header { padding:16px 20px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--background); }
-	header h2 { font-size:1.2rem; font-weight:700; }
+	header h2 { display:flex; align-items:center; gap:8px; font-size:1.2rem; font-weight:700; }
+	nav button { display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+	.loading { display:flex; align-items:center; gap:10px; }
+	.empty { display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center; padding:18px 12px; margin:8px 0; border:1px dashed var(--background-active); border-radius:8px; }
+	.empty span { font-size:.86rem; opacity:.75; max-width:36ch; }
+	.hint { flex-basis:100%; margin:0; font-size:.86rem; opacity:.8; }
 	nav { display:flex; flex-wrap:wrap; padding:0 20px 12px; gap:6px; border-bottom:1px solid var(--background-active); }
 	.body { padding:4px 20px 20px; line-height:1.5; }
 	button { color:var(--text); background:var(--background-indent); border:1px solid transparent; border-radius:8px; cursor:pointer; padding:6px 10px; line-height:1.5; }
-	button:hover:not(:disabled) { border-color:var(--text-accent); }
+	button:hover:not(:disabled) { border-color:var(--table-text); }
 	button:disabled { opacity:.45; cursor:not-allowed; }
-	button.active, button.primary { background:var(--brand); color:var(--on-brand, white); font-weight:700; }
+	button.active, button.primary { background:var(--brand); color:white; font-weight:700; }
 	button.quiet { background:transparent; border-color:var(--background-active); }
 	input:not([type=checkbox]), textarea { display:block; box-sizing:border-box; width:100%; padding:7px 9px; border:1px solid var(--background-active); border-radius:7px; color:var(--text); background:var(--background); margin:3px 0 7px; }
 	textarea { resize:vertical; }
@@ -375,12 +389,12 @@
 	.check { display:flex; align-items:flex-start; gap:7px; }
 	.check input { flex:none; margin-top:4px; accent-color:var(--brand); }
 	.dropzone { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:160px; margin:6px 0 0; padding:18px 14px; text-align:center; border:1.5px dashed var(--brand); border-radius:8px; background:var(--background); cursor:pointer; position:relative; overflow-wrap:anywhere; }
-	.dropzone svg { color:var(--text-accent); }
+	.dropzone svg { color:var(--table-text); }
 	.dropzone strong { font-size:1.1rem; }
 	.dropzone span { font-size:.84rem; opacity:.75; }
-	.dropzone:hover, .dropzone.dragging { background:var(--background-accent-indent); }
+	.dropzone:hover, .dropzone.dragging { background:var(--table-tint); }
 	.dropzone.dragging, .dropzone.loaded { border-style:solid; }
-	.dropzone:focus-within { outline:3px solid var(--text-accent); outline-offset:2px; }
+	.dropzone:focus-within { outline:3px solid var(--table-text); outline-offset:2px; }
 	.dropzone input[type=file] { position:absolute; width:1px; height:1px; min-height:0; margin:0; padding:0; opacity:0; border:0; }
 	.swap { display:block; margin:4px auto 6px; background:transparent; font-size:.8rem; text-decoration:underline; color:var(--text); opacity:.8; }
 	.card { background:var(--background-secondary); border:1px solid var(--background-active); border-radius:8px; padding:10px 12px; margin:10px 0; }
@@ -388,7 +402,7 @@
 	.join label { flex:1 1 135px; }
 	.row + .row { margin-top:6px; }
 	.leave { display:block; margin-top:14px; }
-	.needs { flex-basis:100%; margin:0 0 6px; font-size:.85rem; font-weight:700; color:var(--text-accent); }
+	.needs { flex-basis:100%; margin:0 0 6px; font-size:.85rem; font-weight:700; color:var(--table-text); }
 	h3 { margin:7px 0 4px; font-size:1rem; }
 	small, .muted { color:var(--text); opacity:.75; }
 	.error { color:#ad2043; font-weight:700; }

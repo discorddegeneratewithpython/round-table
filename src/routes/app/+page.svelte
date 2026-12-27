@@ -35,6 +35,7 @@
 	import { getDebateStyleFlow, type DebateStyleFlow } from '$lib/models/debateStyle';
 
 	import PartnerBoard from '$lib/components/PartnerBoard.svelte';
+	import TableMark from '$lib/components/TableMark.svelte';
 	import PartnerSwitch from '$lib/components/PartnerSwitch.svelte';
 	import { partners, viewing, partnerKey, outbox, previewEdits, sendEdit, type Edit } from '$lib/models/partnerView';
 
@@ -419,11 +420,15 @@
 				<Timers />
 			</div>
 		</div>
+		{#if $viewing || $nodes.root.children.length > 0}
+			<!-- a quiet logo in the corner of the flow board -->
+			<div class="watermark"><TableMark size={64} /></div>
+		{/if}
 		{#if $viewing}
 			<div class="title their-title">
 				<div class="their-name">
 					<strong>{theirBoard ? theirBoard.title || (theirBoard.invert ? 'Neg' : 'Aff') : 'No flows yet'}</strong>
-					<span>{$viewing.name}'s flow{waiting.length ? `, ${waiting.length} change${waiting.length === 1 ? '' : 's'} sending` : ', you can edit'}</span>
+					<span>{#if waiting.length}<TableMark spin size={14} />{/if} {$viewing.name}'s flow{waiting.length ? `, ${waiting.length} change${waiting.length === 1 ? '' : 's'} sending` : ', you can edit'}</span>
 				</div>
 			</div>
 			<div class="flow" class:customScrollbar={settings.data.customScrollbar.value}>
@@ -463,8 +468,8 @@
 
 <style>
 	.tools { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:2px 0 8px; }
-	.round-desk { flex:none; height:30px; padding:0 12px; font-size:0.82rem; font-weight:600; white-space:nowrap; background:var(--brand); color:var(--on-brand, white); border:0; border-radius:var(--border-radius); cursor:pointer; }
-	.round-desk:hover, .round-desk:focus-visible { outline:2px solid var(--text-accent); outline-offset:1px; }
+	.round-desk { flex:none; height:30px; padding:0 12px; font-size:0.82rem; font-weight:600; white-space:nowrap; background:var(--brand); color:white; border:0; border-radius:var(--border-radius); cursor:pointer; }
+	.round-desk:hover, .round-desk:focus-visible { outline:2px solid var(--table-text); outline-offset:1px; }
 	.round-desk img { display:none; }
 	:global(body.app) {
 		overflow-x: auto;
@@ -521,6 +526,7 @@
 		padding-bottom: calc(var(--view-height) * 0.6);
 	}
 
+	.watermark { grid-area: flow; align-self: end; justify-self: end; margin: 0 14px 14px 0; z-index: 1; opacity: 0.16; pointer-events: none; }
 	.their-title { grid-column: 2 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; padding: 0 var(--padding); min-width: 0; }
 	.their-name { display: flex; flex-direction: column; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 	.their-name span { font-size: 0.75rem; opacity: 0.7; }

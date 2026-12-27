@@ -225,7 +225,7 @@
 		padding: 3rem;
 	}
 	.tryagain:hover {
-		background: var(--background-accent-active);
+		background: var(--table-tint);
 	}
 	section.footer {
 		display: flex;

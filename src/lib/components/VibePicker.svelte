@@ -4,12 +4,14 @@
 
 	// Color pairs: the first hue is aff, the second is neg.
 	const pairs = [
+		{ name: 'Purple / Orange', aff: 266, neg: 26 },
 		{ name: 'Green / Red', aff: 140, neg: 355 },
 		{ name: 'Blue / Red', aff: 215, neg: 355 },
 		{ name: 'Blue / Orange', aff: 215, neg: 26 },
 		{ name: 'Blue / Green', aff: 215, neg: 140 },
 		{ name: 'Teal / Orange', aff: 192, neg: 26 },
-		{ name: 'Violet / Gold', aff: 265, neg: 40 }
+		{ name: 'Violet / Gold', aff: 265, neg: 40 },
+		{ name: 'Purple / Green', aff: 266, neg: 140 }
 	];
 	let open = false;
 	let dark = false;

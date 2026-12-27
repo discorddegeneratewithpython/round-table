@@ -479,8 +479,8 @@ export const settings: Settings = new Settings({
 	accentHue: {
 		name: 'Primary color hue',
 		type: 'slider',
-		value: 192,
-		auto: 192,
+		value: 266,
+		auto: 266,
 		detail: {
 			min: 0,
 			max: 360,
