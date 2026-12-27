@@ -7,6 +7,10 @@
 	import KeyboardScene from '$lib/components/scenes/KeyboardScene.svelte';
 	import SettingsScene from '$lib/components/scenes/SettingsScene.svelte';
 	import SharingScene from '$lib/components/scenes/SharingScene.svelte';
+	import DriveScene from '$lib/components/scenes/DriveScene.svelte';
+	import BuilderScene from '$lib/components/scenes/BuilderScene.svelte';
+	import DropScene from '$lib/components/scenes/DropScene.svelte';
+	import OfflineScene from '$lib/components/scenes/OfflineScene.svelte';
 
 	import RoundTable from '$lib/components/scenes/RoundTable.svelte';
 
@@ -39,6 +43,21 @@
 		</div>
 		<section class="benefits">
 			<Benefit
+				title="Flow Drive"
+				detail="Your flows live in folders, like a drive. Search, sort, move and rename them, tap one and you're at the table. Home takes you back without losing anything."
+				component={DriveScene}
+			/>
+			<Benefit
+				title="Speech Builder"
+				detail="Upload your block file, tick the cards, and get one speech in the order of your flow, with a read time. No AI, just your own words."
+				component={BuilderScene}
+			/>
+			<Benefit
+				title="Speech Drop"
+				detail="Start a round, send the code, and drop a PDF or Word file. Everyone in the room can read it and download the real thing."
+				component={DropScene}
+			/>
+			<Benefit
 				title="Super Spacing"
 				detail="Stop guessing how many responses your opponent will make—arguments will automatically move out of the way."
 				component={SpacingScene}
@@ -49,13 +68,13 @@
 				component={TabScene}
 			/>
 			<Benefit
-				title="Simple Sharing"
-				detail="Work with as many people as you want on the same flow, in real time, with no sign-in required."
+				title="Partner Flow and Sharing"
+				detail="Give your partner the round's partner code to see and edit each other's flows. Opponents can't. You can also share a flow live. No sign-in."
 				component={SharingScene}
 			/>
 			<Benefit
 				title="Fabulous Files"
-				detail="Convert your flow to an Excel file with the click of a button, or save it as JSON file to edit later."
+				detail="Download your flow as an Excel file, or as a JSON file you can open again later."
 				component={ConvertScene}
 			/>
 			<Benefit
@@ -67,6 +86,11 @@
 				title="Precise Personalization"
 				detail="Change the color theme, font, accent colors, spacing, and more to customize your flow."
 				component={SettingsScene}
+			/>
+			<Benefit
+				title="No Signal, No Problem"
+				detail="Open it once and flowing, timers, saved flows and the speech builder keep working offline. Rounds and sharing still need a connection. Flows are saved in your browser, so download the ones that matter."
+				component={OfflineScene}
 			/>
 		</section>
 		<a href="./app">

@@ -2,6 +2,10 @@
 
 Newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 27, 2026: after 1.3
+
+- The front page now lists the drive, speech builder, Speech drop, partner flow and offline mode
+
 ## December 27, 2026: 1.3, purple drive
 
 - The home screen is now a drive for your flows: folders (and folders inside folders), search, rename, move, copy, download. Tap one and you're at the table
