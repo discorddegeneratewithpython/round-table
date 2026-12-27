@@ -60,6 +60,10 @@
 			name: 'accent-secondary-hue',
 			unit: ''
 		},
+		cardGray: {
+			name: 'card-gray',
+			unit: ''
+		},
 		pastel: {
 			name: 'pastel',
 			unit: ''

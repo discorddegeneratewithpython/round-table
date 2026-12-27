@@ -16,8 +16,10 @@
 	let aff = settings.data.accentHue.value as number;
 	let neg = settings.data.accentSecondaryHue.value as number;
 	let pastel = settings.data.pastel.value as number;
+	let cardGray = settings.data.cardGray.value as number;
 	onDestroy(
-		settings.subscribe(['accentHue', 'accentSecondaryHue', 'pastel'], () => {
+		settings.subscribe(['accentHue', 'accentSecondaryHue', 'pastel', 'cardGray'], () => {
+			cardGray = settings.data.cardGray.value as number;
 			pastel = settings.data.pastel.value as number;
 			aff = settings.data.accentHue.value as number;
 			neg = settings.data.accentSecondaryHue.value as number;
@@ -38,6 +40,10 @@
 	}
 	function setPastel(value: number) {
 		settings.setValue('pastel', value);
+		settings.saveToLocalStorage();
+	}
+	function setCardGray(value: number) {
+		settings.setValue('cardGray', value);
 		settings.saveToLocalStorage();
 	}
 	function pick(primary: number, secondary: number) {
@@ -83,6 +89,10 @@
 			<label>
 				Pastel
 				<input type="range" min="0" max="100" value={pastel} on:input={(e) => setPastel(Number(e.currentTarget.value))} />
+			</label>
+			<label>
+				Gray cards
+				<input type="range" min="0" max="100" value={cardGray} on:input={(e) => setCardGray(Number(e.currentTarget.value))} />
 			</label>
 		</div>
 	{/if}

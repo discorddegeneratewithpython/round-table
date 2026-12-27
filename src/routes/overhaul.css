@@ -58,36 +58,37 @@ body.dark .speech-column {
 	);
 }
 
-/* Argument boxes read as tagged cards. */
+/* Argument boxes read as tagged cards. The "Gray cards" slider drains the
+   color from their fill. */
 .box:not(.empty) > .content:not(.root) {
-	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09)), var(--background);
+	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.09), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.09)), var(--background);
 	box-shadow: inset 3px 0 0 hsl(var(--speech-hue) var(--speech-sat) calc(50% + var(--pastel, 0) * 0.3%));
 }
 .box.childFocus:not(.empty) > .content:not(.root),
 .box.activeMouse:not(.empty) > .content:not(.root):hover {
-	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.16), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.16)), var(--background);
+	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.16), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.16)), var(--background);
 }
 .box.focus:not(.empty) > .content:not(.root) {
-	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.22), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.22)), var(--background);
+	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.22), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.22)), var(--background);
 }
 body.dark .box:not(.empty) > .content:not(.root) {
-	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 58% / 0.14), hsl(var(--speech-hue) var(--speech-sat) 58% / 0.14)), var(--background);
+	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) calc(58% - var(--card-gray, 0) * 0.08%) / 0.14), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) calc(58% - var(--card-gray, 0) * 0.08%) / 0.14)), var(--background);
 }
 body.dark .box.focus:not(.empty) > .content:not(.root) {
-	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 58% / 0.28), hsl(var(--speech-hue) var(--speech-sat) 58% / 0.28)), var(--background);
+	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) calc(58% - var(--card-gray, 0) * 0.08%) / 0.28), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) calc(58% - var(--card-gray, 0) * 0.08%) / 0.28)), var(--background);
 }
 /* Light mode boxes keep their own near-white fill, whatever the column behind them does. */
 body:not(.dark):not(.custom) .box:not(.empty) > .content:not(.root) {
-	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.09)),
+	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.09), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.09)),
 		var(--background);
 }
 body:not(.dark):not(.custom) .box.childFocus:not(.empty) > .content:not(.root),
 body:not(.dark):not(.custom) .box.activeMouse:not(.empty) > .content:not(.root):hover {
-	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.14), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.14)),
+	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.14), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.14)),
 		var(--background);
 }
 body:not(.dark):not(.custom) .box.focus:not(.empty) > .content:not(.root) {
-	background: linear-gradient(hsl(var(--speech-hue) var(--speech-sat) 50% / 0.19), hsl(var(--speech-hue) var(--speech-sat) 50% / 0.19)),
+	background: linear-gradient(hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.19), hsl(var(--speech-hue) calc(var(--speech-sat) - var(--card-gray, 0) * 0.72%) 50% / 0.19)),
 		var(--background);
 }
 .box > .content:not(.root) > .barcontainer > .text {
