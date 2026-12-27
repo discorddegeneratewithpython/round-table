@@ -237,8 +237,9 @@
 		{#if !code}
 			<p>Open one room for this round. Everyone with the round code can read dropped speeches. People who also enter the partner code see each other's flows automatically.</p>
 			<label>Display name <input bind:value={name} maxlength="30" placeholder="e.g. Alex" /></label>
+			{#if !name.trim()}<p class="needs">Type a display name above to create or join a round.</p>{/if}
 			<button class="primary" disabled={busy || !name.trim()} on:click={() => join(true)}>Create round</button>
-			<div class="card join"><label>Round code <input bind:value={joinCode} maxlength="28" /></label><label>Partner code <small>(team only)</small><input bind:value={joinTeam} maxlength="28" /></label><button disabled={busy || !name.trim() || !joinCode.trim()} on:click={() => join(false)}>Join round</button></div>
+			<div class="card join"><label>Round code <input bind:value={joinCode} maxlength="28" /></label><label>Partner code <small>(team only)</small><input bind:value={joinTeam} maxlength="28" /></label><button disabled={busy || !name.trim() || !joinCode.trim()} on:click={() => join(false)}>Join round</button>{#if joinTeam.trim() && joinTeam.replace(/[\s-]/g, '').toUpperCase() === joinCode.replace(/[\s-]/g, '').toUpperCase()}<p class="needs" role="alert">Both boxes have the same code. The partner code is a different one. Copy it from your partner, or leave that box empty to join for speeches only.</p>{/if}</div>
 		{:else}
 			<div class="card">
 				<div class="row codes"><strong>Round code</strong><code>{code}</code><button aria-label="Copy round code" on:click={() => copy(code)}>Copy</button></div>
@@ -360,6 +361,7 @@
 	.join label { flex:1 1 135px; }
 	.row + .row { margin-top:6px; }
 	.leave { display:block; margin-top:14px; }
+	.needs { flex-basis:100%; margin:0 0 6px; font-size:.85rem; font-weight:700; color:var(--text-accent); }
 	h3 { margin:7px 0 4px; font-size:1rem; }
 	small, .muted { color:var(--text); opacity:.75; }
 	.error { color:#ad2043; font-weight:700; }
