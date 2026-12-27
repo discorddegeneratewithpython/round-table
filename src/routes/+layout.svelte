@@ -25,6 +25,13 @@
 		document.body.classList.add('dark');
 	}
 	settings.init();
+	// The browser bar and the status bar follow whatever the page background is.
+	const paintBar = () =>
+		document
+			.querySelector('meta[name="theme-color"]')
+			?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
+	new MutationObserver(paintBar).observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
+	onMount(paintBar);
 	function updateColorTheme() {
 		if (settings.data.colorTheme.value == 0) {
 			document.body.classList.toggle('dark', colorThemeMediaQuery.matches);

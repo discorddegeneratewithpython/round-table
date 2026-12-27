@@ -4,6 +4,7 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.1
 
+- Add it to your home screen and it runs like an app: own icon, splash screen, no browser bars, bigger buttons, no accidental pull-to-refresh or double-tap zoom
 - Took the table watermark off the flow board
 - Deleting a flow asks first now, and has an Undo
 - Two partners typing in one card no longer doubles the text

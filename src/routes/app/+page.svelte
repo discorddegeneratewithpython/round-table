@@ -526,10 +526,11 @@
 		grid-template-areas:
 			'sidebar title box-control'
 			'sidebar flow flow';
-		grid-template-columns: var(--sidebar-width) 1fr auto;
-		padding: var(--main-margin);
+		grid-template-columns: var(--sidebar-width) minmax(0, 1fr) auto;
+		padding: max(var(--main-margin), var(--safe-top)) max(var(--main-margin), var(--safe-right))
+			max(var(--main-margin), var(--safe-bottom)) max(var(--main-margin), var(--safe-left));
 		width: 100%;
-		height: 100%;
+		height: 100dvh;
 		box-sizing: border-box;
 		position: relative;
 	}
@@ -614,17 +615,19 @@
 		.grid:has(.side-doc) {
 			grid-template-areas: 'sidebar' 'title' 'box-control' 'flow';
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: auto auto auto auto;
-			align-content: start;
-			height: auto;
+			/* The screen is the app: the board takes what the bars leave over. */
+			grid-template-rows: auto auto auto minmax(0, 1fr);
 		}
 		.grid.showPrelude {
 			grid-template-areas: 'sidebar' 'prelude';
 			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto minmax(0, 1fr);
 		}
 		.grid:has(.side-doc) {
 			grid-template-areas: 'sidebar' 'title' 'box-control' 'flow' 'side-doc';
+			grid-template-rows: auto auto auto minmax(0, 1fr) 35dvh;
 		}
+		.flow, .prelude { min-height: 0; }
 		.sidebar {
 			height: auto;
 			display: grid;
@@ -648,8 +651,25 @@
 		.box-control { min-width: 0; overflow-x: auto; overflow-y: hidden; }
 		.box-control :global(.top) { width: max-content; }
 		.title, .flow { min-width: 0; }
-		.prelude { width: 100%; height: calc(100dvh - 190px); overflow: auto; }
-		.side-doc { width: 100%; height: 40dvh; }
+		.flow { height: 100%; }
+		.prelude { width: 100%; height: 100%; overflow: auto; }
+		.side-doc { width: 100%; height: 100%; }
+	}
+	/* A phone on its side: the toolbar gets its own row under the title. */
+	@media (min-width: 701px) and (max-height: 500px) {
+		.grid,
+		.grid:has(.side-doc) {
+			grid-template-areas: 'sidebar title' 'sidebar box-control' 'sidebar flow';
+			grid-template-columns: 208px minmax(0, 1fr);
+			grid-template-rows: auto auto minmax(0, 1fr);
+		}
+		.grid.showPrelude { grid-template-areas: 'sidebar prelude'; grid-template-rows: minmax(0, 1fr); }
+		.sidebar { height: 100%; min-height: 0; overflow-y: auto; grid-row: 1 / -1; }
+		.tabs { height: auto; min-height: 0; flex: 1; }
+		.title, .box-control, .flow { min-width: 0; }
+		.box-control { overflow-x: auto; }
+		.flow { height: 100%; min-height: 0; }
+		.prelude { width: 100%; height: 100%; overflow: auto; }
 	}
 	.side-doc {
 		position: relative;

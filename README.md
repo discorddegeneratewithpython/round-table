@@ -22,6 +22,8 @@ And it's purple. You can change the colors but I don't know why you would.
 
 It does PF, LD, Policy, Congress and Worlds.
 
+On a phone, hit Share and then Add to Home Screen. It opens like a real app, with its own icon. The app keeps its own saved flows, separate from the ones in Safari, so download anything you want to bring over.
+
 ## stuff that might bite you
 
 - Rounds disappear after 4 hours. Save your flow if you want to keep it.
