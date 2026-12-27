@@ -183,12 +183,14 @@ test('a partner flow can be viewed on the main board without touching my own', a
 	await me.getByRole('button', { name: 'Neg', exact: true }).click();
 	await expect(me.locator('.partner-board textarea').first()).toHaveValue('Sam turn');
 	await me.keyboard.press('Control+n');
-	await sides.getByRole('button', { name: 'Mine' }).click();
+	await sides.getByRole('button', { name: 'Alex' }).click();
 	await expect(me.locator('.flow textarea')).toHaveValue('Mine only');
 	await sides.getByRole('button', { name: 'Sam' }).click();
 	await sam.getByRole('button', { name: 'Round Table' }).click();
 	await sam.getByRole('button', { name: 'Leave round' }).click();
 	await expect(me.locator('.flow textarea')).toHaveValue('Mine only', { timeout: 10000 });
+	await me.reload();
+	await expect(sides.getByRole('button', { name: 'Alex' })).toBeVisible();
 	await expect(sides.getByRole('button', { name: 'Sam' })).toHaveCount(0);
 });
 
@@ -248,7 +250,7 @@ test('partners can edit each other and neither side loses words', async ({ brows
 	await me.getByRole('button', { name: 'Delete', exact: true }).click();
 	await expect(samBoxes).toHaveCount(2, { timeout: 10000 });
 	// my own flow is untouched
-	await me.getByRole('group', { name: 'Whose flow' }).getByRole('button', { name: 'Mine' }).click();
+	await me.getByRole('group', { name: 'Whose flow' }).getByRole('button', { name: 'Alex' }).click();
 	await expect(me.locator('.flow textarea')).toHaveValue('Mine');
 	expect(errors).toEqual([]);
 });

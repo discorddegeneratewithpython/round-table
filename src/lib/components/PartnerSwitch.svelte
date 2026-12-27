@@ -1,12 +1,12 @@
 <script lang="ts">
 	import TableMark from './TableMark.svelte';
-	import { inTeam, partners, viewing, partnerKey } from '$lib/models/partnerView';
+	import { inTeam, myName, partners, viewing, partnerKey } from '$lib/models/partnerView';
 </script>
 
 {#if $inTeam}
 	<div class="sides">
 		<div class="choices" role="group" aria-label="Whose flow">
-			<button type="button" aria-pressed={!$viewing} on:click={() => ($viewing = null)}>Mine</button>
+			<button type="button" aria-pressed={!$viewing} on:click={() => ($viewing = null)}>{$myName || 'Mine'}</button>
 			{#each $partners.filter((p) => p.boards) as p (partnerKey(p))}
 				<button type="button" aria-pressed={$viewing?.key === partnerKey(p)} on:click={() => ($viewing = { key: partnerKey(p), name: p.name })}>{p.name}</button>
 			{/each}

@@ -7,7 +7,7 @@
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
 	import { askPrep, documentText, warmReaders, NeedsReload, SPEECH_FILE, makeOutline, splitBlocks, summarize, type Note } from '$lib/models/roundPrep';
 
-	import { boardsOf, inTeam, outbox, partnerKey, partners as boardPartners, viewing, type Board, type Edit } from '$lib/models/partnerView';
+	import { boardsOf, inTeam, myName, outbox, partnerKey, partners as boardPartners, viewing, type Board, type Edit } from '$lib/models/partnerView';
 	import { applyPartnerEdits } from '$lib/models/partnerEdits';
 	type Doc = { id: string; author: string; name: string; text: string; file?: { name: string; size: number } };
 	type Partner = { id?: string; name: string; flow: Note[]; boards?: Board[] | null; updated: number; edits?: Edit[] };
@@ -41,6 +41,9 @@
 	let notes: Note[] = [];
 	let scoped: Note[] = [];
 	$: inTeam.set(Boolean(token && team));
+	// Fixed once seated, so typing in the name box never renames me mid-round.
+	let seatName = '';
+	$: myName.set(seatName);
 	$: boardPartners.set(partners);
 	// Fall back to my own board if the partner I'm watching leaves.
 	$: if ($viewing && !partners.some((p) => p.boards && partnerKey(p) === $viewing?.key)) viewing.set(null);
@@ -119,6 +122,7 @@
 		try {
 			const result = await api(create ? 'create' : 'join', { name, code: joinCode, teamCode: joinTeam.replace(/[\s-]/g, '').toUpperCase() });
 			code = result.code ?? ''; token = result.token ?? ''; team = result.teamCode ?? '';
+			seatName = name.trim().slice(0, 30);
 			apply(result);
 			for (const doc of docs) seen.add(doc.id);
 		} catch (e) { roomError = (e as Error).message; } finally { busy = false; joining = ''; }
@@ -158,7 +162,7 @@
 	const SEAT = 'flower-round';
 	let ready = false;
 	$: if (ready) {
-		if (token) sessionStorage.setItem(SEAT, JSON.stringify({ code, token, team }));
+		if (token) sessionStorage.setItem(SEAT, JSON.stringify({ code, token, team, seatName }));
 		else sessionStorage.removeItem(SEAT);
 	}
 	function failed(e: unknown) {
@@ -174,6 +178,7 @@
 			const seat = JSON.parse(sessionStorage.getItem(SEAT) || 'null');
 			if (seat?.code && seat?.token) {
 				({ code, token, team } = seat);
+				seatName = seat.seatName ?? '';
 			}
 		} catch { /* a damaged entry just means joining again */ }
 		ready = true;
@@ -182,7 +187,7 @@
 		catch (e) { failed(e); }
 	}
 	function reset() {
-		code = ''; token = ''; version = ''; team = ''; docs = []; partners = []; auto = false;
+		code = ''; token = ''; version = ''; team = ''; seatName = ''; docs = []; partners = []; auto = false;
 		lastSnapshot = ''; joinCode = ''; joinTeam = ''; preflow = ''; preflowDoc = ''; activeDoc = '';
 		inbox = []; $outbox = []; seen = new Set(); ownIds = new Set(); dropName = ''; dropText = ''; attached = null; dropError = ''; dropMode = 'file';
 	}
