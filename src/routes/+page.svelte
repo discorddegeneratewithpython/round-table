@@ -77,8 +77,11 @@
 			</section>
 		</a>
 		<section class="footer">
-			<a href="https://github.com/Ashwagandhae/debate-flow" target="_blank">Source Code on Github</a
+			<a href="https://github.com/discorddegeneratewithpython/round-table" target="_blank"
+				>Source code on GitHub</a
 			>
+			&nbsp;·&nbsp;
+			<a href="https://github.com/Ashwagandhae/debate-flow" target="_blank">Built on Flower</a>
 		</section>
 	</article>
 </main>

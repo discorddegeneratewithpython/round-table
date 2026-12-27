@@ -18,12 +18,10 @@
 	import ConnectLink from './ConnectLink.svelte';
 	import ConnectStatus from './ConnectStatus.svelte';
 	import { openPopup } from '$lib/models/popup';
-	import Changelog from './Changelog.svelte';
-	import Help from './Help.svelte';
 	import { onMount } from 'svelte';
 	import { connections } from '$lib/models/store';
 
-	export let closePopup = () => {};
+	export const closePopup: () => void = () => {};
 
 	let connectionMode: 'manual' | 'link' = 'link';
 
@@ -53,33 +51,14 @@
 		<div class="start">
 			<div class="explain">
 				<p>
-					Round Table allows sharing through <a href="https://en.wikipedia.org/wiki/WebRTC">WebRTC</a>.
-					You can either
+					Live co-editing for your flows, straight between browsers. You can
 					<span class="usePalette palette-accent">host</span>
-					a room to share your current flow, or edit someone else's flow as a
+					and send someone the join link, or edit someone else's flows as a
 					<span class="usePalette palette-accent-secondary">guest</span>.
 				</p>
 				<p>
-					If you encounter any issues with sharing, first update your browser, then <Button
-						text="contact me"
-						icon="link"
-						on:click={() => {
-							closePopup();
-							openPopup(Help, 'Help');
-						}}
-						target="_blank"
-						inline
-					/>. Looking for sheet sharing? See the
-					<Button
-						icon="delta"
-						text="changelog"
-						on:click={() => {
-							closePopup();
-							openPopup(Changelog, 'Changelog');
-						}}
-						target="_blank"
-						inline
-					/> for more info.
+					For your debate partner, <strong>Partner flow</strong> in <strong>Round Table</strong> is
+					usually easier: you each keep your own flow and can edit each other's.
 				</p>
 			</div>
 			<div class="hostGuestButtons">

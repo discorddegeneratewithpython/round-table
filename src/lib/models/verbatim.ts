@@ -111,7 +111,8 @@ export async function docxParagraphs(data: ArrayBuffer): Promise<Paragraph[]> {
 			text += piece;
 			const colour = run.getElementsByTagNameNS(W, 'highlight')[0]?.getAttributeNS(W, 'val');
 			if (colour && colour !== 'white' && colour !== 'none') read += piece;
-			else if (read && !read.endsWith(' ')) read += ' ';
+			// an empty run or a lone bracket in the middle of a word is not a gap
+			else if (piece && !/^[[\]]+$/.test(piece) && read && !read.endsWith(' ')) read += ' ';
 		}
 		if (text.trim())
 			paragraphs.push({ level: levels.get(style) ?? 0, text: text.trim(), read: read.trim() });

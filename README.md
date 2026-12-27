@@ -14,7 +14,9 @@ I started from [Flower](https://github.com/Ashwagandhae/debate-flow), which alre
 
 Make a round and you get two codes. The **round code** is for dropping speeches, so anyone in the round can read them, opponents too. The **partner code** is for your partner only: you can see each other's flows and edit them live. Please don't mix those up. If you both edit the same card at once it keeps both, so nobody's argument just vanishes mid 1AR.
 
-You can also mark cards Extend, Read or Drop and have it spit out a speech outline with your blocks in it.
+You can also mark your answers Read or Extend and the Speech builder puts them together with your cards, in reading order. Give it a Verbatim style .docx and it keeps only the highlighted words.
+
+After one visit the whole thing works with no signal. Rounds are the exception, those need a connection.
 
 And it's purple. You can change the colors but I don't know why you would.
 
@@ -28,7 +30,7 @@ On a phone, hit Share and then Add to Home Screen. It opens like a real app, wit
 
 - Rounds disappear after 4 hours. Save your flow if you want to keep it.
 - Anyone with a code can get in, so don't post them places.
-- Speech drop takes PDFs, Word files or plain text. Drop a PDF or Word file and people can download the real thing, comments and author name included, so check what's in it. Speeches top out around 20 pages (60,000 characters), files at 10 MB each and 25 MB a round. Scans don't work.
+- Speech drop takes PDFs, Word files or plain text. Drop a PDF or Word file and people can download the real thing, comments and author name included, so check what's in it. Speeches top out around 200,000 characters, files at 10 MB each and 25 MB a round. Scans don't work.
 - There's some AI stuff in the code. It's turned off.
 
 I write down what changes in the [changelog](CHANGELOG.md).
