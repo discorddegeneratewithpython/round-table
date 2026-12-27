@@ -5,7 +5,8 @@
 	import type { TimerState, SpeechTimerState, TimerSpeech } from '$lib/models/timer';
 	import { timer } from '$lib/models/transition';
 	import { settings } from '$lib/models/settings';
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
+	import { startBeeping, stopBeeping, unlock } from '$lib/models/beep';
 	import { debateStyles, debateStyleMap, type DebateStyle } from '$lib/models/debateStyle';
 
 	let states: {
@@ -55,9 +56,90 @@
 	}
 
 	resetStates();
+
+	// The clocks on screen only tick while the menu is open, so the small
+	// countdown and the beep are worked out here, from when each one started.
+	type Ticking = { label: string; palette: string; left: number };
+	let ticking: Ticking[] = [];
+	const rung = new WeakSet<object>();
+	let ringing: object | null = null;
+	let beep = false;
+
+	function check() {
+		const clocks = [
+			states.prep && { label: 'Prep', palette: 'accent', state: states.prep.state },
+			states.prepSecondary && {
+				label: 'Prep',
+				palette: 'accent-secondary',
+				state: states.prepSecondary.state
+			},
+			{
+				label: debateStyle.timerSpeeches[states.speech.resetTimeIndex]?.name ?? '',
+				palette: debateStyle.timerSpeeches[states.speech.resetTimeIndex]?.secondary
+					? 'accent-secondary'
+					: 'accent',
+				state: states.speech.state
+			}
+		];
+		const next: Ticking[] = [];
+		let stillRinging = false;
+		for (const clock of clocks) {
+			if (!clock || clock.state.name !== 'running') continue;
+			const { ogTime, startTime } = clock.state;
+			const left = Math.max(0, ogTime - (Date.now() - startTime));
+			next.push({ label: clock.label, palette: clock.palette, left });
+			if (left === 0 && ogTime > 0 && !rung.has(clock.state)) {
+				rung.add(clock.state);
+				if (beep) {
+					ringing = clock.state;
+					startBeeping();
+				}
+			}
+			if (clock.state === ringing) stillRinging = true;
+		}
+		// pausing or resetting the finished clock shuts it up
+		if (ringing && !stillRinging) {
+			ringing = null;
+			stopBeeping();
+		}
+		ticking = next;
+	}
+
+	const BEEP = 'rt-beep';
+	onMount(() => {
+		try {
+			beep = localStorage.getItem(BEEP) === 'on';
+		} catch {}
+		const every = setInterval(check, 200);
+		return () => {
+			clearInterval(every);
+			stopBeeping();
+		};
+	});
+
+	function toggleBeep() {
+		beep = !beep;
+		try {
+			localStorage.setItem(BEEP, beep ? 'on' : 'off');
+		} catch {}
+		if (beep) {
+			unlock();
+		} else {
+			ringing = null;
+			stopBeeping();
+		}
+	}
+
+	const show = (left: number) => {
+		const seconds = Math.floor(left / 1000);
+		const two = (n: number) => String(n).padStart(2, '0');
+		return `${two(Math.floor(seconds / 60))}:${two(seconds % 60)}`;
+	};
 </script>
 
-<div class="top">
+<!-- any tap here (play, usually) lets the phone make sound later -->
+<!-- svelte-ignore a11y-no-static-element-interactions -->
+<div class="top" on:pointerdown={() => beep && unlock()}>
 	{#key update}
 		{#if showTimers}
 			<div class="timer" transition:timer>
@@ -88,6 +170,26 @@
 	{/key}
 	<div class="buttons">
 		<Button icon={showTimers ? 'delete' : 'clock'} on:click={() => (showTimers = !showTimers)} />
+		{#if showTimers}
+			<button type="button" class="beep" aria-pressed={beep} on:click={toggleBeep}>
+				Annoying beep <span class="switch" aria-hidden="true" />
+			</button>
+		{:else}
+			<div class="mini">
+				{#each ticking as clock}
+					<button
+						type="button"
+						class="palette-{clock.palette}"
+						class:done={clock.left === 0}
+						aria-label="{clock.label} timer, {show(clock.left)} left. Open timers"
+						on:click={() => (showTimers = true)}
+					>
+						<small>{clock.label}</small>
+						{show(clock.left)}
+					</button>
+				{/each}
+			</div>
+		{/if}
 	</div>
 </div>
 
@@ -110,5 +212,78 @@
 		justify-content: space-between;
 		align-items: center;
 		width: 100%;
+		gap: var(--padding);
+	}
+	.mini {
+		display: flex;
+		flex: 1;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 12px;
+		min-width: 0;
+	}
+	.mini button,
+	.beep {
+		border: none;
+		background: none;
+		cursor: pointer;
+		border-radius: var(--border-radius);
+	}
+	.mini button {
+		display: flex;
+		align-items: baseline;
+		gap: 4px;
+		padding: 4px 2px;
+		color: var(--this-text);
+		font-size: 1rem;
+		font-variant-numeric: tabular-nums;
+	}
+	.mini small {
+		font-size: 0.7rem;
+		opacity: 0.7;
+	}
+	.mini .done {
+		animation: blink 1s infinite;
+		font-weight: 700;
+	}
+	@keyframes blink {
+		50% {
+			opacity: 0.25;
+		}
+	}
+	.beep {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 8px;
+		min-height: 34px;
+		padding: 4px 2px;
+		color: var(--text);
+		font-size: 0.85rem;
+	}
+	.switch {
+		position: relative;
+		flex: none;
+		width: 32px;
+		height: 18px;
+		border-radius: 9px;
+		background: var(--background-active);
+	}
+	.switch::after {
+		content: '';
+		position: absolute;
+		top: 2px;
+		left: 2px;
+		width: 14px;
+		height: 14px;
+		border-radius: 50%;
+		background: white;
+		transition: left var(--transition-speed);
+	}
+	.beep[aria-pressed='true'] .switch {
+		background: var(--brand);
+	}
+	.beep[aria-pressed='true'] .switch::after {
+		left: 16px;
 	}
 </style>

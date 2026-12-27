@@ -1,73 +1,29 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import anime from 'animejs/lib/anime.es';
-
-	let timeline: anime.AnimeTimelineInstance;
-
-	let chairsEl: HTMLElement;
-	let table: HTMLElement;
-
-	onMount(() => {
-		// let height = addedResponse.clientHeight;
-		timeline = anime.timeline({
-			loop: true
-		});
-		let chairs = Array.from(chairsEl.children);
-		chairs.reverse();
-		timeline.add({
-			targets: chairs,
-			easing: 'easeOutBack',
-			delay: anime.stagger(100),
-			scale: [0, 1],
-			duration: 1000
-		});
-		timeline.add(
-			{
-				targets: table,
-				easing: 'easeOutBack',
-				scale: [0, 1],
-				duration: 1000
-			},
-			'-=1000'
-		);
-		timeline.add({ duration: 8000 });
-		// undo animation
-		timeline.add({
-			targets: table,
-			easing: 'easeInSine',
-			scale: [1, 0],
-			duration: 1000
-		});
-		chairs.reverse();
-		timeline.add(
-			{
-				targets: chairs,
-				easing: 'easeInSine',
-				delay: anime.stagger(100),
-				scale: [1, 0],
-				duration: 1000
-			},
-			'-=1000'
-		);
-		timeline.add({ duration: 1000 });
-	});
+	// The landing page table. Drawn as one SVG with a real size, moved only by CSS:
+	// iPhone Safari never painted the old zero-size version that a script animated.
+	// With no animation at all, the whole table is simply there.
 	export let hover = false;
 
-	$: if (timeline) {
-		if (hover) {
-		} else {
-		}
-	}
+	// eight chairs, rounder at the back than at the front
+	const chair = 'M-2.3-10.6a1.4 1.4 0 0 1 1.4-1.4h1.8a1.4 1.4 0 0 1 1.4 1.4v0.1a0.5 0.5 0 0 1-0.5 0.5h-3.6a0.5 0.5 0 0 1-0.5-0.5z';
 </script>
 
-<div class="top" class:hover role="img" aria-label="A purple round table">
-	<div class="chairs" bind:this={chairsEl}>
-		{#each [0, 45, 90, 135, 180, 225, 270, 315] as angle}
-			<div class="seat" style="transform: rotate({angle}deg)"><div class="chair" /></div>
-		{/each}
-	</div>
-	<div class="table" bind:this={table}><div class="top-surface" /></div>
-</div>
+<svg class="top" class:hover viewBox="0 0 26 26" role="img" aria-label="A purple round table">
+	<g transform="translate(13 13)">
+		<g class="spin">
+			{#each [0, 45, 90, 135, 180, 225, 270, 315] as angle, i}
+				<g transform="rotate({angle})">
+					<g class="pop" style="animation-delay: {(7 - i) * 0.1}s"><path class="chair" d={chair} /></g>
+				</g>
+			{/each}
+			<g class="pop">
+				<path class="wood" d="M0 0L0.000 -9.300A9.3 9.3 0 0 1 6.576 -6.576ZM0 0L9.300 -0.000A9.3 9.3 0 0 1 6.576 6.576ZM0 0L0.000 9.300A9.3 9.3 0 0 1 -6.576 6.576ZM0 0L-9.300 0.000A9.3 9.3 0 0 1 -6.576 -6.576Z" />
+				<path class="wood-dark" d="M0 0L6.576 -6.576A9.3 9.3 0 0 1 9.300 -0.000ZM0 0L6.576 6.576A9.3 9.3 0 0 1 0.000 9.300ZM0 0L-6.576 6.576A9.3 9.3 0 0 1 -9.300 0.000ZM0 0L-6.576 -6.576A9.3 9.3 0 0 1 -0.000 -9.300Z" />
+				<circle class="rim" r="9.475" />
+			</g>
+		</g>
+	</g>
+</svg>
 
 <style>
 	.top {
@@ -75,14 +31,14 @@
 		--wood-dark: hsl(266, 48%, 50%);
 		--rim: hsl(266, 50%, 42%);
 		--chair: hsl(266, 45%, 68%);
-		width: 0;
-		height: 0;
-		transform-origin: 0 0;
 		position: absolute;
-		z-index: -1;
-		animation: rotate 40s linear infinite;
-		scale: 1;
-		transition: scale var(--transition-speed) ease-in-out;
+		top: 50%;
+		left: 50%;
+		width: 26rem;
+		height: 26rem;
+		margin: -13rem 0 0 -13rem;
+		overflow: visible;
+		transition: transform var(--transition-speed) ease-in-out;
 		pointer-events: none;
 	}
 	:global(body.dark) .top {
@@ -91,47 +47,54 @@
 		--rim: hsl(266, 45%, 56%);
 		--chair: hsl(266, 35%, 32%);
 	}
-	@keyframes rotate {
-		from {
-			rotate: 0deg;
-		}
-		to {
-			rotate: 360deg;
-		}
-	}
 	.top.hover {
-		scale: 1.06;
-	}
-
-	.chairs,
-	.seat,
-	.table {
-		position: absolute;
-		top: 0;
-		left: 0;
-		width: 0;
-		height: 0;
-		transform-origin: 0 0;
+		transform: scale(1.06);
 	}
 	.chair {
-		position: absolute;
-		width: 4.6rem;
-		height: 2rem;
-		left: -2.3rem;
-		top: -12rem;
-		border-radius: 1.4rem 1.4rem 0.5rem 0.5rem;
-		background: var(--chair);
+		fill: var(--chair);
 	}
-	.top-surface {
-		--size: 19.4rem;
-		position: absolute;
-		width: var(--size);
-		height: var(--size);
-		top: calc(-0.5 * var(--size));
-		left: calc(-0.5 * var(--size));
-		border-radius: 50%;
-		box-sizing: border-box;
-		border: 0.45rem solid var(--rim);
-		background: repeating-conic-gradient(var(--wood) 0deg 45deg, var(--wood-dark) 45deg 90deg);
+	.wood {
+		fill: var(--wood);
+	}
+	.wood-dark {
+		fill: var(--wood-dark);
+	}
+	.rim {
+		fill: none;
+		stroke: var(--rim);
+		stroke-width: 0.45;
+	}
+	.spin {
+		animation: spin 40s linear infinite;
+	}
+	.pop {
+		animation: pop 12.4s infinite both;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	/* pop in, sit for eight seconds, tuck away, repeat */
+	@keyframes pop {
+		0% {
+			transform: scale(0);
+			animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+		}
+		8%,
+		78% {
+			transform: scale(1);
+			animation-timing-function: ease-in;
+		}
+		86%,
+		100% {
+			transform: scale(0);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.spin,
+		.pop {
+			animation: none;
+		}
 	}
 </style>

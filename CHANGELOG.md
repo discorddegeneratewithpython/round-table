@@ -4,6 +4,9 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.1
 
+- Fixed the purple table not showing on the front page in iPhone Safari
+- A running timer stays visible, small, when you close the clock
+- New "Annoying beep" switch in the clock menu for when time is up (off unless you turn it on)
 - The "Mine" button over the board shows your own name now
 - Add it to your home screen and it runs like an app: own icon, splash screen, no browser bars, bigger buttons, no accidental pull-to-refresh or double-tap zoom
 - Took the table watermark off the flow board

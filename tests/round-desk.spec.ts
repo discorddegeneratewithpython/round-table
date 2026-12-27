@@ -456,3 +456,47 @@ test('saved flows are never auto-deleted, and a full browser says so', async ({ 
 	await expect(page.locator('.flow textarea').first()).toHaveValue(/typed while the browser is full/);
 	expect(await count()).toBe(31);
 });
+
+test('a running timer shows while the clock is closed, and the beep is opt-in', async ({ page }) => {
+	await page.addInitScript(() => {
+		const w = window as unknown as { tones: number };
+		w.tones = 0;
+		const start = OscillatorNode.prototype.start;
+		OscillatorNode.prototype.start = function (when?: number) {
+			w.tones++;
+			start.call(this, when);
+		};
+	});
+	const tones = () => page.evaluate(() => (window as unknown as { tones: number }).tones);
+	await page.clock.install();
+	await page.goto(BASE + '/app');
+	const open = page.locator('.timer .buttons button').first();
+	await open.click();
+	const beep = page.getByRole('button', { name: 'Annoying beep' });
+	await expect(beep).toHaveAttribute('aria-pressed', 'false');
+	const speech = page.locator('div.over + div.timer');
+	const play = speech.locator('button').first();
+	await play.click();
+	await open.click();
+	const mini = page.getByRole('button', { name: /timer, .* left/ });
+	await page.clock.runFor(5000);
+	await expect(mini).toContainText(/0[0-9]:5[0-9]/);
+	// off by default: time runs out quietly
+	await page.clock.fastForward('10:00');
+	await page.clock.runFor(1000);
+	await expect(mini).toContainText('00:00');
+	expect(await tones()).toBe(0);
+	await mini.click();
+	await beep.click();
+	await speech.locator('button').last().click();
+	await play.click();
+	await open.click();
+	await page.clock.fastForward('10:00');
+	await page.clock.runFor(1000);
+	await expect.poll(tones).toBeGreaterThan(0);
+	await mini.click();
+	await speech.locator('button').last().click();
+	const after = await tones();
+	await page.clock.runFor(5000);
+	expect(await tones()).toBe(after);
+});

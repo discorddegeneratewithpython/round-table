@@ -164,6 +164,7 @@
 		text-decoration: none;
 	}
 	.flowerholder {
+		position: relative;
 		display: flex;
 		flex-direction: row;
 		align-items: center;
@@ -187,6 +188,7 @@
 	}
 	/* the gray "Try it" disc in the middle of the table */
 	.flowerholder button.tryit {
+		position: relative;
 		width: 13rem;
 		height: 13rem;
 		padding: 0;
