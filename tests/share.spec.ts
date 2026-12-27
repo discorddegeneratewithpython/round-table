@@ -3,11 +3,11 @@ import { test, expect } from '@playwright/test';
 test('share', async ({ context }) => {
 	const hostPage = await context.newPage();
 	await hostPage.goto('/app');
-	await hostPage.getByRole('button', { name: 'aff' }).click();
+	await hostPage.getByRole('button', { name: 'aff', exact: true }).click();
 	await hostPage.getByPlaceholder('type name here').fill('test');
 	await hostPage.getByPlaceholder('type name here').press('Enter');
 	await hostPage.getByPlaceholder('type here').fill('test');
-	await hostPage.getByRole('button', { name: 'neg' }).click();
+	await hostPage.getByRole('button', { name: 'neg', exact: true }).click();
 	await hostPage.getByPlaceholder('type name here').fill('test 2');
 	await hostPage.getByPlaceholder('type name here').press('Enter');
 	await hostPage.getByPlaceholder('type here').fill('test 2');
@@ -64,7 +64,7 @@ test('share', async ({ context }) => {
 		[guestPage, hostPage]
 	]) {
 		// add tab on page
-		await page.getByRole('button', { name: 'aff' }).click();
+		await page.getByRole('button', { name: 'aff', exact: true }).click();
 		await page.getByPlaceholder('type name here').first().fill(`share test ${i}`);
 		await page.getByPlaceholder('type name here').first().press('Enter');
 		// check if otherPage has the new tab

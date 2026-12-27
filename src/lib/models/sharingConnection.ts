@@ -6,7 +6,9 @@ import {
 } from './sharingChannel';
 import { openPopup } from './popup';
 import Message from '$lib/components/Message.svelte';
-import { connections } from './store';
+import { connections, nodes } from './store';
+import { get } from 'svelte/store';
+import { resolvePendingAction } from './nodePendingAction';
 
 const MESSAGE_CHANNEL_NAME = 'messageChannel';
 
@@ -170,6 +172,8 @@ export function initHost() {
 }
 export function addHostConnection(): ConnectionId {
 	const id = newConnectionId();
+	// the box being typed in is part of what a guest should receive
+	resolvePendingAction(get(nodes));
 	connections.update(function (oldConnections) {
 		if (oldConnections.tag != 'host') return oldConnections;
 
@@ -370,6 +374,23 @@ export function giveGuestHostKey(key: HostKey) {
 				});
 			}
 		});
+		// Some networks never finish looking for routes; send what we have after 3s,
+		// the same as the host does.
+		const enough = () =>
+			connections.update(function (connections) {
+				if (connections.tag != 'guest') return connections;
+				const current = connections.connection;
+				if (current.tag != 'guestCreatingKey' || !current.pc.localDescription) return connections;
+				connections.connection = {
+					tag: 'guestAwaitingChannel',
+					pc: current.pc,
+					key: {
+						localOffer: JSON.stringify(current.pc.localDescription),
+						broadcastId: key.broadcastId
+					}
+				};
+				return connections;
+			});
 		// create offer
 		const _remoteOffer = new RTCSessionDescription(JSON.parse(key.localOffer));
 		connection.pc
@@ -378,7 +399,10 @@ export function giveGuestHostKey(key: HostKey) {
 				connection.pc
 					.createAnswer()
 					.then(function (description) {
-						connection.pc.setLocalDescription(description).then().catch(errHandler);
+						connection.pc
+							.setLocalDescription(description)
+							.then(() => setTimeout(enough, 3000))
+							.catch(errHandler);
 					})
 					.catch(errHandler);
 			})

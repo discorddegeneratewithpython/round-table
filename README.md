@@ -14,7 +14,7 @@ I started from [Flower](https://github.com/Ashwagandhae/debate-flow), which alre
 
 Make a round and you get two codes. The **round code** is for dropping speeches, so anyone in the round can read them, opponents too. The **partner code** is for your partner only: you can see each other's flows and edit them live. Please don't mix those up. If you both edit the same card at once it keeps both, so nobody's argument just vanishes mid 1AR.
 
-You can also mark your answers Read or Extend and the Speech builder puts them together with your cards, in reading order. Give it a Verbatim style .docx and it keeps only the highlighted words.
+You can also mark your answers Read or Extend and the Speech builder puts them together with your cards, in reading order. Give it a Verbatim style .docx and it keeps only the highlighted words (a partly highlighted word is read whole). Your speech stays on your device through a reload.
 
 After one visit the whole thing works with no signal. Rounds are the exception, those need a connection.
 

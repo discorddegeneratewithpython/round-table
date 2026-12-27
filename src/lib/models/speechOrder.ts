@@ -53,8 +53,21 @@ const topics = (s: string) => TOPICS.flatMap((t, i) => (t.test(s.toLowerCase()) 
 
 // The answer a card most likely backs, going by subject and shared words. Words
 // that show up in many answers count for less. Null when nothing is clearly related.
+// worked out once per set of answers, since every card asks
+const known = new WeakMap<Answer[], { sets: Set<string>[]; topics: number[][] }>();
+function reading(answers: Answer[]) {
+	let found = known.get(answers);
+	if (!found) {
+		const all = answers.map((a) => `${a.text} ${a.against}`);
+		known.set(answers, (found = { sets: all.map(terms), topics: all.map(topics) }));
+	}
+	return found;
+}
+
 export function bestAnswer(card: Card, answers: Answer[]) {
-	const sets = answers.map((a) => terms(`${a.text} ${a.against}`));
+	const { sets, topics: subjects } = reading(answers);
+	const shared = new Map<string, number>();
+	for (const set of sets) for (const word of set) shared.set(word, (shared.get(word) ?? 0) + 1);
 	// the block's own heading says more about it than anything in the evidence
 	const label = card.section?.split(' / ').slice(1).join(' ') ?? '';
 	const tag = card.text.split('\n\n')[0];
@@ -63,11 +76,11 @@ export function bestAnswer(card: Card, answers: Answer[]) {
 	let best: string | null = null;
 	let top = 0.6;
 	answers.forEach((a, i) => {
-		const mine = topics(`${a.text} ${a.against}`);
+		const mine = subjects[i];
 		// an answer that is only about this subject beats one that mentions it in passing
 		let score = (3 * about.filter((t) => mine.includes(t)).length) / Math.max(1, mine.length);
 		for (const word of sets[i])
-			if (head.has(word)) score += 1 / sets.filter((s) => s.has(word)).length;
+			if (head.has(word)) score += 1 / shared.get(word)!;
 		if (score > top) {
 			top = score;
 			best = a.key;
@@ -90,7 +103,8 @@ export function syncItems(
 	answers: Answer[],
 	cards: Card[],
 	hidden: Set<string>,
-	target: string
+	target: string,
+	keepAnswers = false
 ): Item[] {
 	const wanted = new Map<string, Item>();
 	for (const a of answers) {
@@ -100,7 +114,11 @@ export function syncItems(
 	for (const c of cards)
 		wanted.set(c.key, { key: c.key, kind: 'card', source: c.text, text: c.text, index: c.index, section: c.section });
 	const list = items
-		.filter((i) => i.kind === 'line' || (wanted.has(i.key) && !hidden.has(i.key)))
+		.filter(
+			(i) =>
+				i.kind === 'line' ||
+				(!hidden.has(i.key) && (wanted.has(i.key) || (keepAnswers && i.kind === 'answer')))
+		)
 		.map((i) => {
 			const now = wanted.get(i.key);
 			// wording the user changed stays; untouched wording follows the flow

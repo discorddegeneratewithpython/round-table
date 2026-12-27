@@ -19,7 +19,7 @@ export function shortCite(cite: string, read: string) {
 		return short;
 	const name = cite.split(/[,([“"]/)[0].trim().slice(0, 50);
 	const year = cite.match(/\b20(\d{2})\b/)?.[1];
-	return year ? `${name} ${year}` : name;
+	return year && name ? `${name} ${year}` : name;
 }
 
 // An author and year at the start, or a short line carrying a link or a date and title.
@@ -59,7 +59,13 @@ export function toCards(paragraphs: Paragraph[]): Card[] {
 		close();
 		card = { where: path.filter(Boolean).join(' / '), tag, body: [] };
 	};
+	// Lines before the first heading with nothing highlighted are the front page: a
+	// title, a typed table of contents. They are not cards.
+	const first = paragraphs.findIndex((p) => p.level > 0);
+	const front = paragraphs.slice(0, Math.max(0, first));
+	const skip = front.every((p) => !p.read && words(p.text) <= 25) ? front.length : 0;
 	paragraphs.forEach((p, i) => {
+		if (i < skip) return;
 		const next = paragraphs[i + 1];
 		if (p.level >= 1 && p.level <= 3) {
 			// Plenty of files style a tag as a bigger heading: the cite underneath gives it away.
@@ -76,6 +82,49 @@ export function toCards(paragraphs: Paragraph[]): Card[] {
 	close();
 	// a heading used as a label for cards below it has nothing of its own
 	return cards.filter((c) => c.full.trim() !== c.tag.trim() || words(c.tag) > 3);
+}
+
+type Run = { text: string; lit: boolean };
+
+// The highlighted words of a paragraph. A word with any letter highlighted is read
+// whole, so cut-down highlighting ("econ", "warn") doesn't come out clipped. First
+// letters of two or more words in a row are an acronym ("U" "S" is "US"), and
+// numbers stay as highlighted, so "26" out of "2026" is still "26".
+export function readAloud(runs: Run[]) {
+	const chars = runs.map((r) => r.text).join('').split('');
+	const lit: boolean[] = [];
+	for (const run of runs) for (let i = 0; i < run.text.length; i++) lit.push(run.lit);
+	const words = Array.from(chars.join('').matchAll(/[\p{L}’']+/gu), (m) => {
+		const from = m.index ?? 0;
+		const to = from + m[0].length;
+		const on = lit.slice(from, to);
+		const initial = m[0].length > 2 && on[0] && !on.slice(1).includes(true);
+		return { from, to, initial, any: on.some((l, i) => l && /\p{L}/u.test(m[0][i])) };
+	});
+	const joined = new Set<number>();
+	const acronym = new Set<number>();
+	words.forEach((word, i) => {
+		const last = words[i - 1];
+		if (!word.initial || !last?.initial) return;
+		const between = chars.slice(last.to, word.from);
+		if (between.some((c, j) => lit[last.to + j] || /[^\s\-–]/.test(c))) return;
+		joined.add(word.from);
+		acronym.add(last.from).add(word.from);
+	});
+	for (const word of words)
+		if (acronym.has(word.from)) chars[word.from] = chars[word.from].toUpperCase();
+		else if (word.any) lit.fill(true, word.from, word.to);
+	let read = '';
+	let gap = false;
+	for (let i = 0; i < chars.length; i++) {
+		if (lit[i]) {
+			if (gap && !joined.has(i) && read && !read.endsWith(' ')) read += ' ';
+			read += chars[i];
+			gap = false;
+			// a lone bracket in the middle of a word is not a gap
+		} else if (!/[[\]]/.test(chars[i])) gap = true;
+	}
+	return read;
 }
 
 export async function docxParagraphs(data: ArrayBuffer): Promise<Paragraph[]> {
@@ -100,20 +149,18 @@ export async function docxParagraphs(data: ArrayBuffer): Promise<Paragraph[]> {
 		// the file's title and its table of contents are not cards
 		const contents = Array.from(p.getElementsByTagNameNS(W, 'hyperlink')).some((h) => h.getAttributeNS(W, 'anchor'));
 		if (style === 'Title' || (!levels.has(style) && contents)) continue;
-		let text = '';
-		let read = '';
+		const runs: Run[] = [];
 		for (const run of Array.from(p.getElementsByTagNameNS(W, 'r'))) {
 			let piece = '';
 			for (const part of Array.from(run.children)) {
 				if (part.localName === 't') piece += part.textContent ?? '';
 				else if (part.localName === 'tab' || part.localName === 'br') piece += ' ';
 			}
-			text += piece;
 			const colour = run.getElementsByTagNameNS(W, 'highlight')[0]?.getAttributeNS(W, 'val');
-			if (colour && colour !== 'white' && colour !== 'none') read += piece;
-			// an empty run or a lone bracket in the middle of a word is not a gap
-			else if (piece && !/^[[\]]+$/.test(piece) && read && !read.endsWith(' ')) read += ' ';
+			runs.push({ text: piece, lit: !!colour && colour !== 'white' && colour !== 'none' });
 		}
+		const text = runs.map((r) => r.text).join('');
+		const read = readAloud(runs);
 		if (text.trim())
 			paragraphs.push({ level: levels.get(style) ?? 0, text: text.trim(), read: read.trim() });
 	}

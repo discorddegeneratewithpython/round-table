@@ -4,6 +4,10 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.1
 
+- Speech builder remembers your block file, ticked cards, order and edits through a reload, with a Clear builder button to wipe it
+- "Tick every highlighted card" now works on any size file, and on just your search results
+- Partly highlighted words are read whole (letter-by-letter initials still come out as "US"), and a block file's typed table of contents no longer shows up as a card
+- Live sharing: joining no longer hangs on networks that block part of the connection setup
 - Bug sweep: "what's new" now shows this list instead of old Flower notes, the live sharing window and front page point to the right places, and highlighted words no longer get split by stray spaces
 - Works with no signal: after one visit the whole app opens offline, including the speech builder and reading your files. Rounds still need a connection, and changes catch up when you're back
 - New page title, "Round Table · Pull up a chair and flow", and the purple table is now every icon, including the ones browsers fetch on their own

@@ -38,6 +38,7 @@
 	let preflow = '', preflowDoc = '';
 	let analyticsText = '', analyticsTarget = '';
 	import { verbatimCards, spokenCard, wordCount } from '$lib/models/verbatim';
+	import { keep, recall, forget } from '$lib/models/speechStore';
 	import SpeechOrder from './SpeechOrder.svelte';
 	import { answersOf, syncItems, composeSpeech, type Answer, type Card, type Item } from '$lib/models/speechOrder';
 	let reading = false, blockSearch = '';
@@ -66,11 +67,60 @@
 	$: cards = [...selected].filter((i) => blocks[i] !== undefined).map((i) => ({ key: `b:${blockName}:${i}`, index: i, text: blocks[i], section: cardInfo[i]?.where }));
 	$: refresh(answers, cards, removed);
 	function refresh(a: Answer[], c: Card[], hidden: Set<string>) {
-		speech = syncItems(speech, a, c, hidden, cardTarget);
+		// Until a flow is open again after a reload, saved answers have nothing to match.
+		if ($nodes.root.children.length) awaitingFlows = false;
+		speech = syncItems(speech, a, c, hidden, cardTarget, awaitingFlows);
 	}
+	// The block file and the speech survive a reload; see speechStore.ts
+	let restored = false, awaitingFlows = false, saveTimer: ReturnType<typeof setTimeout>;
+	type KeptFile = { blockName: string; blocks: string[]; cardInfo: typeof cardInfo; blockNote: string; blockFile: File | null };
+	type KeptSpeech = { selected: number[]; speech: Item[]; removed: string[]; cardTarget: string };
+	async function restore() {
+		const file = await recall<KeptFile>('file');
+		const kept = await recall<KeptSpeech>('speech');
+		// answers from the flow may already be listed; only a new file is newer than what was kept
+		if (!blockName) {
+			if (file) ({ blockName, blocks, cardInfo, blockNote, blockFile } = file);
+			if (kept) {
+				awaitingFlows = !$nodes.root.children.length;
+				cardTarget = kept.cardTarget;
+				speech = kept.speech;
+				removed = new Set(kept.removed);
+				selected = new Set(kept.selected);
+			}
+		}
+		restored = true;
+	}
+	$: if (restored) keepFile(blockName, blocks, cardInfo);
+	function keepFile(..._changed: unknown[]) {
+		if (blockName) void keep('file', { blockName, blocks, cardInfo, blockNote, blockFile });
+	}
+	$: if (restored) keepSoon(speech, selected, removed, cardTarget);
+	function keepSoon(..._changed: unknown[]) {
+		clearTimeout(saveTimer);
+		saveTimer = setTimeout(keepSpeech, 300);
+	}
+	function keepSpeech() {
+		clearTimeout(saveTimer);
+		if (restored) void keep('speech', { selected: [...selected], speech, removed: [...removed], cardTarget });
+	}
+	function clearBuilder() {
+		if (!confirm('Clear the block file and speech from this device? Your flows stay.')) return;
+		blockName = ''; blocks = []; cardInfo = []; blockFile = null; blockNote = ''; blockSearch = '';
+		selected = new Set(); removed = new Set(); speech = []; cardTarget = ''; draft = ''; prepError = '';
+		awaitingFlows = false;
+		void forget();
+	}
+	function tickHighlighted() {
+		const found = matches.filter((i) => cardInfo[i]?.read);
+		selected = new Set([...selected, ...found]);
+		draft = '';
+	}
+	$: highlighted = matches.filter((i) => cardInfo[i]?.read).length;
 	function resort() {
 		const wording = new Map(speech.map((i) => [i.key, i]));
 		const lines = speech.filter((i) => i.kind === 'line');
+		if (awaitingFlows) return;
 		speech = [...syncItems([], answers, cards, removed, '').map((i) => wording.get(i.key) ?? i), ...lines];
 	}
 	function addLine() {
@@ -89,7 +139,7 @@
 	// headings and the (AR): labels in the outline are not said out loud
 	$: speechWords = wordCount((draft || localOutline).replace(/^SPEECH DRAFT.*$|^Extend:|\(nothing highlighted in this card\)/gm, ''));
 	const clock = (minutes: number) => `${Math.floor(minutes)}:${String(Math.round((minutes % 1) * 60) % 60).padStart(2, '0')}`;
-	$: shown = [...new Set([...selected, ...matches.slice(0, 40)])].sort((a, b) => a - b);
+	$: shown = [...new Set([...[...selected].slice(0, 100), ...matches.slice(0, 40)])].sort((a, b) => a - b);
 
 	export function open() {
 		if (!dialog.open) dialog.showModal();
@@ -267,6 +317,8 @@
 	}
 	onMount(() => {
 		void resume();
+		void restore();
+		window.addEventListener('pagehide', keepSpeech);
 		const timer = setInterval(pace, 500);
 		const signs = ['keydown', 'pointerdown', 'input', 'focus', 'online'];
 		for (const sign of signs) window.addEventListener(sign, wake, true);
@@ -274,6 +326,7 @@
 		window.addEventListener('online', back);
 		return () => {
 			clearInterval(timer);
+			window.removeEventListener('pagehide', keepSpeech);
 			for (const sign of signs) window.removeEventListener(sign, wake, true);
 			document.removeEventListener('visibilitychange', wake);
 			window.removeEventListener('online', back);
@@ -500,11 +553,12 @@
 		{#if blockNote}<p class="muted" role="status">{blockNote}</p>{/if}
 		{#if blocks.length && answers.length}<label>Put the next ticked card under
 			<select bind:value={cardTarget}><option value="">Best match</option>{#each answers as a (a.key)}<option value={a.key}>{a.text.slice(0, 70)}</option>{/each}<option value="end">The end</option></select></label>{/if}
-		{#if cardInfo.length && blocks.length <= 200}<div class="row"><button type="button" on:click={() => { selected = new Set(cardInfo.flatMap((c, i) => (c.read ? [i] : []))); draft = ''; }}>Tick every highlighted card</button><button type="button" on:click={() => { selected = new Set(); draft = ''; }}>Untick all</button></div>{/if}
+		{#if cardInfo.length && blocks.length}<div class="row"><button type="button" disabled={!highlighted} on:click={tickHighlighted}>{blockSearch.trim() ? 'Tick highlighted matches' : 'Tick every highlighted card'} ({highlighted.toLocaleString()})</button><button type="button" on:click={() => { selected = new Set(); draft = ''; }}>Untick all</button></div>{/if}
+		{#if blockName && !speech.length}<button type="button" class="swap" on:click={clearBuilder}>Clear builder</button>{/if}
 		{#if reading}<p class="muted" role="status">Reading the file. A long one takes a little while.</p>{/if}
 		{#if blocks.length > 40}
 			<label>Search {blocks.length.toLocaleString()} blocks <input type="search" bind:value={blockSearch} placeholder="Type a word from the tag or card" /></label>
-			<small>{matches.length.toLocaleString()} match{matches.length === 1 ? '' : 'es'}, {shown.length} listed{selected.size ? `, ${selected.size} ticked` : ''}. Search to narrow it down. Ticked blocks stay listed.</small>
+			<small>{matches.length.toLocaleString()} match{matches.length === 1 ? '' : 'es'}, {shown.length} listed{selected.size ? `, ${selected.size} ticked` : ''}. Search to narrow it down. {selected.size > 100 ? 'The first 100 ticked stay listed here; all of them are in the speech below.' : 'Ticked blocks stay listed.'}</small>
 		{/if}
 		{#each shown as i (i)}
 			<label class="check block"><input type="checkbox" checked={selected.has(i)} on:change={() => toggleBlock(i)} /> <span>{#if cardInfo[i]}<small>{cardInfo[i].where}{cardInfo[i].where ? ' · ' : ''}{cardInfo[i].read ? `${cardInfo[i].read} words read` : cardInfo[i].analytic ? 'analytic' : 'nothing highlighted'}</small><br />{/if}{blocks[i].length > 600 ? blocks[i].slice(0, 600) + '…' : blocks[i]}</span></label>
@@ -514,7 +568,7 @@
 				{#if !draft}
 					<p class="muted">Drag ⠿ or use the arrows to reorder. Type in any box to change the wording.</p>
 					<SpeechOrder bind:items={speech} on:remove={(e) => removeItem(e.detail)} />
-					<div class="row"><button type="button" on:click={addLine}>Add a line</button><button type="button" on:click={resort}>Re-sort by flow</button>{#if removed.size}<button type="button" on:click={() => (removed = new Set())}>Put back {removed.size} removed</button>{/if}</div>
+					<div class="row"><button type="button" on:click={addLine}>Add a line</button><button type="button" on:click={resort}>Re-sort by flow</button><button type="button" on:click={clearBuilder}>Clear builder</button>{#if removed.size}<button type="button" on:click={() => (removed = new Set())}>Put back {removed.size} removed</button>{/if}</div>
 					<h3>Full draft</h3>
 				{/if}
 				<textarea aria-label="Speech draft" rows="10" value={draft || localOutline} readonly></textarea><p class="muted">About {speechWords.toLocaleString()} words to say. {clock(speechWords / 150)} at a slow 150 a minute, {clock(speechWords / 200)} at a quick 200.</p><div class="row"><button on:click={() => copy(draft || localOutline)}>Copy draft</button><button on:click={() => save(new Blob([draft || localOutline], { type: 'text/plain' }), 'speech-draft.txt')}>Download draft</button><button disabled={aiBusy || !access || !aiAllowed} class="primary" on:click={generateSpeech}>Generate AI speech</button></div></div>

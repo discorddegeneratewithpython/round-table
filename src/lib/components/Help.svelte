@@ -45,7 +45,7 @@
 			'On your flow, right-click a box (or tap its **⋯**) and mark your answers **Read in speech** or **Extend in speech**.',
 			'Open **Round Table**, then **Speech builder**, and upload your block file. A Verbatim-style .docx works best: it finds your cards and keeps only the highlighted words.',
 			'Tick the cards you want. They land under the answer they fit best, or choose the answer yourself before ticking.',
-			'Drag ⠿ or use the arrows to reorder, type in any box to edit, then **Copy** or **Download**. Reloading the page loses your edits, so download first.',
+			'Drag ⠿ or use the arrows to reorder, type in any box to edit, then **Copy** or **Download**. Your file, ticked cards and edits stay on this device through a reload, until you tap **Clear builder**.',
 			'No AI writes anything. It only arranges your own words.'
 		]],
 		['How do the timers work?', [

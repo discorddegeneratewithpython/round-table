@@ -4,6 +4,8 @@
 
 	export let items: Item[];
 	const out = createEventDispatcher<{ remove: Item }>();
+	// A whole block file can be ticked, so the boxes are put on screen in batches.
+	let limit = 60;
 	let dragging = '';
 	let list: HTMLOListElement;
 
@@ -73,7 +75,7 @@
 </script>
 
 <ol bind:this={list} aria-label="Speech order">
-	{#each items as item, i (item.key)}
+	{#each items.slice(0, limit) as item, i (item.key)}
 		<li class={item.kind} class:dragging={dragging === item.key}>
 			<div class="bar">
 				<button
@@ -94,8 +96,12 @@
 		</li>
 	{/each}
 </ol>
+{#if items.length > limit}
+	<button type="button" class="more" on:click={() => (limit += 100)}>Show more ({(items.length - limit).toLocaleString()} left). They're all in the draft.</button>
+{/if}
 
 <style>
+	.more { width: 100%; border: 1px solid var(--background-active); }
 	ol { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 	li { border: 1px solid var(--background-active); border-radius: 8px; padding: 2px 6px 6px; background: var(--background); }
 	li.card { background: var(--background-indent); }

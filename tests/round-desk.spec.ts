@@ -706,6 +706,14 @@ test('cards sit under the answer they back, and the order and wording are mine t
 	await expect(draft).toHaveValue(/review before reading\n+First, ridership\.\n+Buses are cheaper/);
 	await page.getByRole('button', { name: 'Remove Card 2' }).click();
 	await expect(draft).not.toHaveValue(/Buses are cheaper/);
+	// flow answers, their order and wording all come back after a reload
+	await page.waitForTimeout(1000);
+	const before = await draft.inputValue();
+	page.on('dialog', (d) => d.accept());
+	await page.reload();
+	await page.getByRole('button', { name: 'Round Table' }).click();
+	await page.getByRole('button', { name: 'Speech builder' }).click();
+	await expect(draft).toHaveValue(before);
 });
 
 test('the question mark opens a help center', async ({ page }) => {
@@ -748,4 +756,50 @@ test('the app opens and works with no signal, and catches up afterwards', async 
 	await context.setOffline(false);
 	await expect(page.locator('article').getByText('Offline speech', { exact: true })).toBeVisible({ timeout: 15000 });
 	await context.close();
+});
+
+async function docx(body: string[]) {
+	const { default: JSZip } = await import('jszip');
+	const zip = new JSZip();
+	zip.file('word/document.xml', `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join('')}</w:body></w:document>`);
+	zip.file('word/styles.xml', `<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${[1, 2, 3, 4].map((n) => `<w:style w:styleId="Heading${n}"><w:name w:val="heading ${n}"/></w:style>`).join('')}</w:styles>`);
+	return { name: 'big.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: await zip.generateAsync({ type: 'nodebuffer' }) };
+}
+const r = (text: string, lit = false) => `<w:r>${lit ? '<w:rPr><w:highlight w:val="yellow"/></w:rPr>' : ''}<w:t xml:space="preserve">${text}</w:t></w:r>`;
+const par = (runs: string, level = 0) => `<w:p>${level ? `<w:pPr><w:pStyle w:val="Heading${level}"/></w:pPr>` : ''}${runs}</w:p>`;
+
+test('a big block file ticks in full, reads cut words whole, skips the front page and survives a reload', async ({ page }) => {
+	const body = [par(r('INTERNAL USE ONLY')), par(r('AT: Economy---2NC 35')), par(r('Block'), 1)];
+	for (let i = 1; i <= 250; i++)
+		body.push(
+			par(r(`Point ${i}`), 4),
+			par(r('Rivera 25, professor, https://example.org/a')),
+			par(r('The ') + r('U', true) + r('nited ') + r('S', true) + r('tates ') + r('econ', true) + r('omy ') + r('grew', true) + r(` in 20`) + r('26', true))
+		);
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'Round Table' }).click();
+	await page.getByRole('button', { name: 'Speech builder' }).click();
+	await page.getByLabel(/Upload a block file/).setInputFiles(await docx(body));
+	await expect(page.getByText('Read as Verbatim: 250 cards.')).toBeVisible();
+	await page.getByRole('button', { name: 'Tick every highlighted card (250)' }).click();
+	const draft = page.getByRole('textbox', { name: 'Speech draft' });
+	await expect(draft).toHaveValue(/Point 250\nRivera 25\n\nUS economy grew 26/);
+	await expect(draft).not.toHaveValue(/INTERNAL USE/);
+	await expect(page.getByRole('list', { name: 'Speech order' }).locator('li')).toHaveCount(60);
+	await page.getByRole('button', { name: /Show more/ }).click();
+	await expect(page.getByRole('list', { name: 'Speech order' }).locator('li')).toHaveCount(160);
+	await page.getByLabel('Card 1 text').fill('My own words');
+	await page.getByRole('button', { name: 'Move Card 1 down' }).click();
+	await page.waitForTimeout(600);
+	await page.reload();
+	await page.getByRole('button', { name: 'Round Table' }).click();
+	await page.getByRole('button', { name: 'Speech builder' }).click();
+	await expect(page.getByLabel('Card 2 text')).toHaveValue('My own words');
+	await expect(draft).toHaveValue(/Point 250/);
+	page.once('dialog', (d) => d.accept());
+	await page.getByRole('button', { name: 'Clear builder' }).click();
+	await page.reload();
+	await page.getByRole('button', { name: 'Round Table' }).click();
+	await page.getByRole('button', { name: 'Speech builder' }).click();
+	await expect(draft).toHaveCount(0);
 });
