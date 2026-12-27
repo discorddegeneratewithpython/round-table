@@ -2,7 +2,7 @@
 
 Newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
-## December 27, 2026: after 1.3
+## December 27, 2026: 1.4, hyperdrive
 
 - Phones: the drive no longer scrolls when everything already fits
 - The "didn't load" screen now looks like Round Table
