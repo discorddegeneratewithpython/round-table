@@ -55,15 +55,22 @@ export function warmReaders() {
 	void import('mammoth').catch(() => {});
 }
 
-export async function documentText(file: File) {
+// Block files never leave the device, so they can be far bigger than a speech.
+export const BLOCK_LIMITS = { bytes: 40_000_000, chars: 2_000_000 };
+
+export async function documentText(file: File, limit = { bytes: 10_000_000, chars: 250_000 }) {
 	if (!SPEECH_FILE.test(file.name)) throw new Error('Use a PDF, .docx, .txt or .md file.');
 	// Only the text is uploaded, so PDFs and Word files can be large.
 	if (/\.(pdf|docx)$/i.test(file.name)) {
-		if (file.size > 10_000_000) throw new Error('Choose a file under 10 MB.');
+		if (file.size > limit.bytes)
+			throw new Error(
+				`That file is ${(file.size / 1e6).toFixed(1)} MB. The limit here is ${limit.bytes / 1e6} MB.` +
+					(limit.bytes < BLOCK_LIMITS.bytes ? ' For a block file, use Upload a block file under Speech builder.' : '')
+			);
 	} else if (file.size > 1_500_000) throw new Error('Choose a file under 1.5 MB.');
 	if (/\.pdf$/i.test(file.name)) {
 		const { pdfText } = await import('./pdfText').catch(noReader);
-		return pdfText(await file.arrayBuffer());
+		return pdfText(await file.arrayBuffer(), limit.chars);
 	}
 	if (/\.docx$/i.test(file.name)) {
 		const mammoth = await import('mammoth').catch(noReader);

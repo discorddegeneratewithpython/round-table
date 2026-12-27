@@ -44,6 +44,7 @@
 		"animejs": "^3.2.1",
 		"exceljs": "^4.3.0",
 		"graphql": "^16.7.1",
+		"jszip": "^3.10.1",
 		"mammoth": "^1.13.1",
 		"pdfjs-dist": "^4.10.38",
 		"ts-results": "^3.3.0"

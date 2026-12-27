@@ -5,7 +5,7 @@
 	import { newBoxId, newFlowId } from '$lib/models/node';
 	import { doActionBundle, type ActionBundle } from '$lib/models/nodeAction';
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
-	import { askPrep, documentText, warmReaders, NeedsReload, SPEECH_FILE, makeOutline, splitBlocks, summarize, type Note } from '$lib/models/roundPrep';
+	import { askPrep, documentText, BLOCK_LIMITS, warmReaders, NeedsReload, SPEECH_FILE, makeOutline, splitBlocks, summarize, type Note } from '$lib/models/roundPrep';
 
 	import { boardsOf, inTeam, myName, outbox, partnerKey, partners as boardPartners, viewing, type Board, type Edit } from '$lib/models/partnerView';
 	import { applyPartnerEdits } from '$lib/models/partnerEdits';
@@ -37,6 +37,15 @@
 	let access = '', auto = false, aiStatus = '', aiBusy = false, aiAllowed = false;
 	let preflow = '', preflowDoc = '';
 	let analyticsText = '', analyticsTarget = '';
+	import { verbatimCards, spokenCard, wordCount } from '$lib/models/verbatim';
+	let reading = false, blockSearch = '';
+	// Verbatim files mark their own cards and the words to read; see verbatim.ts
+	let verbatim = typeof localStorage === 'undefined' || localStorage.getItem('rt-verbatim') !== 'off';
+	let cardInfo: { where: string; read: number; analytic: boolean; search: string }[] = [], blockNote = '', blockFile: File | null = null;
+	function setVerbatim() {
+		try { localStorage.setItem('rt-verbatim', verbatim ? 'on' : 'off'); } catch {}
+		if (blockFile) void readFile(blockFile, 'blocks');
+	}
 	let blocks: string[] = [], selected = new Set<number>(), blockName = '', draft = '', prepError = '', copied = false;
 	let notes: Note[] = [];
 	let scoped: Note[] = [];
@@ -50,6 +59,12 @@
 	$: notes = summarize($nodes);
 	$: scoped = notes.filter((n) => n.prep === 'extend' || n.prep === 'read');
 	$: localOutline = makeOutline(notes, blocks, selected);
+	// A real block file runs to thousands of blocks, too many to put on screen at once.
+	$: matches = blocks.map((_, i) => i).filter((i) => !blockSearch.trim() || (cardInfo[i]?.search ?? blocks[i].toLowerCase()).includes(blockSearch.trim().toLowerCase()));
+	// headings and the (AR): labels in the outline are not said out loud
+	$: speechWords = wordCount((draft || localOutline).replace(/^SPEECH DRAFT.*$|^READ SELECTED BLOCKS$|^• (Read|Extend) \([^)]*\):|\(nothing highlighted in this card\)/gm, ''));
+	const clock = (minutes: number) => `${Math.floor(minutes)}:${String(Math.round((minutes % 1) * 60) % 60).padStart(2, '0')}`;
+	$: shown = [...new Set([...selected, ...matches.slice(0, 40)])].sort((a, b) => a - b);
 
 	export function open() {
 		if (!dialog.open) dialog.showModal();
@@ -238,12 +253,28 @@
 	async function readFile(file: File, kind: 'drop' | 'blocks') {
 		if (kind === 'drop') dropError = '';
 		needsReload = false;
+		if (kind === 'blocks') { prepError = ''; reading = true; }
+		if (kind === 'blocks') {
+			blockFile = file; blockNote = '';
+			if (verbatim && /\.docx$/i.test(file.name)) {
+				try {
+					const cards = await verbatimCards(file);
+					blocks = cards.map(spokenCard);
+					cardInfo = cards.map((c) => ({ where: c.where, read: c.read ? wordCount(c.read) : 0, analytic: c.analytic !== null, search: c.full.toLowerCase() }));
+					blockName = file.name; selected = new Set(); blockSearch = ''; draft = ''; reading = false;
+					blockNote = `Read as Verbatim: ${cards.length.toLocaleString()} cards. Ticking one adds its tag, cite and highlighted words.`;
+					return;
+				} catch (e) { blockNote = (e as Error).message; }
+			} else if (verbatim) blockNote = 'Highlighting and headings can only be read from a .docx, so this file is split at blank lines.';
+			cardInfo = [];
+		}
 		try {
-			const text = await documentText(file);
+			const text = await documentText(file, kind === 'blocks' ? BLOCK_LIMITS : undefined);
 			if (!text) throw new Error('No readable text in that file.');
 			if (kind === 'drop') { dropName = file.name.slice(0, 100); dropText = text; attached = /\.(pdf|docx)$/i.test(file.name) ? file : null; }
-			else { blocks = splitBlocks(text); blockName = file.name; selected = new Set(); prepError = ''; draft = ''; }
+			else { blocks = splitBlocks(text.slice(0, BLOCK_LIMITS.chars)); blockName = file.name; selected = new Set(); blockSearch = ''; prepError = text.length >= BLOCK_LIMITS.chars ? 'That file is very long, so only the first part was read.' : ''; draft = ''; }
 		} catch (e) { needsReload = e instanceof NeedsReload; if (kind === 'drop') dropError = (e as Error).message; else prepError = (e as Error).message; }
+		finally { if (kind === 'blocks') reading = false; }
 	}
 	async function drop() {
 		busy = true; sharing = true; roomError = ''; roomStatus = '';
@@ -363,17 +394,17 @@
 					</label>
 					<button type="button" class="swap" on:click={() => { dropMode = 'text'; dropError = ''; }}>or drop text</button>
 				{:else}
-					<label>Speech text <textarea bind:value={dropText} rows="6" maxlength="60000" placeholder="Paste or type your speech"></textarea></label>
+					<label>Speech text <textarea bind:value={dropText} rows="6" maxlength="200000" placeholder="Paste or type your speech"></textarea></label>
 					<button type="button" class="swap" on:click={() => (dropMode = 'file')}>or drop a file</button>
 				{/if}
 				{#if dropMode === 'text' || dropText}<label>Title <input bind:value={dropName} maxlength="100" /></label>{/if}
 				{#if attached && (dropMode === 'text' || dropText)}
 					<p class="attached">Original file: <strong>{attached.name}</strong> <button type="button" class="swap" on:click={() => (attached = null)}>Remove file</button><small>Everyone in the round can download it, comments and author name included.</small></p>
 				{/if}
-				{#if dropText.length > 60000}<p class="error" role="alert">That speech is too long to share ({dropText.length.toLocaleString()} of 60,000 characters).</p>{/if}
+				{#if dropText.length > 200000}<p class="error" role="alert">That speech is too long to share ({dropText.length.toLocaleString()} of 200,000 characters).</p>{/if}
 				{#if dropError}<p class="error" role="alert">{dropError}</p>{/if}
 				{#if dropError && needsReload}<button type="button" on:click={() => location.reload()}>Reload</button>{/if}
-				{#if dropMode === 'text' || dropText}<button class="primary" disabled={busy || !dropText.trim() || !dropName.trim() || dropText.length > 60000} on:click={drop}>Share speech with room</button>{/if}
+				{#if dropMode === 'text' || dropText}<button class="primary" disabled={busy || !dropText.trim() || !dropName.trim() || dropText.length > 200000} on:click={drop}>Share speech with room</button>{/if}
 				{#if sharing}<p class="loading" role="status"><TableMark spin size={28} /> Putting it on the table…</p>{/if}
 			</div>
 			<h3>Speeches on the table <small>({docs.length})</small></h3>
@@ -404,13 +435,20 @@
 		{/if}
 	{:else if tab === 'prep'}
 		<p>Right-click flow boxes to mark them <strong>Extend</strong>, <strong>Read</strong>, or <strong>Drop</strong>. Unmarked and dropped notes stay out of the draft.</p>
-		<div class="card"><strong>{scoped.length} flow note{scoped.length === 1 ? '' : 's'} selected</strong><label>Upload a block file (PDF, .docx, .txt or .md)<input type="file" accept=".pdf,.docx,.txt,.md" on:change={(e) => loadFile(e, 'blocks')} /></label>
-		{#if blockName}<small>{blockName}. Blank lines or lines of three dashes separate blocks.</small>{/if}
-		{#each blocks as block, i}
-			<label class="check block"><input type="checkbox" checked={selected.has(i)} on:change={() => toggleBlock(i)} /> <span>{block}</span></label>
+		<div class="card"><strong>{scoped.length} flow note{scoped.length === 1 ? '' : 's'} selected</strong><label class="check"><input type="checkbox" bind:checked={verbatim} on:change={setVerbatim} /> Verbatim formatting (.docx): use its cards and highlighting</label><label>Upload a block file (PDF, .docx, .txt or .md)<input type="file" accept=".pdf,.docx,.txt,.md" on:change={(e) => loadFile(e, 'blocks')} /></label>
+		{#if blockName}<small>{blockName}.{#if !cardInfo.length} Blank lines or lines of three dashes separate blocks.{/if}</small>{/if}
+		{#if blockNote}<p class="muted" role="status">{blockNote}</p>{/if}
+		{#if cardInfo.length && blocks.length <= 200}<div class="row"><button type="button" on:click={() => { selected = new Set(cardInfo.flatMap((c, i) => (c.read ? [i] : []))); draft = ''; }}>Tick every highlighted card</button><button type="button" on:click={() => { selected = new Set(); draft = ''; }}>Untick all</button></div>{/if}
+		{#if reading}<p class="muted" role="status">Reading the file. A long one takes a little while.</p>{/if}
+		{#if blocks.length > 40}
+			<label>Search {blocks.length.toLocaleString()} blocks <input type="search" bind:value={blockSearch} placeholder="Type a word from the tag or card" /></label>
+			<small>{matches.length.toLocaleString()} match{matches.length === 1 ? '' : 'es'}, {shown.length} listed{selected.size ? `, ${selected.size} ticked` : ''}. Search to narrow it down. Ticked blocks stay listed.</small>
+		{/if}
+		{#each shown as i (i)}
+			<label class="check block"><input type="checkbox" checked={selected.has(i)} on:change={() => toggleBlock(i)} /> <span>{#if cardInfo[i]}<small>{cardInfo[i].where}{cardInfo[i].where ? ' · ' : ''}{cardInfo[i].read ? `${cardInfo[i].read} words read` : cardInfo[i].analytic ? 'analytic' : 'nothing highlighted'}</small><br />{/if}{blocks[i].length > 600 ? blocks[i].slice(0, 600) + '…' : blocks[i]}</span></label>
 		{/each}</div>
 		{#if localOutline}
-			<div class="card"><h3>{draft ? 'AI speech draft' : 'Local speech outline'}</h3><textarea aria-label="Speech draft" rows="10" value={draft || localOutline} readonly></textarea><div class="row"><button on:click={() => copy(draft || localOutline)}>Copy draft</button><button disabled={aiBusy || !access || !aiAllowed} class="primary" on:click={generateSpeech}>Generate AI speech</button></div></div>
+			<div class="card"><h3>{draft ? 'AI speech draft' : 'Local speech outline'}</h3><textarea aria-label="Speech draft" rows="10" value={draft || localOutline} readonly></textarea><p class="muted">About {speechWords.toLocaleString()} words to say. {clock(speechWords / 150)} at a slow 150 a minute, {clock(speechWords / 200)} at a quick 200.</p><div class="row"><button on:click={() => copy(draft || localOutline)}>Copy draft</button><button on:click={() => save(new Blob([draft || localOutline], { type: 'text/plain' }), 'speech-draft.txt')}>Download draft</button><button disabled={aiBusy || !access || !aiAllowed} class="primary" on:click={generateSpeech}>Generate AI speech</button></div></div>
 		{/if}
 		{#if prepError}<p class="error" role="alert">{prepError}</p>{/if}
 	{:else}

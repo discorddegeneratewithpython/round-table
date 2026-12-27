@@ -4,13 +4,13 @@ import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
-export async function pdfText(data: ArrayBuffer) {
+export async function pdfText(data: ArrayBuffer, maxChars = 100_000) {
 	const task = getDocument({ data: new Uint8Array(data), isEvalSupported: false });
 	try {
 		const pdf = await task.promise;
 		let text = '';
 		// Far past the share limit is enough to report "too long".
-		for (let n = 1; n <= pdf.numPages && text.length < 100_000; n++) {
+		for (let n = 1; n <= pdf.numPages && text.length < maxChars; n++) {
 			const page = await pdf.getPage(n);
 			// Read with a reader: Safari can't loop over a stream with for await.
 			const reader = page.streamTextContent().getReader();

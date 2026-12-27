@@ -1,0 +1,131 @@
+// Reads a Word file the way Verbatim (and files cut in its style) are laid out:
+// Pocket, Hat, Block and Tag are Heading 1 to 4, the cite follows the tag, and
+// the highlighted words are the ones read out loud.
+
+export type Paragraph = { level: number; text: string; read: string };
+export type Card = { where: string; tag: string; cite: string; read: string; analytic: string | null; full: string };
+
+const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const words = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+export const wordCount = words;
+
+// Highlighted author notes and links are never spoken.
+const spoken = (s: string) => s.replace(/\[[^\]]*\]/g, ' ').replace(/https?:\/\/\S+/g, ' ').replace(/\s+/g, ' ').trim();
+
+export function shortCite(cite: string, read: string) {
+	if (read && words(read) <= 6) return read;
+	const short = cite.match(/^[^,([“"]{0,50}?,?\s[’']?\d{2}\b/)?.[0].trim();
+	if (short && !/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{2}$/.test(short))
+		return short;
+	const name = cite.split(/[,([“"]/)[0].trim().slice(0, 50);
+	const year = cite.match(/\b20(\d{2})\b/)?.[1];
+	return year ? `${name} ${year}` : name;
+}
+
+// An author and year at the start, or a short line carrying a link or a date and title.
+const looksLikeCite = (p: Paragraph) =>
+	p.level === 0 &&
+	(/^[A-Z][^.!?]{0,50}?\s[’']?\d{2}\b/.test(p.text) ||
+		(words(p.text) <= 80 &&
+			(/https?:\/\//.test(p.text) ||
+				/^[A-Z][^\n]{0,80}\b(19|20)\d{2}\b.*[“"]/.test(p.text))));
+
+// The line under a tag: a cite, or the author's qualifications in brackets.
+const underTag = (p?: Paragraph) => !!p && (looksLikeCite(p) || /^\[\s*[A-Z]/.test(p.text));
+
+export function toCards(paragraphs: Paragraph[]): Card[] {
+	const cards: Card[] = [];
+	const path = ['', '', ''];
+	let card: { where: string; tag: string; body: Paragraph[] } | null = null;
+	const close = () => {
+		if (!card) return;
+		const body = [...card.body];
+		const cite = body.length && looksLikeCite(body[0]) ? body.shift()! : null;
+		const read = body.map((p) => spoken(p.read)).filter(Boolean).join(' ');
+		// No cite and no highlighting: your own analytic, read as written.
+		const rest = body.map((p) => p.text).join('\n');
+		cards.push({
+			where: card.where,
+			tag: card.tag,
+			cite: cite ? shortCite(cite.text, spoken(cite.read)) : '',
+			read,
+			analytic: !read && !cite && words(rest) <= 120 ? rest : null,
+			full: [card.tag, cite?.text ?? '', ...body.map((p) => p.text)].join('\n')
+		});
+		card = null;
+	};
+	const start = (tag: string) => {
+		close();
+		card = { where: path.filter(Boolean).join(' / '), tag, body: [] };
+	};
+	paragraphs.forEach((p, i) => {
+		const next = paragraphs[i + 1];
+		if (p.level >= 1 && p.level <= 3) {
+			// Plenty of files style a tag as a bigger heading: the cite underneath gives it away.
+			if (next && looksLikeCite(next)) return start(p.text);
+			close();
+			path[p.level - 1] = p.text;
+			path.fill('', p.level);
+		} else if (p.level === 4) start(p.text);
+		// a tag typed without any heading style
+		else if (!p.read && words(p.text) <= 40 && !looksLikeCite(p) && underTag(next)) start(p.text);
+		else if (card) card.body.push(p);
+		else start(p.text);
+	});
+	close();
+	// a heading used as a label for cards below it has nothing of its own
+	return cards.filter((c) => c.full.trim() !== c.tag.trim() || words(c.tag) > 3);
+}
+
+export async function docxParagraphs(data: ArrayBuffer): Promise<Paragraph[]> {
+	const { default: JSZip } = await import('jszip');
+	const zip = await JSZip.loadAsync(data);
+	const xml = async (name: string) => {
+		const text = await zip.file(name)?.async('string');
+		return text ? new DOMParser().parseFromString(text, 'application/xml') : null;
+	};
+	const document = await xml('word/document.xml');
+	if (!document) throw new Error("Couldn't read that .docx. Save it again, or paste the text instead.");
+	const styles = await xml('word/styles.xml');
+	const levels = new Map<string, number>();
+	for (const style of Array.from(styles?.getElementsByTagNameNS(W, 'style') ?? [])) {
+		const name = style.getElementsByTagNameNS(W, 'name')[0]?.getAttributeNS(W, 'val') ?? '';
+		const level = name.match(/^heading ([1-4])$/i);
+		if (level) levels.set(style.getAttributeNS(W, 'styleId') ?? '', Number(level[1]));
+	}
+	const paragraphs: Paragraph[] = [];
+	for (const p of Array.from(document.getElementsByTagNameNS(W, 'p'))) {
+		const style = p.getElementsByTagNameNS(W, 'pStyle')[0]?.getAttributeNS(W, 'val') ?? '';
+		// the file's title and its table of contents are not cards
+		const contents = Array.from(p.getElementsByTagNameNS(W, 'hyperlink')).some((h) => h.getAttributeNS(W, 'anchor'));
+		if (style === 'Title' || (!levels.has(style) && contents)) continue;
+		let text = '';
+		let read = '';
+		for (const run of Array.from(p.getElementsByTagNameNS(W, 'r'))) {
+			let piece = '';
+			for (const part of Array.from(run.children)) {
+				if (part.localName === 't') piece += part.textContent ?? '';
+				else if (part.localName === 'tab' || part.localName === 'br') piece += ' ';
+			}
+			text += piece;
+			const colour = run.getElementsByTagNameNS(W, 'highlight')[0]?.getAttributeNS(W, 'val');
+			if (colour && colour !== 'white' && colour !== 'none') read += piece;
+			else if (read && !read.endsWith(' ')) read += ' ';
+		}
+		if (text.trim())
+			paragraphs.push({ level: levels.get(style) ?? 0, text: text.trim(), read: read.trim() });
+	}
+	return paragraphs;
+}
+
+export async function verbatimCards(file: File) {
+	if (file.size > 40_000_000) throw new Error('Choose a file under 40 MB.');
+	const paragraphs = await docxParagraphs(await file.arrayBuffer());
+	if (!paragraphs.some((p) => p.read))
+		throw new Error('No highlighting found in that file, so it was split at blank lines instead.');
+	return toCards(paragraphs);
+}
+
+// What goes into the speech for one card.
+export const spokenCard = (c: Card) =>
+	[c.tag, c.cite, c.analytic ?? (c.read || '(nothing highlighted in this card)')].filter(Boolean).join('\n');

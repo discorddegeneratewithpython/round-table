@@ -4,6 +4,10 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 27, 2026: after 1.1
 
+- Speech builder reads Verbatim-style .docx files: it finds the cards, and ticking one adds the tag, the cite and only the highlighted words (there's a checkbox to turn that off)
+- The draft now shows how many words you have to say and about how long that takes, and you can download it
+- Block files can be up to 40 MB, and you can search the blocks
+- Speeches in Speech drop can be up to 200,000 characters (was 60,000)
 - Plain http:// visits now go to https://
 - Shift-click cards to pick several, then move, bold, cross out or delete them together
 - Drag the edge of a column header to resize that column (double-click to reset)

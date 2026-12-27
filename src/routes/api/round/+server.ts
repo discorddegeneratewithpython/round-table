@@ -30,7 +30,7 @@ export const POST: RequestHandler = async ({ request, url, platform }) => {
 	const type = request.headers.get('content-type') ?? '';
 	const form = type.startsWith('multipart/form-data');
 	if (!form && !type.startsWith('application/json')) return fail('Expected JSON.');
-	const limit = form ? MAX_FILE + 400_000 : 400_000;
+	const limit = form ? MAX_FILE + 900_000 : 900_000;
 	const reader = request.body?.getReader();
 	if (!reader) return fail('Missing input.');
 	let bytes = 0;
@@ -109,8 +109,8 @@ async function act(data: Record<string, unknown>, token: string, rooms: RoomName
 	if (data.action === 'leave') return send(await room.leave(token));
 	if (data.action === 'drop') {
 		const { name, text } = data;
-		if (typeof name !== 'string' || !visible(name) || typeof text !== 'string' || !text.trim() || text.length > 60_000)
-			return fail('Use a nonempty speech of 60,000 characters or fewer.');
+		if (typeof name !== 'string' || !visible(name) || typeof text !== 'string' || !text.trim() || text.length > 200_000)
+			return fail('Use a nonempty speech of 200,000 characters or fewer.');
 		const id = randomUUID();
 		const result = await room.drop(token, id, name.trim().slice(0, 100), text, file);
 		return 'error' in result ? send(result) : reply({ ...result, ownId: id });

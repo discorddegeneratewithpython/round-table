@@ -314,16 +314,16 @@ test('original files stay inside the round, survive chunking and have a room lim
 	expect((await third.json()).error).toContain('out of file space');
 });
 
-test('a speech can be up to 60,000 characters', async ({ page }) => {
+test('a speech can be up to 200,000 characters', async ({ page }) => {
 	await page.goto(BASE + '/app');
 	await page.getByRole('button', { name: 'Round Table' }).click();
 	await page.getByLabel('Display name').fill('Alex');
 	await page.getByRole('button', { name: 'Create round' }).click();
 	const input = page.getByLabel('Choose a speech file');
 	const file = (length: number) => ({ name: 'long.txt', mimeType: 'text/plain', buffer: Buffer.from('a'.repeat(length)) });
-	await input.setInputFiles(file(60_001));
-	await expect(page.getByText('60,001 of 60,000 characters', { exact: false })).toBeVisible();
-	await input.setInputFiles(file(60_000));
+	await input.setInputFiles(file(200_001));
+	await expect(page.getByText('200,001 of 200,000 characters', { exact: false })).toBeVisible();
+	await input.setInputFiles(file(200_000));
 	await page.getByRole('button', { name: 'Share speech with room' }).click();
 	await expect(page.locator('article').getByText('long.txt', { exact: true })).toBeVisible();
 });
@@ -627,4 +627,38 @@ test('a folder backup is written, and a download of everything can be opened aga
 	await page.locator('#uploadId').setInputFiles(path!);
 	await expect(page.getByText(/Brought back 1 saved flow\./)).toBeVisible();
 	await expect.poll(() => page.evaluate(() => localStorage.getItem('savedFlows'))).toContain('Backed up');
+});
+
+test('a Verbatim block file is read by its cards and highlighting', async ({ page }) => {
+	const { default: JSZip } = await import('jszip');
+	const style = (id: number) => `<w:style w:type="paragraph" w:styleId="Heading${id}"><w:name w:val="heading ${id}"/></w:style>`;
+	const run = (text: string, lit = false) => `<w:r>${lit ? '<w:rPr><w:highlight w:val="cyan"/></w:rPr>' : ''}<w:t xml:space="preserve">${text}</w:t></w:r>`;
+	const para = (runs: string, level = 0) => `<w:p>${level ? `<w:pPr><w:pStyle w:val="Heading${level}"/></w:pPr>` : ''}${runs}</w:p>`;
+	const ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+	const zip = new JSZip();
+	zip.file('word/styles.xml', `<w:styles ${ns}>${[1, 2, 3, 4].map(style).join('')}</w:styles>`);
+	zip.file('word/document.xml', `<w:document ${ns}><w:body>${[
+		para(run('Contention one'), 2),
+		para(run('Trains cut traffic'), 4),
+		para(run('Rivera 25, professor of planning, https://example.org/a')),
+		para(run('A long study found that ') + run('ridership rose', true) + run(' in most cities and ') + run('roads cleared', true)),
+		para(run('Buses are cheaper'), 1),
+		para(run('Okafor 24, transit analyst, https://example.org/b')),
+		para(run('Costs were ') + run('half as high', true) + run(' per rider.')),
+		para(run('No link: the plan is narrow.'), 4)
+	].join('')}</w:body></w:document>`);
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'Round Table' }).click();
+	await page.getByRole('button', { name: 'Speech builder' }).click();
+	await page.getByLabel(/Upload a block file/).setInputFiles({ name: 'blocks.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: await zip.generateAsync({ type: 'nodebuffer' }) });
+	await expect(page.getByText('Read as Verbatim: 3 cards.')).toBeVisible();
+	await page.getByRole('button', { name: 'Tick every highlighted card' }).click();
+	await expect(page.getByLabel('Speech draft')).toHaveValue(/Trains cut traffic\nRivera 25\nridership rose roads cleared\n\nBuses are cheaper\nOkafor 24\nhalf as high/);
+	// an analytic has no evidence under it: the tag is the whole thing
+	await page.getByLabel(/No link/).check();
+	await expect(page.getByLabel('Speech draft')).toHaveValue(/No link: the plan is narrow\./);
+	await expect(page.getByLabel('Speech draft')).not.toHaveValue(/nothing highlighted/);
+	const download = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Download draft' }).click();
+	expect((await download).suggestedFilename()).toMatch(/\.txt$/);
 });
