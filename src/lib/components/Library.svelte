@@ -717,7 +717,7 @@
 		.backdrop:hover { border: 0; }
 		.menu { position: fixed; z-index: 20; box-sizing: border-box; width: 248px; max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 1px; margin: 0; padding: 6px; background: var(--background); border: 1px solid var(--background-active); border-radius: 12px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35); animation: pop 0.12s ease-out; }
 		.menu > * { flex: none; }
-		.menu > button, .menu > label, .history > button { width: 100%; display: flex; align-items: center; justify-content: space-between; text-align: left; background: none; border: 0; border-radius: 7px; padding: 7px 10px; }
+		.menu > button, .menu > label, .history > button { width: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; text-align: left; background: none; border: 0; border-radius: 7px; padding: 7px 10px; }
 		.menu > button:hover, .menu > button:focus-visible, .history > button:hover { background: var(--background-indent); }
 		.menu > label select { max-width: 62%; padding: 3px 6px; }
 		.menu > .danger { color: #ef4444; }
