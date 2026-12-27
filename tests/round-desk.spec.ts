@@ -273,3 +273,17 @@ test('speech drop reads PDFs and Word files', async ({ page }) => {
 	await pdf.getByRole('button', { name: 'Download text' }).click();
 	expect((await download).suggestedFilename()).toBe('round-sample.txt');
 });
+
+test('a speech can be up to 60,000 characters', async ({ page }) => {
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'Round Table' }).click();
+	await page.getByLabel('Display name').fill('Alex');
+	await page.getByRole('button', { name: 'Create round' }).click();
+	const input = page.getByLabel('Choose a speech file');
+	const file = (length: number) => ({ name: 'long.txt', mimeType: 'text/plain', buffer: Buffer.from('a'.repeat(length)) });
+	await input.setInputFiles(file(60_001));
+	await expect(page.getByText('60,001 of 60,000 characters', { exact: false })).toBeVisible();
+	await input.setInputFiles(file(60_000));
+	await page.getByRole('button', { name: 'Share speech with room' }).click();
+	await expect(page.locator('article').getByText('long.txt', { exact: true })).toBeVisible();
+});

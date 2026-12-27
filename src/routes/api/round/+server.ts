@@ -70,8 +70,8 @@ async function act(data: Record<string, unknown>, token: string, rooms: RoomName
 	if (data.action === 'leave') return send(await room.leave(token));
 	if (data.action === 'drop') {
 		const { name, text } = data;
-		if (typeof name !== 'string' || !name.trim() || typeof text !== 'string' || !text.trim() || text.length > 24_000)
-			return fail('Use a nonempty speech of 24,000 characters or fewer.');
+		if (typeof name !== 'string' || !name.trim() || typeof text !== 'string' || !text.trim() || text.length > 60_000)
+			return fail('Use a nonempty speech of 60,000 characters or fewer.');
 		const id = randomUUID();
 		const result = await room.drop(token, id, name.trim().slice(0, 100), text);
 		return 'error' in result ? send(result) : reply({ ...result, ownId: id });

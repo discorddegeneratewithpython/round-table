@@ -303,13 +303,13 @@
 					</label>
 					<button type="button" class="swap" on:click={() => { dropMode = 'text'; dropError = ''; }}>or drop text</button>
 				{:else}
-					<label>Speech text <textarea bind:value={dropText} rows="6" maxlength="24000" placeholder="Paste or type your speech"></textarea></label>
+					<label>Speech text <textarea bind:value={dropText} rows="6" maxlength="60000" placeholder="Paste or type your speech"></textarea></label>
 					<button type="button" class="swap" on:click={() => (dropMode = 'file')}>or drop a file</button>
 				{/if}
 				{#if dropMode === 'text' || dropText}<label>Title <input bind:value={dropName} maxlength="100" /></label>{/if}
-				{#if dropText.length > 24000}<p class="error" role="alert">That speech is too long to share ({dropText.length.toLocaleString()} of 24,000 characters).</p>{/if}
+				{#if dropText.length > 60000}<p class="error" role="alert">That speech is too long to share ({dropText.length.toLocaleString()} of 60,000 characters).</p>{/if}
 				{#if dropError}<p class="error" role="alert">{dropError}</p>{/if}
-				{#if dropMode === 'text' || dropText}<button class="primary" disabled={busy || !dropText.trim() || !dropName.trim() || dropText.length > 24000} on:click={drop}>Share speech with room</button>{/if}
+				{#if dropMode === 'text' || dropText}<button class="primary" disabled={busy || !dropText.trim() || !dropName.trim() || dropText.length > 60000} on:click={drop}>Share speech with room</button>{/if}
 			</div>
 			<h3>Speeches on the table <small>({docs.length})</small></h3>
 			{#if !docs.length}<div class="empty"><TableMark size={44} /><strong>The table is clear</strong><span>No speeches have been dropped yet.</span></div>{/if}
