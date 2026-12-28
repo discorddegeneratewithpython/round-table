@@ -265,3 +265,42 @@ test('partners type on the same notes page, and private notes stay private', asy
 	await me.getByRole('tab', { name: /Team/ }).click();
 	await expect(shared(me)).toHaveValue('ALEX. judge likes weighing\nturn the DA');
 });
+
+test('your own format sets the columns of new flows', async ({ browser }) => {
+	test.skip(!process.env.VITE_ENGINE, 'needs the app built with VITE_ENGINE=1');
+	const shots = process.env.SHOTS;
+	const context = await browser.newContext(
+		shots
+			? {
+					viewport: { width: 390, height: 664 },
+					deviceScaleFactor: 2,
+					isMobile: true,
+					hasTouch: true,
+					colorScheme: 'dark'
+				}
+			: {}
+	);
+	const page = await context.newPage();
+	const errors: string[] = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	await page.goto(BASE + '/app');
+	await page.locator('.top button').nth(1).click();
+	await page.getByText('My own format', { exact: true }).click();
+	await page.getByLabel('Columns when aff speaks first').fill('PMC, LOC, MG, MO, PMR');
+	await page.getByLabel('Columns when aff speaks first').blur();
+	await page.getByLabel('Speeches and minutes').fill('PMC 7, LOC 8, MG 8');
+	await page.getByLabel('Speeches and minutes').blur();
+	if (shots) {
+		await page.getByLabel('Columns when aff speaks first').evaluate((e) => e.scrollIntoView());
+		await page.screenshot({ path: `${shots}/format-settings.png` });
+	}
+	await page.reload();
+	await page.getByRole('button', { name: 'aff', exact: true }).click();
+	await expect(page.locator('.flow').getByText('PMC', { exact: true })).toBeVisible();
+	await expect(page.locator('.flow').getByText('PMR', { exact: true })).toBeAttached();
+	await page.getByRole('button', { name: 'neg', exact: true }).first().click();
+	await expect(page.locator('.flow').getByText('LOC', { exact: true })).toBeVisible();
+	await expect(page.locator('.flow').getByText('PMC', { exact: true })).toHaveCount(0);
+	if (shots) await page.screenshot({ path: `${shots}/format-flow.png` });
+	expect(errors).toEqual([]);
+});
