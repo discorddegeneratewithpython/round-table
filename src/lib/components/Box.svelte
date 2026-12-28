@@ -27,7 +27,9 @@
 		addNewExtension,
 		deleteBox,
 		newUpdateAction,
-		toggleBoxFormat
+		toggleBoxFormat,
+		toggleBoxMark,
+		pickedText
 	} from '$lib/models/nodeDecorateAction';
 	import { settings } from '$lib/models/settings';
 	import { folded } from '$lib/models/fold';
@@ -35,6 +37,7 @@
 	import Fold from './Fold.svelte';
 	import Lazy from '$lib/beta/Lazy.svelte';
 	import { engine, missed, stamp } from '$lib/beta/engine';
+	import { shift } from '$lib/models/marks';
 	import { picked, moving, togglePick, movePickedTo, clearPicked } from '$lib/models/selection';
 
 	export let id: BoxId | FlowId;
@@ -161,6 +164,14 @@
 	}
 
 	const keyComboOptionsIndex: KeyComboOptionsIndex = {
+		'commandControl shift': {
+			h: {
+				handle: () => {
+					const boxId = checkIdBox($nodes, id);
+					if (engine && boxId != null && !box?.isExtension) toggleBoxMark(boxId, 'h');
+				}
+			}
+		},
 		'control shift': {
 			x: {
 				handle: () => {
@@ -178,7 +189,10 @@
 			},
 			b: {
 				handle: () => {
-					if (!box?.isExtension) formatSelf('bold');
+					const boxId = checkIdBox($nodes, id);
+					if (engine && boxId != null && !box?.isExtension && pickedText())
+						toggleBoxMark(boxId, 'b');
+					else if (!box?.isExtension) formatSelf('bold');
 				}
 			},
 			e: {
@@ -553,7 +567,8 @@
 				const boxId = checkIdBox($nodes, id);
 				if (boxId == null) return { tag: 'identity' };
 				editAlreadyPending = false;
-				return newUpdateAction(boxId, { ...box, content });
+				const marks = shift(box.marks, box.content, content);
+				return newUpdateAction(boxId, { ...box, content, ...(marks || box.marks ? { marks } : {}) });
 			}
 		};
 	}
@@ -697,6 +712,7 @@
 							on:focus={handleFocus}
 							bind:value={content}
 							bold={box.bold ? true : false}
+							marks={shift(box.marks, box.content, content ?? '')}
 							bind:this={textarea}
 							on:beforeinput={handleBeforeInput}
 							bind:autoHeight={updateTextHeight}

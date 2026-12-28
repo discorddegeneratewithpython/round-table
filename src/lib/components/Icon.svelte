@@ -8,6 +8,11 @@
 <path d="M50 7V15M50 85V93M7 50H15M85 50H93M19.6 19.6L25.3 25.3M74.7 74.7L80.4 80.4M80.4 19.6L74.7 25.3M25.3 74.7L19.6 80.4" stroke-width="9" stroke-linecap="round"/>`
 		},
 		{
+			name: 'marker',
+			svg: `<path d="M38 62L22 62L22 46L64 12L82 30L48 72Z" stroke-width="9" stroke-linejoin="round"/>
+<path d="M14 90H86" stroke-width="12" stroke-linecap="round"/>`
+		},
+		{
 			name: 'moon',
 			svg: `<path d="M86 60A38 38 0 1 1 40 14A30 30 0 0 0 86 60Z" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`
 		},

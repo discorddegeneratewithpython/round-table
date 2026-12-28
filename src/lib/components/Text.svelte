@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { settings } from '$lib/models/settings';
+	import { runs, type Mark } from '$lib/models/marks';
 
 	export let value: string;
 	export let placeholder: string = '';
@@ -9,6 +10,7 @@
 	export let readonly: boolean = false;
 	export let bold: boolean | undefined = undefined;
 
+	export let marks: Mark[] | undefined = undefined;
 	export let textHeight = 0; // Should be readonly at higher levels
 	let whiteSpaceCss: string;
 	$: {
@@ -46,6 +48,7 @@
 	};
 </script>
 
+<div class="wrap" class:marked={marks?.length}>
 <textarea
 	bind:value
 	bind:this={textarea}
@@ -61,8 +64,35 @@
 	class:strikethrough
 	{readonly}
 />
+{#if marks?.length}<div class="marks" aria-hidden="true">{#each runs(value ?? '', marks) as run}<span class:b={run.b} class:h={run.h}>{run.text}</span>{/each}</div>{/if}
+</div>
 
 <style>
+	.wrap {
+		position: relative;
+	}
+	/* the marked copy sits exactly over the textarea, which keeps the caret and the typing */
+	.marked textarea {
+		color: transparent;
+		caret-color: var(--this-text, var(--text));
+	}
+	.marks {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		overflow: hidden;
+		white-space: pre-wrap;
+		overflow-wrap: break-word;
+		line-height: 1.5em;
+	}
+	/* drawn heavier without getting wider, so lines wrap where the typing does */
+	.marks .b {
+		-webkit-text-stroke: 0.045em currentColor;
+	}
+	.marks .h {
+		background: rgba(250, 204, 21, 0.38);
+		border-radius: 3px;
+	}
 	textarea {
 		box-sizing: border-box;
 		resize: none;

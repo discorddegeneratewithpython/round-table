@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { toggleBoxMark, pickedText } from '$lib/models/nodeDecorateAction';
+	import { engine } from '$lib/beta/engine';
 	import ButtonBar from './ButtonBar.svelte';
 	import { afterUpdate, onDestroy, tick, type ComponentProps } from 'svelte';
 	import { type FlowId, type BoxId, checkIdBox, type Box, type Node } from '../models/node';
@@ -129,7 +131,8 @@
 
 	function toggleFormat(format: Parameters<typeof toggleBoxFormat>[1]) {
 		if (targetId == null) return;
-		toggleBoxFormat(targetId, format);
+		if (engine && format === 'bold' && pickedText()) toggleBoxMark(targetId, 'b');
+		else toggleBoxFormat(targetId, format);
 	}
 	function toggleFold() {
 		if (targetId == null) return;
@@ -247,6 +250,17 @@
 						? "can't bold an extension"
 						: disabledReason
 				},
+				...(engine
+					? [
+							{
+								icon: 'marker',
+								onclick: () => targetId != null && toggleBoxMark(targetId, 'h'),
+								disabled: targetId == null || targetBox()?.value.isExtension,
+								tooltip: 'highlight the picked words',
+								disabledReason
+							}
+					  ]
+					: []),
 				{
 					icon: 'foldArrows',
 					onclick: () => toggleFold(),

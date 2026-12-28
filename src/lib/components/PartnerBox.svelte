@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+	import { runs, shift } from '$lib/models/marks';
 	import Icon from './Icon.svelte';
 	import { onDestroy, tick } from 'svelte';
 	import { sendEdit } from '$lib/models/partnerView';
@@ -140,7 +141,9 @@
 								focused = false;
 							}}
 							use:focusIfNew
+							class:under={node.m && !focused}
 						/>
+						{#if node.m && !focused}<div class="marks" aria-hidden="true">{#each runs(draft, shift(node.m, node.t, draft)) as run}<span class:b={run.b} class:h={run.h}>{run.text}</span>{/each}</div>{/if}
 					{/if}
 					{#if node.x}<span class="arrow"><Icon name="arrowRightThroughCircle" size="1.2em" /></span
 						>{/if}
@@ -248,6 +251,27 @@
 	}
 	.bold {
 		font-weight: var(--font-weight-bold);
+	}
+	textarea.under {
+		color: transparent;
+	}
+	.marks {
+		position: absolute;
+		inset: var(--padding);
+		pointer-events: none;
+		overflow: hidden;
+		white-space: pre-wrap;
+		overflow-wrap: break-word;
+	}
+	.hasPrep .marks {
+		right: 32px;
+	}
+	.marks .b {
+		-webkit-text-stroke: 0.045em currentColor;
+	}
+	.marks .h {
+		background: rgba(250, 204, 21, 0.38);
+		border-radius: 3px;
 	}
 	.note {
 		display: block;
