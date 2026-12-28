@@ -2,6 +2,10 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: spreadsheet download fix
+
+- Download as XLSX did nothing if two flows had the same name. Now the second one gets a (2)
+
 ## December 28, 2026: saved flows cleanup
 
 - New flow and Add on top, search, star and sort right under. Folder, tournament and open file live in Add
