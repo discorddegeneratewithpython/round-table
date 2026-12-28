@@ -4,7 +4,7 @@ import type { Handle } from '@sveltejs/kit';
 // written into the built HTML for search engines and link previews.
 const title = 'Round Table: free debate flowing app';
 const description =
-	'Free debate flowing app for Public Forum, Lincoln-Douglas, Policy, Congress and World Schools. Flow on a phone or laptop, drop speeches to the room and work live with your partner. No sign-up.';
+	'debate flow, upgraded. Free debate flowing app for Public Forum, Lincoln-Douglas, Policy, Congress and World Schools. Flow on a phone or laptop, drop speeches to the room and work live with your partner. No sign-up.';
 
 const head = (path: string) =>
 	`<title>${title}</title>
