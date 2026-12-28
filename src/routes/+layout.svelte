@@ -347,11 +347,7 @@
 </script>
 
 <svelte:head>
-	<title>Round Table · Pull up a chair and flow</title>
-	<meta
-		name="description"
-		content="App for flowing in competitive debate, better than Excel or Google Sheets. Supports Policy, Lincoln-Douglas, Public Forum, Congress, and World Schools debate."
-	/>
+	<title>Round Table: free debate flowing app</title>
 </svelte:head>
 {#if closeWindow}
 	<CloseWindow reason="confirm link information has been sent to host tab" />
