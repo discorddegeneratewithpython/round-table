@@ -2,6 +2,11 @@
 
 Newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: 1.6 New Frontiers
+
+- Desktop apps for Windows and Mac. They load the live site, and work offline after one online open
+- In the desktop apps there's no browser storage cap: flows past about 5 MB go to disk, version history keeps 100, and block and tournament files have no size limit
+
 ## December 28, 2026: debate flow, upgraded.
 
 - New tagline on the front page, share card and search description
