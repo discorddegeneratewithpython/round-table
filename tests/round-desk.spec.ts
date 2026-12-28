@@ -699,7 +699,8 @@ test('columns resize, presentation hides the tools, backups restore, the timer p
 	await header.locator('.resize').dblclick();
 	await expect.poll(async () => (await header.boundingBox())!.width).toBeLessThan(wide + 5);
 
-	await page.getByRole('button', { name: 'Present' }).click();
+	await page.getByRole('button', { name: 'More', exact: true }).click();
+	await page.getByRole('button', { name: /^Presentation mode/ }).click();
 	await expect(page.locator('.sidebar')).toBeHidden();
 	await page.getByRole('button', { name: /Exit presentation/ }).click();
 	await expect(page.locator('.sidebar')).toBeVisible();
