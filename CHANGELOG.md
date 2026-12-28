@@ -6,6 +6,8 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 - New tagline on the front page, share card and search description
 - Cleaner icon tags so search engines pick up the table
+- Presentation mode moved into a ⋯ menu on the flow toolbar (Alt+P still works)
+- Fixed the first column getting cut off at its left edge
 
 ## December 28, 2026: tournament workspaces
 
