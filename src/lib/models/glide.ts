@@ -32,7 +32,15 @@ export function glide(container: HTMLElement) {
 				easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
 			});
 	}
-	const observer = new MutationObserver(measure);
+	// Once per frame: opening a big flow changes the page thousands of times, and
+	// measuring every box after each change froze it.
+	let queued = 0;
+	const observer = new MutationObserver(() => {
+		queued ||= requestAnimationFrame(() => {
+			queued = 0;
+			measure();
+		});
+	});
 	observer.observe(container, {
 		subtree: true,
 		childList: true,
@@ -40,5 +48,10 @@ export function glide(container: HTMLElement) {
 		attributeFilter: ['style', 'class']
 	});
 	measure();
-	return { destroy: () => observer.disconnect() };
+	return {
+		destroy: () => {
+			observer.disconnect();
+			cancelAnimationFrame(queued);
+		}
+	};
 }
