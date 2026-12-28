@@ -131,11 +131,21 @@ function childToData(
 }
 
 // TODO add extend arrows when content : empty : content cell
-function fixXlsxWorkbookName(name: string) {
-	for (const char of ['*', '?', ':', '\\', '/', '[', ']']) {
-		name = name.replaceAll(char, '');
+// Excel refuses a tab name that is empty, too long, taken (ignoring case) or has these in it,
+// and the whole download silently failed when it did.
+export function xlsxSheetName(wanted: string, taken: Set<string>): string {
+	const clean =
+		wanted
+			.replace(/[*?:\\/[\]]/g, '')
+			.trim()
+			.replace(/^'+|'+$/g, '') || 'Flow';
+	let name = clean.substring(0, 31);
+	// "History" is reserved by Excel
+	for (let n = 2; taken.has(name.toLowerCase()) || name.toLowerCase() === 'history'; n++) {
+		const tail = ` (${n})`;
+		name = clean.substring(0, 31 - tail.length) + tail;
 	}
-	name = name.substring(0, 31);
+	taken.add(name.toLowerCase());
 	return name;
 }
 
@@ -161,6 +171,8 @@ export async function downloadXlsx(nodes: Nodes, sideDocText: string) {
 	const wb: Workbook = new (excel.Workbook ?? (excel as any).default.Workbook)();
 
 	let unnamedIterator = 1;
+	// the notes tab is added last and needs its name kept free
+	const taken = new Set<string>(sideDocText.trim() ? ['notes'] : []);
 	for (const flowId of nodes.root.children) {
 		const data: string[][] = [];
 
@@ -174,7 +186,7 @@ export async function downloadXlsx(nodes: Nodes, sideDocText: string) {
 			unnamedIterator += 1;
 		}
 
-		name = fixXlsxWorkbookName(name);
+		name = xlsxSheetName(name, taken);
 		const ws = wb.addWorksheet(name);
 		ws.columns = getNode(nodes, flowId)
 			.unwrap()
