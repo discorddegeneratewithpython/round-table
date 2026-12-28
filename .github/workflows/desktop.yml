@@ -38,20 +38,34 @@ jobs:
           npx --yes @tauri-apps/cli@2 icon ../static/icon-512.png
           npx --yes @tauri-apps/cli@2 build ${{ matrix.args }}
 
+      - name: Install it the way a person would (Windows)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $dir = "$env:LOCALAPPDATA\Round Table"
+          if (-not (Test-Path "$dir\round-table.exe")) { Write-Host "not installed"; exit 1 }
+          $app = Start-Process "$dir\round-table.exe" -PassThru
+          Start-Sleep 15
+          $app.Refresh()
+          if ($app.HasExited) { Write-Host "installed app exited with code $($app.ExitCode)"; exit 1 }
+          Write-Host "installed app runs"
+          Stop-Process -Id $app.Id -Force
+          Start-Process "$dir\uninstall.exe" -ArgumentList '/S' -Wait
+          Start-Sleep 10
+          if (Test-Path "$dir\round-table.exe") { Write-Host "uninstall left the app behind"; exit 1 }
+          Write-Host "uninstall removed it"
+
       - name: Start the app and look at it (Windows)
         if: matrix.name == 'windows'
         shell: pwsh
-        env:
-          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222
         run: |
           $app = Start-Process ./desktop/src-tauri/target/release/round-table.exe -PassThru
           Start-Sleep 30
           $app.Refresh()
           if ($app.HasExited) { Write-Host "app exited with code $($app.ExitCode)"; exit 1 }
           Write-Host "app running, window title: '$($app.MainWindowTitle)'"
-          $views = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'"
-          Write-Host "webview processes: $(@($views).Count), debug port asked: $(@($views | Where-Object CommandLine -match 'remote-debugging-port').Count)"
-          try { Write-Host "page: $((Invoke-RestMethod http://127.0.0.1:9222/json/list | ForEach-Object { $_.title + ' ' + $_.url }) -join '; ')" } catch { Write-Host "no debug port" }
           Add-Type -AssemblyName System.Drawing, System.Windows.Forms
           $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $full = New-Object System.Drawing.Bitmap $area.Width, $area.Height
@@ -66,8 +80,13 @@ jobs:
         shell: pwsh
         working-directory: desktop/test
         env:
-          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222
+          ROUND_TABLE_TEST_PORT: 9222
         run: |
+          # same code, rebuilt with a debug port for the test; the installer above is already made
+          Push-Location ..
+          npx --yes @tauri-apps/cli@2 build --no-bundle
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
           npm install --no-save playwright-core@1
           $exe = "$env:GITHUB_WORKSPACE/desktop/src-tauri/target/release/round-table.exe"
           function Step($name) {
@@ -92,8 +111,13 @@ jobs:
         if: matrix.name == 'mac'
         working-directory: desktop/src-tauri/target/universal-apple-darwin/release
         run: |
-          codesign --verify --deep --strict --verbose=2 "bundle/macos/Round Table.app" || echo "no .app left to check"
-          ./round-table & pid=$!
+          # install from the disk image, the way a person would
+          hdiutil attach bundle/dmg/*.dmg -mountpoint /tmp/dmg -nobrowse
+          cp -R "/tmp/dmg/Round Table.app" /Applications/
+          hdiutil detach /tmp/dmg
+          codesign --verify --deep --strict --verbose=2 "/Applications/Round Table.app"
+          bin="/Applications/Round Table.app/Contents/MacOS/round-table"
+          "$bin" & pid=$!
           sleep 20
           kill -0 $pid
           screencapture -x -t jpg /tmp/shot.jpg && sips -Z 640 /tmp/shot.jpg >/dev/null && echo "SHOT:$(base64 -i /tmp/shot.jpg | tr -d '\n'):TOHS" || echo "no screenshot"
@@ -102,7 +126,7 @@ jobs:
           echo "== now with the site blocked"
           printf '127.0.0.1 roundtabledebate.com\n::1 roundtabledebate.com\n' | sudo tee -a /etc/hosts >/dev/null
           sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
-          ./round-table & pid=$!
+          "$bin" & pid=$!
           sleep 20
           kill -0 $pid
           screencapture -x -t jpg /tmp/off.jpg && sips -Z 640 /tmp/off.jpg >/dev/null && echo "OFFSHOT:$(base64 -i /tmp/off.jpg | tr -d '\n'):TOHS"
