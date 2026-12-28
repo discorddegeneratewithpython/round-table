@@ -1311,6 +1311,13 @@
 		height: var(--main-height);
 		grid-area: side-doc;
 	}
+	/* the width setting is for wide screens; a phone's notes get the whole row */
+	@media (max-width: 700px) {
+		.side-doc {
+			width: 100%;
+			height: 100%;
+		}
+	}
 	.backup-note {
 		position: fixed;
 		right: 16px;
