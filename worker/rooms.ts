@@ -9,6 +9,7 @@ import {
 	type Failure,
 	type Joined,
 	type Member,
+	type Peer,
 	type State,
 	type Upload,
 	type View,
@@ -32,6 +33,19 @@ const gone = (): Failure => ({ error: 'Room not found or expired.', status: 410 
 const denied = (): Failure => ({ error: 'Room expired or access is invalid.', status: 401 });
 
 export class RoomObject extends DurableObject {
+	// Cursors live in memory only: they're stale in seconds and not worth a write.
+	private cursors = new Map<string, Peer & { when: number }>();
+
+	private cursorsFor(me: Member, at: string): Peer[] {
+		if (!me.team || !me.id) return [];
+		const now = Date.now();
+		if (at) this.cursors.set(me.id, { id: me.id, name: me.name, at, when: now });
+		else this.cursors.delete(me.id);
+		return [...this.cursors.values()]
+			.filter((c) => c.id !== me.id && now - c.when < 8000)
+			.map(({ id, name, at }) => ({ id, name, at }));
+	}
+
 	private after(name: 'SEAT_HIDE_MS' | 'SEAT_FREE_MS', normal: number) {
 		return Number((this.env as Record<string, string>)[name]) || normal;
 	}
@@ -174,13 +188,15 @@ export class RoomObject extends DurableObject {
 		return { teamCode: me.team ? meta.teamCode : '', ...(await this.state(meta, token, me)) };
 	}
 
-	async view(token: string, version: string): Promise<View | Failure> {
+	async view(token: string, version: string, at = ''): Promise<View | Failure> {
 		const meta = await this.meta();
 		const me = meta && (await this.member(token));
 		if (!meta || !me) return denied();
 		await this.attend(meta, token, me);
-		if (version === String(meta.version)) return { unchanged: true };
-		return this.state(meta, token, me);
+		const cursors = this.cursorsFor(me, at);
+		if (version === String(meta.version))
+			return cursors.length ? { unchanged: true, at: cursors } : { unchanged: true };
+		return { ...(await this.state(meta, token, me)), at: cursors };
 	}
 
 	async drop(
@@ -258,7 +274,8 @@ export class RoomObject extends DurableObject {
 		token: string,
 		flow: unknown,
 		boards: unknown,
-		ack: string[] = []
+		ack: string[] = [],
+		at = ''
 	): Promise<State | Failure> {
 		const meta = await this.meta();
 		const me = meta && (await this.member(token));
@@ -273,7 +290,7 @@ export class RoomObject extends DurableObject {
 		for (const [key, edit] of waiting)
 			if (ack.includes(edit.oid)) await this.ctx.storage.delete(key);
 		await this.bump(meta);
-		return this.state(meta, token, me);
+		return { ...(await this.state(meta, token, me)), at: this.cursorsFor(me, at) };
 	}
 
 	async leave(token: string): Promise<{ ok: true } | Failure> {
@@ -282,6 +299,7 @@ export class RoomObject extends DurableObject {
 		if (!meta || !me) return denied();
 		const waiting = await this.ctx.storage.list({ prefix: `edit:${me.id}:` });
 		for (const key of waiting.keys()) await this.ctx.storage.delete(key);
+		this.cursors.delete(me.id ?? '');
 		await this.ctx.storage.delete(`member:${token}`);
 		await this.bump(meta);
 		return { ok: true };
