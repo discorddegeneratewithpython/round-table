@@ -35,6 +35,7 @@
 	import { settings } from '$lib/models/settings';
 	import { merge } from '$lib/models/merge';
 	import { lost, myPlace, peers } from '$lib/models/presence';
+	import * as live from '$lib/models/live';
 	type Doc = {
 		id: string;
 		author: string;
@@ -352,6 +353,7 @@
 		if (partners.some((p) => p.rev === -1) || docs.some((d) => !d.text)) version = '';
 		// Set now, so a change never drops off the board before the new copy is on it.
 		boardPartners.set(partners);
+		if (engine) live.settle(partners);
 		inbox = state.edits ?? [];
 		if (typeof state.notes === 'string') {
 			const theirs = state.notes;
@@ -464,6 +466,40 @@
 		}
 		void tickRoom();
 	}
+	// With the line open: hang on to news that arrives mid-request, and save a new or
+	// removed card right away so it shows on their side. Typing needs no extra saves.
+	const { liveOpen } = live;
+	let news = 0,
+		soon: ReturnType<typeof setTimeout> | undefined;
+	function heard(v: number) {
+		news = Math.max(news, v);
+		if (!polling && news > Number(version)) void tickRoom();
+	}
+	function saveSoon(wait = 150) {
+		if (soon || !$liveOpen || !partners.length) return;
+		soon = setTimeout(() => {
+			soon = undefined;
+			if (polling) return saveSoon();
+			void tickRoom();
+		}, wait);
+	}
+	let boxCount = 0;
+	function counted(all: typeof $nodes) {
+		const now = Object.keys(all).length;
+		if (now !== boxCount) saveSoon();
+		boxCount = now;
+	}
+	$: if (engine && ready) live.follow(code, team ? token : '', heard);
+	$: if (engine) counted($nodes);
+	// Every letter goes over the line as it is typed, from my flows only.
+	function typing(e: Event) {
+		const el = e.target;
+		if (!(el instanceof HTMLTextAreaElement) || el.closest('.partner-board')) return;
+		const box = el.closest<HTMLElement>('[data-box]')?.dataset.box;
+		if (!box) return;
+		live.sendText(box, el.value.replace(/[\r\n]/g, ''));
+	}
+	const moved = () => setTimeout(() => live.sendPlace(myPlace()), 0);
 	async function tickRoom() {
 		if (!token || polling || busy) return;
 		// A hidden page only calls the server if a partner is following its flow.
@@ -472,6 +508,7 @@
 		const session = token;
 		polling = true;
 		lastTick = Date.now();
+		const before = news;
 		try {
 			if (engine && team && $teamNotes.code === code && $teamNotes.text !== $teamNotes.base) {
 				const text = $teamNotes.text;
@@ -483,6 +520,12 @@
 			}
 			// Partners (same partner code) always see each other's flows.
 			if (team) resolvePendingAction($nodes);
+			// Undo or a merged change can alter words I already sent over the line.
+			if (engine)
+				live.resend((box) => {
+					const value = $nodes[box as keyof typeof $nodes]?.value;
+					return value?.tag === 'box' ? value.content : undefined;
+				});
 			const ack = team ? applyPartnerEdits(inbox) : [];
 			const flow = team ? summarize($nodes) : null;
 			const boards = team ? boardsOf($nodes) : null;
@@ -509,6 +552,7 @@
 		}
 		// Changes that just arrived from a partner go onto my flow right away.
 		if (team && inbox.length) setTimeout(tickRoom, 300);
+		else if (news > before && news > Number(version)) setTimeout(tickRoom, 60);
 	}
 	// Phones reload background tabs, so the seat in the room is kept for this tab.
 	$: if (engine && ready && $teamNotes.live !== Boolean(token && team))
@@ -591,6 +635,7 @@
 		$outbox = [];
 		peers.set([]);
 		lost.set(false);
+		news = 0;
 		seen = new Set();
 		ownIds = new Set();
 		dropName = '';
@@ -606,6 +651,7 @@
 		lastTick = 0,
 		seenRoom = '';
 	function pace() {
+		if (engine) live.settle(partners);
 		const quiet = Date.now() - lastActive;
 		const wait = quiet < 60_000 ? (document.hidden ? 5000 : 1500) : quiet < 300_000 ? 5000 : 10_000;
 		if (Date.now() - lastTick >= wait - 200) void tickRoom();
@@ -630,7 +676,16 @@
 		for (const sign of signs) window.addEventListener(sign, wake, true);
 		document.addEventListener('visibilitychange', wake);
 		window.addEventListener('online', back);
+		if (engine) {
+			document.addEventListener('input', typing, true);
+			document.addEventListener('focusin', moved);
+			document.addEventListener('focusout', moved);
+		}
 		return () => {
+			document.removeEventListener('input', typing, true);
+			document.removeEventListener('focusin', moved);
+			document.removeEventListener('focusout', moved);
+			live.follow('', '', heard);
 			clearInterval(timer);
 			window.removeEventListener('offline', dropped);
 			window.removeEventListener('pagehide', keepSpeech);

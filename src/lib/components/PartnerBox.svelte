@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { runs, shift } from '$lib/models/marks';
 	import Icon from './Icon.svelte';
+	import { liveOpen } from '$lib/models/live';
 	import { onDestroy, tick } from 'svelte';
 	import { sendEdit } from '$lib/models/partnerView';
 	export let to: string;
@@ -37,6 +38,7 @@
 	}
 	function commit() {
 		clearTimeout(timer);
+		clearTimeout(word);
 		if (!node.id || draft === base) return;
 		sendEdit(to, { oid: crypto.randomUUID(), k: 'set', id: node.id, was: base, t: draft });
 		base = draft;
@@ -45,8 +47,12 @@
 		draft = draft.replace(/[\r\n]/g, '');
 		void grow();
 		clearTimeout(timer);
-		timer = setTimeout(commit, 1200);
+		clearTimeout(word);
+		// With the line open, finished words go across without waiting for a pause.
+		if ($liveOpen && /[\s.,;:!?]$/.test(draft)) word = setTimeout(commit, 250);
+		timer = setTimeout(commit, $liveOpen ? 700 : 1200);
 	}
+	let word: ReturnType<typeof setTimeout> | undefined;
 	onDestroy(commit);
 	const reply = () => {
 		commit();
