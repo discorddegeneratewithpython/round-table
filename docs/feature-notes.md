@@ -1,12 +1,12 @@
 # Feature Highlight: notes on arguments
 
-A place for the thing you want to remember about an argument but never want to read out loud.
+For the thing you need to remember about an argument but really shouldn't say out loud.
 
-Tap ⋯ on a box (or right-click it) and write a note. It shows under the argument.
+Tap ⋯ on a box (or right-click it) and write a note. It sits right under the argument.
 
-- Notes never go into a speech
-- In a round your partner sees your notes, and can write their own on your arguments
+- Notes never go into your speech, promise
+- In a round your partner sees your notes, and can leave their own on your arguments
 
-Try it: [roundtabledebate.com](https://roundtabledebate.com)
+Come try it: [roundtabledebate.com](https://roundtabledebate.com)
 
-[All features](../README.md#features)
+[Back to the tour](../README.md#features)

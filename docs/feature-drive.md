@@ -1,12 +1,13 @@
 # Feature Highlight: your drive
 
-The home screen is a drive for your flows.
+Your home screen is a drive for all your flows, so you can actually find the one from last weekend.
 
-- Folders inside folders, search (including inside flows), move, copy, rename, download
-- Version history for every flow, and a trash you can restore from
-- Stars, folder colors, list view
-- Flows save by themselves on your device. Clearing your browser data erases them, so download or back up what matters
+- Folders inside folders, search (even inside your flows), move, copy, rename, download
+- Every flow keeps a version history, and deleted stuff goes to the trash first
+- Stars, folder colors and a list view if that's your thing
 
-Try it: [roundtabledebate.com](https://roundtabledebate.com)
+Flows save by themselves, but only on your device. Clearing your browser data wipes them, so download or back up the ones you care about. Please.
 
-[All features](../README.md#features)
+Come try it: [roundtabledebate.com](https://roundtabledebate.com)
+
+[Back to the tour](../README.md#features)

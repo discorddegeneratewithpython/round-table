@@ -1,9 +1,9 @@
 # Feature Highlight: lock in
 
-For when the round starts and you don't need the rest of the app.
+The round's starting and you don't need the rest of the app staring at you.
 
-On a laptop or tablet, tap the small arrow next to your flow. Only the round stays: the flow, the clocks, your flow tabs and Round Table. Tap it again to get everything back.
+On a laptop or tablet, tap the little arrow next to your flow. Now it's just you, the flow, the clocks, your flow tabs and Round Table. Tap it again and everything comes back.
 
-Try it: [roundtabledebate.com](https://roundtabledebate.com)
+Come try it: [roundtabledebate.com](https://roundtabledebate.com)
 
-[All features](../README.md#features)
+[Back to the tour](../README.md#features)
