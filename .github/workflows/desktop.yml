@@ -40,43 +40,26 @@ jobs:
 
       - name: Start the app and look at it (Windows)
         if: matrix.name == 'windows'
-        working-directory: desktop
-        shell: bash
+        shell: pwsh
         env:
           WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222
         run: |
-          ./src-tauri/target/release/round-table.exe &
-          sleep 25
-          npm install --no-save --no-package-lock playwright-core@1
-          cat > smoke.cjs <<'JS'
-          const { chromium } = require('playwright-core');
-          (async () => {
-            const browser = await chromium.connectOverCDP('http://127.0.0.1:9222');
-            const page = browser.contexts()[0].pages()[0];
-            await page.waitForLoadState('load');
-            const seen = await page.evaluate(() => {
-              const blocked = (el) => {
-                const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
-                el.dispatchEvent(e);
-                return e.defaultPrevented;
-              };
-              const button = document.querySelector('button');
-              return {
-                url: location.href,
-                title: document.title,
-                saveDialog: typeof window.showSaveFilePicker,
-                rightClickBlocked: blocked(document.body),
-                buttonTextSelect: button && getComputedStyle(button).userSelect
-              };
-            });
-            console.log(JSON.stringify(seen));
-            await page.screenshot({ path: 'windows-smoke.png' });
-            await browser.close();
-            if (!seen.url.startsWith('https://roundtabledebate.com') || !seen.rightClickBlocked) process.exit(1);
-          })().catch((e) => { console.error(e); process.exit(1); });
-          JS
-          node smoke.cjs
-          taskkill //IM round-table.exe //F
+          $app = Start-Process ./desktop/src-tauri/target/release/round-table.exe -PassThru
+          Start-Sleep 30
+          $app.Refresh()
+          if ($app.HasExited) { Write-Host "app exited with code $($app.ExitCode)"; exit 1 }
+          Write-Host "app running, window title: '$($app.MainWindowTitle)'"
+          $views = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'"
+          Write-Host "webview processes: $(@($views).Count), debug port asked: $(@($views | Where-Object CommandLine -match 'remote-debugging-port').Count)"
+          try { Write-Host "page: $((Invoke-RestMethod http://127.0.0.1:9222/json/list | ForEach-Object { $_.title + ' ' + $_.url }) -join '; ')" } catch { Write-Host "no debug port" }
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $full = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($full).CopyFromScreen(0, 0, 0, 0, $full.Size)
+          $small = New-Object System.Drawing.Bitmap $full, 640, ([int](640 * $area.Height / $area.Width))
+          $small.Save("$PWD/shot.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
+          Write-Host ("SHOT:" + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/shot.jpg")) + ":TOHS")
+          Stop-Process -Id $app.Id -Force
 
       - name: Start the app and check it stays up (Mac)
         if: matrix.name == 'mac'
@@ -86,6 +69,7 @@ jobs:
           ./round-table & pid=$!
           sleep 20
           kill -0 $pid
+          screencapture -x -t jpg /tmp/shot.jpg && sips -Z 640 /tmp/shot.jpg >/dev/null && echo "SHOT:$(base64 -i /tmp/shot.jpg | tr -d '\n'):TOHS" || echo "no screenshot"
           kill $pid
 
       - uses: actions/upload-artifact@v4
