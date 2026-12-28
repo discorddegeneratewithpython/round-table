@@ -1,6 +1,8 @@
 // Runs on every page: takes away the habits that give a web page away.
 (() => {
   if (window.top !== window) return;
+  // tells the site it may use the disk instead of a browser's limits
+  window.__ROUND_TABLE_DESKTOP__ = true;
   const editable = (el) => el instanceof Element && el.closest('input, textarea, [contenteditable="true"]');
 
   const style = () => {
