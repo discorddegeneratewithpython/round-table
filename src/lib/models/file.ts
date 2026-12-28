@@ -1,3 +1,4 @@
+import { runs } from './marks';
 import type { Workbook, Buffer } from 'exceljs';
 import { type BoxId, type FlowId, type Nodes, newFlowId, newBoxId, getNode } from './node';
 import type { OldBox, OldFlows } from './oldType';
@@ -177,6 +178,11 @@ export async function downloadXlsx(nodes: Nodes, sideDocText: string) {
 		const data: string[][] = [];
 
 		childToData(nodes, data, flowId, flowId, -1, 0);
+		const rich = new Map<string, unknown>();
+		for (const node of Object.values(nodes)) {
+			const value = node?.value;
+			if (value?.tag === 'box' && value.marks) rich.set(value.content, value.marks);
+		}
 
 		let name: string = getNode(nodes, flowId).unwrap().value.content;
 
@@ -212,7 +218,16 @@ export async function downloadXlsx(nodes: Nodes, sideDocText: string) {
 					border = 'FF99CCFF';
 				}
 				const cell = row.getCell(x + 1);
-				cell.value = data[y][x];
+				const marked = rich.get(data[y][x]);
+				cell.value = marked
+					? {
+							richText: runs(data[y][x], marked).map((run) => ({
+								text: run.text,
+								// spreadsheets can't shade part of a cell, so highlights are underlined
+								font: { bold: run.b, underline: run.h }
+							}))
+					  }
+					: data[y][x];
 
 				cell.fill = {
 					type: 'pattern',

@@ -1,3 +1,4 @@
+import type { Mark } from './marks';
 // State for the Mine / Partner switch on the main board. RoundDesk fills it
 // from the room; the board reads it. A partner's flows are only ever rendered,
 // never loaded into this device's own flows.
@@ -12,6 +13,7 @@ export type BoardBox = {
 	x?: 1; // extension arrow
 	c?: 1; // crossed
 	b?: 1; // bold
+	m?: Mark[]; // bold or highlighted words
 	p?: 'extend' | 'read' | 'drop';
 	n?: string; // pinned note
 };
@@ -58,6 +60,7 @@ export function boardsOf(nodes: Nodes): Board[] {
 				x: v.isExtension ? 1 : undefined,
 				c: v.crossed ? 1 : undefined,
 				b: v.bold ? 1 : undefined,
+				m: v.marks?.slice(0, 30),
 				p: v.prep,
 				n: v.note?.slice(0, NOTE_MAX)
 			});

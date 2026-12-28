@@ -1,3 +1,4 @@
+import { toggle, type Kind } from './marks';
 import type { DebateStyleFlow } from './debateStyle';
 import {
 	getNode,
@@ -159,6 +160,24 @@ export const toggleBoxFormat = decorate(function (
 	const box = getNode(nodes, id).unwrap();
 	return {
 		action: newUpdateAction(id, { ...box.value, [format]: !box.value[format] }),
+		owner: getParentFlowId(nodes, id).unwrap()
+	};
+});
+
+// The words picked in the card being typed in, if any.
+export function pickedText(): [number, number] | null {
+	const el = document.activeElement;
+	if (!(el instanceof HTMLTextAreaElement) || el.selectionEnd <= el.selectionStart) return null;
+	return [el.selectionStart, el.selectionEnd];
+}
+
+// Marks the picked words; with nothing picked, the whole card.
+export const toggleBoxMark = decorate(function (nodes: Nodes, id: BoxId, kind: Kind) {
+	const box = getNode(nodes, id).unwrap();
+	const value = box.value as Box;
+	const [from, to] = pickedText() ?? [0, value.content.length];
+	return {
+		action: newUpdateAction(id, { ...value, marks: toggle(value.marks, from, to, kind) }),
 		owner: getParentFlowId(nodes, id).unwrap()
 	};
 });

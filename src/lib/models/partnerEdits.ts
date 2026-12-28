@@ -1,3 +1,4 @@
+import { shift } from './marks';
 // Applies a partner's changes to my own flows. They go through the normal action
 // path, so undo works and the change is saved like anything I typed.
 import { get } from 'svelte/store';
@@ -74,7 +75,7 @@ function apply($nodes: Nodes, edit: Edit) {
 		const content = mergeText(value.content, edit.was, edit.t);
 		if (content !== value.content)
 			doActionBundle(
-				{ tag: 'update', id, newValue: { ...value, content, empty: undefined } },
+				{ tag: 'update', id, newValue: { ...value, content, marks: shift(value.marks, value.content, content), empty: undefined } },
 				value.flowId
 			);
 	} else if (edit.k === 'note') {

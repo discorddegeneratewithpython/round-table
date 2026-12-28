@@ -3,6 +3,7 @@ import { type Option, Some, None } from 'ts-results';
 import { focusId, lastFocusIds } from './focus';
 
 import { nodes } from './store';
+import type { Mark } from './marks';
 import { resolvePendingAction } from './nodePendingAction';
 
 let $nodes: Nodes;
@@ -59,6 +60,8 @@ export type Box = {
 	empty?: boolean;
 	crossed?: boolean;
 	bold?: boolean;
+	// Bold or highlight on parts of the text.
+	marks?: Mark[];
 	isExtension?: boolean;
 	prep?: 'extend' | 'read' | 'drop';
 	// A comment pinned to this argument. Never read into a speech.
