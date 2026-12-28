@@ -33,9 +33,11 @@
 		restoreItems,
 		colorFolder,
 		destroyFolders,
+		nextRound,
 		type Library
 	} from '$lib/models/library';
 	import { downloadSelection } from '$lib/models/backup';
+	import TournamentPanel from './TournamentPanel.svelte';
 	import { readVersions, addVersion, type Version } from '$lib/models/versions';
 	import { markOpened, readOpened } from '$lib/models/opened';
 	import { nodes, newNodes, sideDocText } from '$lib/models/store';
@@ -117,6 +119,7 @@
 		$openFolder && $library.folders[$openFolder] && !inTrash($library, $openFolder)
 			? $openFolder
 			: null;
+	$: kind = here ? $library.folders[here]?.kind : undefined;
 	$: query = search.trim().toLowerCase();
 	$: searching = !!query || age !== 'all';
 	$: all = Object.entries($savedNodesDatas).map(([key, data]) => ({
@@ -247,6 +250,16 @@
 		if (key) markOpened(key);
 		enter();
 	}
+	// a round is a folder in the tournament with its first flow already in it
+	function newRound(tournament: string, which: DebateTemplateKey) {
+		if (!saveOpenWork()) return;
+		const name = nextRound($library, tournament);
+		openFolder.set(addFolder(name, tournament, 'round'));
+		here = $openFolder;
+		create(which);
+		const key = openKey();
+		if (key) renameFlow(key, `${$library.folders[tournament].name}, ${name}`);
+	}
 	function duplicate(key: string, name: string) {
 		const copy = copySaved(key);
 		if (!copy) return;
@@ -359,6 +372,8 @@
 		const name = typed.trim().slice(0, 80);
 		if (naming === 'new') {
 			if (name) addFolder(name, here);
+		} else if (naming === 'new-tournament') {
+			if (name) go(addFolder(name, here, 'tournament'));
 		} else if ($library.folders[naming]) {
 			if (name) renameFolder(naming, name);
 		} else renameFlow(naming, name);
@@ -494,7 +509,13 @@
 	<header>
 		<h1>saved flows</h1>
 		<div class="actions make">
-			<button type="button" class="new" on:click={() => create('primary')}>+ New flow</button>
+			{#if view === 'mine' && kind === 'tournament' && here}
+				<button type="button" class="new" on:click={() => here && newRound(here, 'primary')}
+					>+ New round</button
+				>
+			{:else}
+				<button type="button" class="new" on:click={() => create('primary')}>+ New flow</button>
+			{/if}
 			<button
 				type="button"
 				on:click={() => {
@@ -502,6 +523,15 @@
 					startNaming('new', '');
 				}}>+ Folder</button
 			>
+			{#if !kind}
+				<button
+					type="button"
+					on:click={() => {
+						show('mine');
+						startNaming('new-tournament', '');
+					}}>+ Tournament</button
+				>
+			{/if}
 			<button type="button" on:click={upload}>Upload</button>
 			<button type="button" class="tutorial" on:click={tutorial}>Tutorial</button>
 		</div>
@@ -644,9 +674,10 @@
 	{/if}
 
 	<div class="view" class:list={layout === 'list'}>
-		{#if naming === 'new'}
+		{#if naming === 'new' || naming === 'new-tournament'}
+			{@const what = naming === 'new' ? 'Folder name' : 'Tournament name'}
 			<form class="card" on:submit|preventDefault={saveName}>
-				<input aria-label="Folder name" placeholder="Folder name" bind:value={typed} use:focus />
+				<input aria-label={what} placeholder={what} bind:value={typed} use:focus />
 				<button type="submit">Create</button><button type="button" on:click={() => (naming = '')}
 					>Cancel</button
 				>
@@ -695,9 +726,10 @@
 								style={folder.color ? `color: ${folder.color}` : ''}
 								><path fill="currentColor" d="M3 5h6l2 2h10v12H3z" /></svg
 							>
-							<strong>{folder.name}</strong>{#if $library.stars[id]}<span
-									class="star"
-									aria-label="Starred">★</span
+							<strong>{folder.name}</strong>{#if folder.kind === 'tournament'}<span class="kind"
+									>Tournament</span
+								>{/if}{#if folder.docs?.some((d) => d.tag === 'rfd')}<span class="kind">RFD</span
+								>{/if}{#if $library.stars[id]}<span class="star" aria-label="Starred">★</span
 								>{/if}<small>{count($library, id, all)} inside</small>
 						</button>
 						<button
@@ -767,13 +799,13 @@
 										/>{/each}
 								</div>
 								<button type="button" on:click={() => download([id])}>Download folder</button>
-								<button
-									type="button"
-									on:click={() => {
-										removeFolder(id);
-										menu = '';
-									}}>Remove folder, keep flows</button
-								>
+								{#if !folder.kind}<button
+										type="button"
+										on:click={() => {
+											removeFolder(id);
+											menu = '';
+										}}>Remove folder, keep flows</button
+									>{/if}
 								<button type="button" class="danger" on:click={() => trash([id])}
 									>Move to trash</button
 								>
@@ -968,7 +1000,10 @@
 				{/if}
 			</div>
 		{/each}
-		{#if !folders.length && !listed.length && naming !== 'new'}
+		{#if view === 'mine' && here && kind && !searching}
+			<TournamentPanel folder={here} />
+		{/if}
+		{#if !folders.length && !listed.length && !naming}
 			<p class="empty">
 				{searching
 					? 'Nothing matches that.'
@@ -978,6 +1013,8 @@
 					? 'No flows yet.'
 					: view === 'starred'
 					? 'Nothing starred yet. Use ⋯ on a flow or folder.'
+					: kind === 'tournament'
+					? 'No rounds yet. Tap + New round when pairings drop.'
 					: 'This folder is empty.'}
 			</p>
 		{/if}
@@ -1004,6 +1041,14 @@
 </div>
 
 <style>
+	.kind {
+		font-size: 0.7rem;
+		padding: 1px 6px;
+		margin-left: 6px;
+		border-radius: 6px;
+		border: 1px solid var(--table-text);
+		color: var(--table-text);
+	}
 	.library {
 		position: relative;
 		display: flex;
@@ -1538,6 +1583,15 @@
 		.bulk select {
 			width: 100%;
 			height: 44px;
+		}
+		/* the folder path reads as one line */
+		header > nav {
+			display: flex;
+			gap: 2px;
+		}
+		header > nav button {
+			width: auto;
+			min-height: 36px;
 		}
 	}
 	/* laptops: a floating menu by the mouse, cards that answer it, and a two-row toolbar */
