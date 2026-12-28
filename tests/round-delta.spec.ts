@@ -132,7 +132,8 @@ test('only changes travel, and an app that sends whole flows still pairs up', as
 			console.log(who, action, 'up', sum(who, action, 'up'), 'down', sum(who, action, 'down'));
 	const sizes = (who: string, action: string) =>
 		log.filter((l) => l.who === who && l.action === action);
-	expect(sizes('Alex', 'patch').length).toBeGreaterThanOrEqual(3);
+	// with the line open the screens catch up before every save has gone, so count loosely
+	expect(sizes('Alex', 'patch').length).toBeGreaterThanOrEqual(2);
 	expect(sizes('Kim', 'patch').length).toBe(0);
 	expect(errors).toEqual([]);
 });
@@ -368,4 +369,197 @@ test('part of a card can be highlighted and bolded, and the marks follow edits',
 	await page.reload();
 	await expect(marked('h')).toHaveText(['magnitude']);
 	expect(errors).toEqual([]);
+});
+
+test('partners see each other type live, and fall back when the line is blocked', async ({
+	browser
+}) => {
+	test.skip(!process.env.VITE_ENGINE, 'needs the app built with VITE_ENGINE=1');
+	test.setTimeout(90_000);
+	const shots = process.env.SHOTS;
+	const phone = {
+		viewport: { width: 390, height: 664 },
+		deviceScaleFactor: 2,
+		isMobile: true,
+		hasTouch: true,
+		colorScheme: 'dark' as const
+	};
+	const errors: string[] = [];
+	const seat = async (options = {}) => {
+		const page = await (await browser.newContext(options)).newPage();
+		page.on('pageerror', (e) => errors.push(e.message));
+		await page.goto(BASE + '/app');
+		await page.getByRole('button', { name: 'aff', exact: true }).click();
+		await page.locator('.flow textarea').first().click();
+		return page;
+	};
+	// going offline leaves an open socket running here, so the line gets its own switch
+	let dead = false;
+	const line = async (page: Awaited<ReturnType<typeof seat>>) =>
+		page.routeWebSocket(/api\/round\/live/, (ws) => {
+			const server = ws.connectToServer();
+			ws.onMessage((m) => !dead && server.send(m));
+			server.onMessage((m) => !dead && ws.send(m));
+		});
+	const [alex, sam] = [await seat(), await seat(phone)];
+	await line(sam);
+	await alex.locator('textarea:focus').fill('Alex case');
+	await sam.locator('textarea:focus').fill('Sam case');
+	const desk = async (page: typeof alex, name: string) => {
+		await page.getByRole('button', { name: 'Round Table' }).click();
+		await page.getByLabel('Display name').fill(name);
+	};
+	await desk(alex, 'Alex');
+	await alex.getByRole('button', { name: 'Create round' }).click();
+	const code = await alex.locator('dialog code').nth(0).innerText();
+	const team = await alex.locator('dialog code').nth(1).innerText();
+	await alex.getByRole('button', { name: 'Close', exact: true }).click();
+	const join = async (page: typeof alex, name: string) => {
+		await desk(page, name);
+		await page.getByLabel('Round code', { exact: true }).fill(code);
+		await page.getByLabel('Partner code').fill(team);
+		await page.getByRole('button', { name: 'Join round' }).click();
+		await page.getByRole('button', { name: 'Close', exact: true }).click();
+	};
+	await join(sam, 'Sam');
+	const watch = (page: typeof alex, who: string) =>
+		page
+			.getByRole('group', { name: 'Whose flow' })
+			.getByRole('button', { name: who })
+			.click({ timeout: 10000 });
+	await watch(sam, 'Alex');
+	const theirs = sam.locator('.partner-board textarea');
+	await expect(theirs.first()).toHaveValue('Alex case');
+
+	// each letter lands well before the 1.5 second check could have carried it
+	const mine = alex.locator('.flow textarea').first();
+	await mine.click();
+	await mine.press('End');
+	const lags: number[] = [];
+	let text = 'Alex case';
+	for (const letter of ' is live now') {
+		text += letter;
+		const from = Date.now();
+		await alex.keyboard.type(letter);
+		await expect(theirs.first()).toHaveValue(text, { timeout: 2000 });
+		lags.push(Date.now() - from);
+		await alex.waitForTimeout(90);
+	}
+	console.log('live letter lag ms', lags.join(' '));
+	expect(Math.max(...lags)).toBeLessThan(700);
+	await expect(sam.locator('.partner-board [data-box]').first()).toBeVisible();
+	if (shots) await sam.screenshot({ path: `${shots}/live-watching.png` });
+
+	// a new card and its words
+	let from = Date.now();
+	await alex.keyboard.press('Shift+Enter');
+	await alex.keyboard.type('new reply');
+	await expect(theirs).toHaveCount(2, { timeout: 3000 });
+	await expect(theirs.nth(1)).toHaveValue('new reply', { timeout: 3000 });
+	console.log('new card ms', Date.now() - from);
+
+	// someone who joins mid round gets everything, then goes live too
+	const kim = await seat();
+	await join(kim, 'Kim');
+	await watch(kim, 'Alex');
+	const kims = kim.locator('.partner-board textarea');
+	await expect(kims.nth(1)).toHaveValue('new reply');
+	await alex.keyboard.type(' for both');
+	await expect(kims.nth(1)).toHaveValue('new reply for both', { timeout: 1500 });
+	await expect(theirs.nth(1)).toHaveValue('new reply for both', { timeout: 1500 });
+
+	// both type in one card
+	// cards wrap, where Home and End only mean the line, so place both cursors by hand
+	const caret = (card: typeof mine, end: boolean) =>
+		card.evaluate((el: HTMLTextAreaElement, end) => {
+			el.focus();
+			el.setSelectionRange(end ? el.value.length : 0, end ? el.value.length : 0);
+		}, end);
+	await caret(theirs.first(), true);
+	await caret(mine, false);
+	await Promise.all([
+		alex.keyboard.type('AFF: ', { delay: 120 }),
+		sam.keyboard.type(' says Sam.', { delay: 90 })
+	]);
+	await sam.locator('body').click({ position: { x: 3, y: 3 } });
+	await mine.blur();
+	await expect(mine).toHaveValue('AFF: Alex case is live now says Sam.', { timeout: 15000 });
+	await expect(theirs.first()).toHaveValue('AFF: Alex case is live now says Sam.', {
+		timeout: 10000
+	});
+	await expect(kims.first()).toHaveValue('AFF: Alex case is live now says Sam.', {
+		timeout: 10000
+	});
+
+	// undo reaches them, and so does taking a card away
+	const second = alex.locator('.flow textarea').nth(1);
+	await second.click();
+	await second.fill('');
+	await alex.keyboard.press('Backspace');
+	await expect(theirs).toHaveCount(1, { timeout: 3000 });
+	await expect(kims).toHaveCount(1, { timeout: 3000 });
+
+	// a dead spot: nothing is lost, and it catches up when the signal is back
+	await sam.context().setOffline(true);
+	dead = true;
+	await caret(mine, true);
+	await alex.keyboard.type(' offline words');
+	await sam.waitForTimeout(2500);
+	await expect(theirs.first()).not.toHaveValue(/offline words/);
+	await sam.context().setOffline(false);
+	await expect(theirs.first()).toHaveValue(/offline words$/, { timeout: 20000 });
+	// and the line comes back by itself
+	dead = false;
+	await sam.waitForTimeout(16_000);
+	await mine.click();
+	await caret(mine, true);
+	const again = Date.now();
+	await alex.keyboard.type('!');
+	await expect(theirs.first()).toHaveValue(/offline words!$/, { timeout: 2000 });
+	console.log('after the dead spot, lag ms', Date.now() - again);
+
+	// wifi that blocks the open line: the ordinary checks still carry it
+	const blocked = await (await browser.newContext()).newPage();
+	await blocked.addInitScript(() => {
+		window.WebSocket = class {
+			constructor() {
+				throw new Error('blocked');
+			}
+		} as unknown as typeof WebSocket;
+	});
+	await blocked.goto(BASE + '/app');
+	await join(blocked, 'Lee');
+	await watch(blocked, 'Alex');
+	await alex.keyboard.type(' for lee');
+	await expect(blocked.locator('.partner-board textarea').first()).toHaveValue(/for lee$/, {
+		timeout: 8000
+	});
+	if (shots) await sam.screenshot({ path: `${shots}/live-after.png` });
+	expect(errors).toEqual([]);
+});
+
+test('the open line refuses strangers and opponents', async ({ page, request }) => {
+	const make = await request.post(BASE + '/api/round', { data: { action: 'create', name: 'A' } });
+	const room = await make.json();
+	const join = await request.post(BASE + '/api/round', {
+		data: { action: 'join', name: 'Them', code: room.code }
+	});
+	const opponent = await join.json();
+	await page.goto(BASE + '/app');
+	const closed = (token: string) =>
+		page.evaluate(
+			([code, token]) =>
+				new Promise((done) => {
+					const ws = new WebSocket(`ws://${location.host}/api/round/live?code=${code}`);
+					ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', token }));
+					ws.onmessage = (e) => done(JSON.parse(e.data).t);
+					ws.onclose = (e) => done(e.code);
+				}),
+			[room.code, token]
+		);
+	expect(await closed(room.token)).toBe('ready');
+	expect(await closed(opponent.token)).toBe(4001);
+	expect(await closed('guess')).toBe(4001);
+	const elsewhere = await request.get(`${BASE}/api/round/live?code=${room.code}`);
+	expect(elsewhere.status()).toBe(400);
 });
