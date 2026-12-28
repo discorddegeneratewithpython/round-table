@@ -10,6 +10,8 @@
 		downloadEverything,
 		stopBackup
 	} from '$lib/models/backup';
+	import CloudBackup from './CloudBackup.svelte';
+	import { engine } from '$lib/beta/engine';
 	const folders = canPickFolder();
 
 	export let closePopup: () => void;
@@ -21,6 +23,7 @@
 </script>
 
 <div class="top">
+	{#if engine}<CloudBackup />{/if}
 	<section class="download">
 		<Button
 			icon="download"
@@ -99,11 +102,19 @@
 <style>
 	.top {
 		width: min(calc(100vw - var(--padding) * 2), 500px);
-		height: min(calc(100vh - var(--padding) * 2), min-content);
+		/* taller than the screen scrolls inside, so the top is never out of reach */
+		max-height: calc(100vh - var(--padding) * 6);
+		max-height: calc(100dvh - var(--padding) * 6);
 		box-sizing: border-box;
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		overflow: auto;
+	}
+	/* two columns don't fit a phone */
+	@media (max-width: 500px) {
+		.top {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 	ul {
 		line-height: 1.6em;
