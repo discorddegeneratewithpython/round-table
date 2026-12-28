@@ -55,7 +55,7 @@ I'd rather you hear this from me than find out mid round.
 - Rounds disappear after 4 hours. Save your flow if you want to keep it.
 - Anyone with a code can get in, so don't post them places.
 - A PDF or Word file you drop downloads as the real thing, comments and author name included, so check what's in it. Speeches top out around 200,000 characters, files at 10 MB each and 25 MB a round. Scans don't work.
-- Your flows live on your device. Clear your browser data and they're gone.
+- Your flows live on your device. Clear your browser data and they're gone, unless you've turned on cloud backup (in the beta for now). Backups are locked on your device before they're sent, so the server can't read them. Lose your recovery key and every device, and nobody can get it back. A backup nobody uses for a year is deleted.
 - There's some AI stuff in the code. It's turned off.
 
 ## want your own table?

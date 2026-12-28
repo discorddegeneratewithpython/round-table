@@ -2,6 +2,12 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: cloud backup (beta)
+
+- Turn it on from the file button on [the beta](https://roundtabledebate.com/beta/app). No account, just a recovery key
+- Your flows are locked on your device before they leave. Add a phone or laptop with the key or its QR code
+- If two devices change the same flow, you keep both
+
 ## December 28, 2026: undo fix
 
 - Fixed an old error that could hit after undoing everything and then pressing more keys, on both the main site and the beta

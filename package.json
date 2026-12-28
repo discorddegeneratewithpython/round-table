@@ -47,6 +47,7 @@
 		"jszip": "^3.10.1",
 		"mammoth": "^1.13.1",
 		"pdfjs-dist": "^4.10.38",
+		"qrcode-generator": "^2.0.4",
 		"ts-results": "^3.3.0"
 	}
 }
