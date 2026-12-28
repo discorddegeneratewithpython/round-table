@@ -61,6 +61,33 @@ jobs:
           Write-Host ("SHOT:" + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/shot.jpg")) + ":TOHS")
           Stop-Process -Id $app.Id -Force
 
+      - name: Use the app, restart it, then open it with the site blocked (Windows)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        working-directory: desktop/test
+        env:
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222
+        run: |
+          npm install --no-save playwright-core@1
+          $exe = "$env:GITHUB_WORKSPACE/desktop/src-tauri/target/release/round-table.exe"
+          function Step($name) {
+            Write-Host "== $name"
+            $app = Start-Process $exe -PassThru
+            Start-Sleep 25
+            node smoke.mjs $name
+            $code = $LASTEXITCODE
+            # close the window the way a person would, so storage is flushed
+            $app.Refresh(); $null = $app.CloseMainWindow()
+            if (-not $app.WaitForExit(15000)) { Write-Host "did not close on its own"; Stop-Process -Id $app.Id -Force }
+            Start-Sleep 5
+            if ($code -ne 0) { exit $code }
+          }
+          Step write
+          Step read
+          Add-Content C:\Windows\System32\drivers\etc\hosts "`n127.0.0.1 roundtabledebate.com`n::1 roundtabledebate.com"
+          ipconfig /flushdns | Out-Null
+          Step offline
+
       - name: Start the app and check it stays up (Mac)
         if: matrix.name == 'mac'
         working-directory: desktop/src-tauri/target/universal-apple-darwin/release
@@ -70,6 +97,15 @@ jobs:
           sleep 20
           kill -0 $pid
           screencapture -x -t jpg /tmp/shot.jpg && sips -Z 640 /tmp/shot.jpg >/dev/null && echo "SHOT:$(base64 -i /tmp/shot.jpg | tr -d '\n'):TOHS" || echo "no screenshot"
+          kill $pid
+          sleep 3
+          echo "== now with the site blocked"
+          printf '127.0.0.1 roundtabledebate.com\n::1 roundtabledebate.com\n' | sudo tee -a /etc/hosts >/dev/null
+          sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
+          ./round-table & pid=$!
+          sleep 20
+          kill -0 $pid
+          screencapture -x -t jpg /tmp/off.jpg && sips -Z 640 /tmp/off.jpg >/dev/null && echo "OFFSHOT:$(base64 -i /tmp/off.jpg | tr -d '\n'):TOHS"
           kill $pid
 
       - uses: actions/upload-artifact@v4
@@ -92,9 +128,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag=desktop-v1.0.0
+          tag=v1.6.0
           state=$(gh release view $tag --json isDraft --jq .isDraft 2>/dev/null || echo none)
           if [ "$state" = false ]; then echo "$tag is already published, leaving it alone"; exit 0; fi
           if [ "$state" = true ]; then gh release delete $tag --yes; fi
-          gh release create $tag out/* --draft --target "$GITHUB_SHA" --title "Desktop app 1.0" \
+          gh release create $tag out/* --draft --target "$GITHUB_SHA" --title "1.6 New Frontiers" \
             --notes "Round Table for Windows and Mac. It loads roundtabledebate.com in its own window, so updates show up on their own."
