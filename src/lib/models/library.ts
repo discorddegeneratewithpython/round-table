@@ -2,7 +2,17 @@
 // autosave never has to know where a flow is filed.
 import { get, writable } from 'svelte/store';
 
-export type Folder = { name: string; parent: string | null; color?: string; trashed?: number };
+export type DocTag = 'rfd' | 'opponent' | 'judge' | 'research';
+export type Doc = { id: string; tag: DocTag; name: string; text: string; added: number };
+export type Folder = {
+	name: string;
+	parent: string | null;
+	color?: string;
+	trashed?: number;
+	// a tournament holds rounds and its own paperwork; plain folders have neither
+	kind?: 'tournament' | 'round';
+	docs?: Doc[];
+};
 export type Library = {
 	folders: Record<string, Folder>;
 	place: Record<string, string>;
@@ -56,23 +66,50 @@ export const library = writable<Library>(
 // the folder on screen, where new and uploaded flows land
 export const openFolder = writable<string | null>(null);
 
+// false when the browser is too full to keep the change
 function change(edit: (l: Library) => void) {
 	// another tab may have filed something since we last looked
 	const next = readLibrary();
 	edit(next);
+	let kept = true;
 	try {
 		localStorage.setItem(KEY, JSON.stringify(next));
 	} catch {
 		// a full browser: the flows are safe, only the filing is lost
+		kept = false;
 	}
 	library.set(next);
+	return kept;
 }
 
-export function addFolder(name: string, parent: string | null) {
+export function addFolder(name: string, parent: string | null, kind?: Folder['kind']) {
 	const id = crypto.randomUUID();
-	change((l) => (l.folders[id] = { name, parent }));
+	change((l) => (l.folders[id] = { name, parent, ...(kind && { kind }) }));
 	return id;
 }
+
+// "Round 3" after Round 2, even if Round 1 was thrown out
+export function nextRound(l: Library, tournament: string) {
+	const taken = Object.values(l.folders)
+		.filter((f) => f.parent === tournament && f.kind === 'round')
+		.map((f) => Number(f.name.match(/\d+/)?.[0]) || 0);
+	return `Round ${Math.max(0, ...taken) + 1}`;
+}
+
+export function addDoc(folder: string, doc: Omit<Doc, 'id' | 'added'>) {
+	const added = { ...doc, id: crypto.randomUUID(), added: Date.now() };
+	const before = readLibrary().folders[folder]?.docs ?? [];
+	const kept = change((l) => l.folders[folder] && (l.folders[folder].docs = [...before, added]));
+	// do not show something that was never written
+	if (!kept) refreshLibrary();
+	return kept;
+}
+
+export const removeDoc = (folder: string, id: string) =>
+	change((l) => {
+		const docs = l.folders[folder]?.docs;
+		if (docs) l.folders[folder].docs = docs.filter((d) => d.id !== id);
+	});
 
 export const renameFolder = (id: string, name: string) =>
 	change((l) => l.folders[id] && (l.folders[id].name = name));
