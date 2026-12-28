@@ -1,63 +1,158 @@
 <script lang="ts">
-	import RoundTable from '$lib/components/scenes/RoundTable.svelte';
+	import { onMount } from 'svelte';
+	import Benefit from '$lib/components/Benefit.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import RoundTable from '$lib/components/scenes/RoundTable.svelte';
+	import ListScene from '$lib/components/scenes/ListScene.svelte';
+	import SpacingScene from '$lib/components/scenes/SpacingScene.svelte';
+	import TabScene from '$lib/components/scenes/TabScene.svelte';
+	import ConvertScene from '$lib/components/scenes/ConvertScene.svelte';
+	import KeyboardScene from '$lib/components/scenes/KeyboardScene.svelte';
+	import SettingsScene from '$lib/components/scenes/SettingsScene.svelte';
+	import SharingScene from '$lib/components/scenes/SharingScene.svelte';
+	import DriveScene from '$lib/components/scenes/DriveScene.svelte';
+	import BuilderScene from '$lib/components/scenes/BuilderScene.svelte';
+	import DropScene from '$lib/components/scenes/DropScene.svelte';
+	import OfflineScene from '$lib/components/scenes/OfflineScene.svelte';
+
+	// nothing under the first screen shows until you scroll, even where a phone's
+	// see-through toolbar leaves room for it to peek
+	function reveal(node: HTMLElement) {
+		const stop = () => removeEventListener('scroll', check, true);
+		function check() {
+			const top = document.querySelector('header')?.getBoundingClientRect().top ?? 0;
+			if (top > -24 || node.getBoundingClientRect().top > innerHeight * 0.92) return;
+			node.classList.remove('waiting');
+			stop();
+		}
+		node.classList.add('waiting');
+		addEventListener('scroll', check, { capture: true, passive: true });
+		requestAnimationFrame(check);
+		return { destroy: stop };
+	}
+
+	// iPhone Safari draws the page under its see-through toolbar, past the "screen height",
+	// so no height rule can keep the next part out of sight. Instead nothing under the first
+	// screen is painted until you have actually scrolled.
+	let atTop = true;
+	let first: HTMLElement;
+	onMount(() => {
+		const check = () => (atTop = first.getBoundingClientRect().top > -8);
+		addEventListener('scroll', check, { capture: true, passive: true });
+		check();
+		return () => removeEventListener('scroll', check, true);
+	});
 
 	let hover = false;
 	let hoverBottom = false;
 
-	// each part fades up the first time it scrolls into view
-	function reveal(node: HTMLElement) {
-		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		node.classList.add('waiting');
-		const watch = new IntersectionObserver(
-			([seen]) => {
-				if (!seen.isIntersecting) return;
-				node.classList.remove('waiting');
-				watch.disconnect();
-			},
-			{ rootMargin: '0px 0px -12% 0px' }
-		);
-		watch.observe(node);
-		return { destroy: () => watch.disconnect() };
-	}
-
-	const github = 'https://github.com/discorddegeneratewithpython/round-table';
+	const core = {
+		title: 'Core',
+		spotlight: true,
+		tag: 'new, in beta',
+		detail:
+			"our new engine. it keeps up while they spread, and an 800 argument monster of a flow opened in under a second when we tried it, about twice as quick as the main app. still in beta, so maybe don't debut it in finals.",
+		component: ListScene,
+		props: { rows: ['800 arguments', 'open already', 'keep typing', 'no waiting'] },
+		link: { href: '/beta/app', text: 'Try the Core beta' }
+	};
 
 	const groups = [
 		{
+			title: 'while you flow',
+			features: [
+				{
+					title: 'Super Spacing',
+					detail:
+						"stop guessing how many responses they'll make. arguments move out of the way on their own.",
+					component: SpacingScene
+				},
+				{
+					title: 'Minimal Mousing',
+					detail: 'arrow keys and shortcuts do the work. leave your mouse alone.',
+					component: KeyboardScene
+				},
+				{
+					title: 'Optimal Organization',
+					detail: 'color-coded tabs you can rename and shuffle. PF, LD, policy, congress and worlds.',
+					component: TabScene
+				}
+			]
+		},
+		{
 			title: 'during the round',
-			items: [
-				['Speech drop', 'For every "wait, can you send me that?" Share a round code, drop a PDF or Word file.'],
-				['Partner flow', "Peek at your partner's flow (and fix it) while they're still writing. Opponents can't."],
-				['Speech builder', 'Your flow and your blocks, stacked into a speech you can read, with a read time.'],
-				['Notes and prep marks', 'Little reminders to yourself that never get read out loud.'],
-				['Timers', 'Speech and prep clocks that keep running when you close them, with an optional beep.'],
-				['Lock in', "One tap and everything you don't need is gone."]
+			features: [
+				{
+					title: 'Speech Drop',
+					detail:
+						'for every "wait, can you send me that?" share the round code, drop a PDF or Word file, and the whole room has the real thing.',
+					component: DropScene
+				},
+				{
+					title: 'Partner Flow and Sharing',
+					detail:
+						"give your partner the partner code and peek at their flow (and fix it) while they're still writing. opponents can't.",
+					component: SharingScene
+				},
+				{
+					title: 'Speech Builder',
+					detail:
+						'tick the cards in your block file and get one speech in the order of your flow, with a read time. no AI, just your own words.',
+					component: BuilderScene
+				},
+				{
+					title: 'The Little Things',
+					detail:
+						'notes on arguments that never get read out loud, speech and prep timers, and lock in for when you want everything else gone.',
+					component: ListScene,
+					props: { rows: ['prep 2:41', 'note to self', 'lock in', 'presentation mode'] }
+				}
 			]
 		},
 		{
 			title: 'after the round',
-			items: [
-				['Tournament workspaces', 'Your whole tournament in one spot, so your RFDs stop living in your camera roll.'],
-				['Your drive', 'Folders, search, trash and older versions for every flow.'],
-				['Yours to keep', 'Download a flow as Excel or JSON, or back up everything at once.']
+			features: [
+				{
+					title: 'Tournament Workspaces',
+					detail:
+						'your whole tournament in one spot: rounds, flows, files and RFDs, so your ballots stop living in your camera roll.',
+					component: ListScene,
+					props: { rows: ['Winter Invitational', 'Round 1 flow', 'the RFD', 'judge notes'] }
+				},
+				{
+					title: 'Flow Drive',
+					detail:
+						"folders, search, sort, trash and older versions. tap a flow and you're back at the table.",
+					component: DriveScene
+				},
+				{
+					title: 'Fabulous Files',
+					detail: 'take your flow with you as an Excel file, or as a JSON file you can open again later.',
+					component: ConvertScene
+				}
 			]
 		},
 		{
 			title: 'wherever you are',
-			items: [
-				['Five formats', 'PF, LD, Policy, Congress and Worlds, so bring whoever.'],
-				['Phone and laptop', 'Arrow keys and shortcuts on a laptop. Add it to your home screen on a phone.'],
-				['Offline', 'For when the school wifi gives up. Rounds and sharing still need a connection.'],
-				['Desktop apps', 'Windows and Mac, if you like it in its own window.'],
-				['Make it yours', "Colors, fonts and spacing. It's purple. I don't know why you'd change that."]
+			features: [
+				{
+					title: 'No Signal, No Problem',
+					detail:
+						'for when the school wifi gives up: flowing, timers and your saved flows keep working, and there are Windows and Mac apps. rounds still need a connection.',
+					component: OfflineScene
+				},
+				{
+					title: 'Precise Personalization',
+					detail: "colors, fonts, spacing. it's purple. i don't know why you'd change that.",
+					component: SettingsScene
+				}
 			]
 		}
 	];
 </script>
 
-<main>
-	<header>
+<main class:atTop>
+	<header bind:this={first}>
 		<div class="art" aria-hidden="true">
 			<RoundTable {hover} size="var(--table)" />
 		</div>
@@ -72,66 +167,18 @@
 			on:focus={() => (hover = true)}
 			on:blur={() => (hover = false)}>Try it</a
 		>
-		<a href="#more" class="more" aria-label="Scroll for more"><Icon name="arrowDown" size="2rem" /></a>
+		<a href="#features" class="more" aria-label="Scroll for more"><Icon name="arrowDown" size="2rem" /></a>
 	</header>
 
-	<div class="intro" id="more" use:reveal>
-		<p class="hello">hey, this is Round Table</p>
-		<p class="lead">
-			Flow the round, send speeches, work with your partner and keep your whole tournament in one
-			place. It's free. No account, no sign up.
-		</p>
-	</div>
-
-	<img
-		use:reveal
-		class="shot"
-		src="/landing/flow.webp"
-		width="1391"
-		height="826"
-		alt="A round being flowed in Round Table: affirmative arguments in purple, responses in orange"
-	/>
-
-	<section class="core" aria-labelledby="core" use:reveal>
-		<p class="tag">new · in beta</p>
-		<h2 id="core">Core</h2>
-		<p class="lead">The new efficient engine. Big flows stay quick.</p>
-		<ul>
-			<li><b>Only what changed</b> Type in one card and only that card redraws.</li>
-			<li><b>Only what you see</b> Cards far off screen wait until you scroll to them.</li>
-			<li><b>About twice as fast</b> That's how quickly an 800 argument test flow opened.</li>
-		</ul>
-		<a href="/beta/app" class="button light" data-sveltekit-reload>Try the Core beta</a>
-		<p class="fine">Still being tested, so keep real rounds on the main app.</p>
-	</section>
-
-	<div id="features">
+	<div class="benefits" id="features">
+		<Benefit {...core} />
 		{#each groups as group}
-			<section aria-label={group.title} use:reveal>
-				<h2>{group.title}</h2>
-				<ul class="cards">
-					{#each group.items as [title, detail]}
-						<li>
-							<h3>{title}</h3>
-							<p>{detail}</p>
-						</li>
-					{/each}
-				</ul>
-			</section>
+			<h2 use:reveal>{group.title}</h2>
+			{#each group.features as feature}
+				<Benefit {...feature} />
+			{/each}
 		{/each}
 	</div>
-
-	<section class="phones" use:reveal>
-		<h2>yes, it works on your phone</h2>
-		<img
-			class="shot"
-			src="/landing/phones.webp"
-			width="1435"
-			height="801"
-			loading="lazy"
-			alt="Round Table on three phones: a flow, a tournament round and the table"
-		/>
-	</section>
 
 	<a
 		href="./app"
@@ -149,11 +196,11 @@
 	</a>
 
 	<footer>
-		<a href={github} target="_blank">Source code on GitHub</a>
+		<a href="https://github.com/discorddegeneratewithpython/round-table" target="_blank"
+			>Source code on GitHub</a
+		>
 		<span>·</span>
 		<a href="https://github.com/Ashwagandhae/debate-flow" target="_blank">Built on Flower</a>
-		<span>·</span>
-		<span>GPL-3.0</span>
 	</footer>
 </main>
 
@@ -216,14 +263,6 @@
 	footer a:hover {
 		color: var(--purple-text);
 	}
-	main > :global(*),
-	#features > :global(*) {
-		transition: opacity 0.6s ease, transform 0.6s ease;
-	}
-	main :global(.waiting) {
-		opacity: 0;
-		transform: translateY(40px);
-	}
 	.button {
 		display: inline-block;
 		background: var(--purple);
@@ -267,20 +306,6 @@
 		color: var(--text-weak);
 		padding: 0.5rem;
 	}
-	.intro {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 0.75rem;
-		text-align: center;
-		scroll-margin-top: 4rem;
-		padding-top: 4rem;
-	}
-	.hello,
-	.tag {
-		color: var(--purple-text);
-		font-weight: var(--font-weight-bold);
-	}
 	h1 {
 		font-weight: var(--font-weight-bold);
 		font-size: clamp(2.6rem, 7vw, 4.6rem);
@@ -291,106 +316,52 @@
 		font-style: normal;
 		color: var(--purple-text);
 	}
-	.lead {
-		font-size: 1.15rem;
-		line-height: 1.8;
-		max-width: 34rem;
-	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.75rem;
-	}
 	.art {
 		position: relative;
 		width: var(--table);
 		height: calc(var(--table) * 1.12);
 	}
-	.shot {
-		display: block;
-		width: 100%;
-		height: auto;
-		border-radius: 16px;
-		box-shadow: 0 24px 60px hsl(266 50% 20% / 0.22);
-	}
-	.core {
+	.benefits {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
 		gap: 1.25rem;
-		padding: 3rem;
-		border-radius: 24px;
-		color: white;
-		background: linear-gradient(135deg, hsl(266, 52%, 42%), hsl(266, 55%, 24%));
-	}
-	.core .tag {
-		color: hsl(266, 90%, 88%);
-		margin-bottom: -1rem;
-	}
-	.core h2 {
-		font-size: clamp(3rem, 9vw, 5rem);
-		letter-spacing: -0.03em;
-		line-height: 1.1;
-	}
-	.core ul {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 0.75rem;
-		width: 100%;
-	}
-	.core li {
-		background: hsl(0 0% 100% / 0.1);
-		border-radius: 14px;
-		padding: 1rem;
-		line-height: 1.6;
-	}
-	.core li b {
-		display: block;
-	}
-	.button.light {
-		background: white;
-		color: hsl(266, 55%, 32%);
-	}
-	.fine {
-		font-size: 0.85rem;
-		opacity: 0.8;
-	}
-	#features {
-		display: flex;
-		flex-direction: column;
-		gap: 2.5rem;
+		width: min(100%, 960px);
+		margin: 0 auto;
 		scroll-margin-top: 1rem;
 	}
-	#features h2,
-	.phones h2 {
-		font-size: 1.6rem;
-		margin-bottom: 1rem;
+	.benefits h2 {
+		margin: 3.5rem 0 0.25rem;
+		text-align: center;
+		font-size: clamp(1.6rem, 5vw, 2.25rem);
+		letter-spacing: -0.02em;
+		font-weight: var(--font-weight-bold);
+		transition: opacity 0.6s ease, transform 0.6s ease;
 	}
-	.cards {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-		gap: 0.75rem;
+	.seat,
+	footer {
+		transition: opacity 0.6s ease, transform 0.6s ease;
 	}
-	.cards li {
-		background: var(--background);
-		border-radius: 14px;
-		border-left: 3px solid var(--purple);
-		padding: 1.1rem 1.25rem;
+	main > :global(:not(header)) {
+		transition: opacity 0.35s ease;
 	}
-	.cards h3 {
-		font-size: 1.05rem;
-		margin-bottom: 0.4rem;
+	main.atTop > :global(:not(header)) {
+		opacity: 0;
+		pointer-events: none;
+		transition: none;
 	}
-	.cards p {
-		line-height: 1.6;
-		color: var(--text-weak);
+	main :global(.waiting) {
+		opacity: 0;
+		transform: translateY(30px);
 	}
 	.seat {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		gap: 1.25rem;
-		padding: 3rem 1rem;
+		width: min(100%, 960px);
+		margin: 0 auto;
+		box-sizing: border-box;
+		padding: 3.5rem 1rem;
 		border-radius: 24px;
 		background: var(--purple-tint);
 	}
@@ -414,17 +385,11 @@
 		color: var(--text-weak);
 	}
 	@media (max-width: 760px) {
-		main {
-			gap: 3rem;
-		}
 		header {
 			margin-bottom: -3rem;
 		}
-		.core {
-			padding: 1.75rem 1.25rem;
-		}
-		.core ul {
-			grid-template-columns: 1fr;
+		main {
+			gap: 3rem;
 		}
 	}
 </style>
