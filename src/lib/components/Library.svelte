@@ -58,7 +58,6 @@
 	let history = '';
 	let versions: Version[] = [];
 	let search = '';
-	let age = 'all';
 	let sort = remembered('librarySort', 'recent');
 	let layout = remembered('libraryLayout', 'grid');
 	$: if (typeof localStorage !== 'undefined') {
@@ -75,7 +74,6 @@
 	let typed = '';
 	let over = '';
 	let selecting = false;
-	let filtering = false;
 	let picked: string[] = [];
 	let done: { text: string; undo: () => void } | null = null;
 	let searchBox: HTMLInputElement;
@@ -110,20 +108,13 @@
 			? ''
 			: (at > 30 ? '…' : '') + text.slice(Math.max(0, at - 30), at + q.length + 40);
 	}
-	const since = (age: string) =>
-		age === 'all'
-			? 0
-			: age === 'today'
-			? new Date().setHours(0, 0, 0, 0)
-			: Date.now() - (age === 'week' ? 7 : 30) * 864e5;
-
 	$: here =
 		$openFolder && $library.folders[$openFolder] && !inTrash($library, $openFolder)
 			? $openFolder
 			: null;
 	$: kind = here ? $library.folders[here]?.kind : undefined;
 	$: query = search.trim().toLowerCase();
-	$: searching = !!query || age !== 'all';
+	$: searching = !!query;
 	$: all = Object.entries($savedNodesDatas).map(([key, data]) => ({
 		key,
 		data,
@@ -140,7 +131,6 @@
 					f.name.toLowerCase().includes(query)
 				);
 			if (f.gone) return false;
-			if (new Date(f.data.modified).getTime() < since(age)) return false;
 			if (query) return `${f.name} ${textOf(f.key, f.data.modified)}`.toLowerCase().includes(query);
 			if (view === 'starred') return !!$library.stars[f.key];
 			return searching || f.at === here;
@@ -159,7 +149,7 @@
 		.filter(([id, f]) => {
 			if (view === 'trash')
 				return !!f.trashed && !inTrash($library, f.parent) && f.name.toLowerCase().includes(query);
-			if (inTrash($library, id) || age !== 'all') return false;
+			if (inTrash($library, id)) return false;
 			if (query) return f.name.toLowerCase().includes(query);
 			return view === 'starred' ? !!$library.stars[id] : f.parent === here;
 		})
@@ -203,6 +193,17 @@
 			? `${Math.round(chars / 1024)} KB`
 			: `${(chars / 1048576).toFixed(1)} MB`;
 
+	$: binned = typeof localStorage === 'undefined' ? 0 : trashed($library, all);
+	const trashed = (l: Library, list: { key: string; at: string | null }[]) =>
+		list.filter((f) => l.trash[f.key] && !inTrash(l, f.at)).length +
+		Object.values(l.folders).filter((f) => f.trashed && !inTrash(l, f.parent)).length;
+	const sorts = { recent: 'Edited', opened: 'Opened', created: 'Newest', name: 'Name' };
+	// "Select" lives in each item's menu, so picking several starts with the one you meant
+	function select(id: string) {
+		menu = details = history = '';
+		selecting = true;
+		picked = [id];
+	}
 	function reset() {
 		menu = naming = details = history = '';
 		picked = [];
@@ -212,13 +213,11 @@
 		view = 'mine';
 		openFolder.set(id);
 		search = '';
-		age = 'all';
 		reset();
 	}
 	function show(which: typeof view) {
 		view = which;
 		search = '';
-		age = 'all';
 		reset();
 	}
 	function enter() {
@@ -509,93 +508,100 @@
 			on:click|stopPropagation={() => (menu = history = details = '')}
 		/>{/if}
 	<header>
-		<h1>saved flows</h1>
-		<div class="actions make">
-			{#if view === 'mine' && kind === 'tournament' && here}
-				<button type="button" class="new" on:click={() => here && newRound(here, 'primary')}
-					>+ New round</button
-				>
-			{:else}
-				<button type="button" class="new" on:click={() => create('primary')}>+ New flow</button>
-			{/if}
-			<button
-				type="button"
-				on:click={() => {
-					show('mine');
-					startNaming('new', '');
-				}}>+ Folder</button
-			>
-			{#if !kind}
-				<button
-					type="button"
-					on:click={() => {
-						show('mine');
-						startNaming('new-tournament', '');
-					}}>+ Tournament</button
-				>
-			{/if}
-			<button type="button" on:click={upload}>Upload</button>
-			<button type="button" class="tutorial" on:click={tutorial}>Tutorial</button>
+		<div class="title">
+			{#if view !== 'mine'}<button type="button" class="back" on:click={() => go(here)}
+					>‹ Flows</button
+				>{/if}
+			<h1>{view === 'mine' ? 'saved flows' : view}</h1>
 		</div>
-		<div class="actions views" role="group" aria-label="View">
-			<button type="button" aria-pressed={view === 'mine'} on:click={() => go(here)}>Flows</button>
-			<button type="button" aria-pressed={view === 'starred'} on:click={() => show('starred')}
-				>★ Starred</button
-			>
-			<button type="button" aria-pressed={view === 'trash'} on:click={() => show('trash')}
-				>Trash</button
-			>
-			<span class="gap" />
-			<button
-				type="button"
-				class="tool"
-				aria-pressed={selecting}
-				on:click={() => {
-					selecting = !selecting;
-					picked = [];
-					menu = '';
-				}}>Select</button
-			>
-			<button
-				type="button"
-				class="tool"
-				aria-label={layout === 'grid' ? 'List view' : 'Grid view'}
-				on:click={() => (layout = layout === 'grid' ? 'list' : 'grid')}
-				>{layout === 'grid' ? 'List' : 'Grid'}<span class="wide"> view</span></button
-			>
-		</div>
+		{#if view === 'mine'}
+			<div class="make">
+				{#if kind === 'tournament' && here}
+					<button type="button" class="new" on:click={() => here && newRound(here, 'primary')}
+						>+ New round</button
+					>
+				{:else}
+					<button type="button" class="new" on:click={() => create('primary')}>+ New flow</button>
+				{/if}
+				<div class="card adder">
+					<button
+						type="button"
+						aria-label="Add a folder, tournament or file"
+						aria-expanded={menu === 'add'}
+						on:click={(e) => {
+							under(e);
+							menu = menu === 'add' ? '' : 'add';
+						}}>Add…</button
+					>
+					{#if menu === 'add'}
+						<div class="menu" use:float>
+							<div class="sheet-head">
+								<strong>Add</strong><button type="button" on:click={() => (menu = '')}>Done</button>
+							</div>
+							<button
+								type="button"
+								on:click={() => {
+									menu = '';
+									startNaming('new', '');
+								}}>New folder</button
+							>
+							{#if !kind}<button
+									type="button"
+									on:click={() => {
+										menu = '';
+										startNaming('new-tournament', '');
+									}}>New tournament</button
+								>{/if}
+							<button
+								type="button"
+								on:click={() => {
+									menu = '';
+									upload();
+								}}>Open a file from this device</button
+							>
+						</div>
+					{/if}
+				</div>
+			</div>
+		{/if}
 		<div class="find">
 			<input
 				type="search"
 				aria-label="Search flows"
-				placeholder="Search names and what's inside"
+				placeholder="Search flows"
 				bind:value={search}
 				bind:this={searchBox}
 			/>
-			<select aria-label="Sort by" bind:value={sort}
-				><option value="recent">Edited</option><option value="opened">Opened</option><option
-					value="created">Newest</option
-				><option value="name">Name</option></select
-			>
+			{#if view === 'trash' && shown.length && !selecting}<button
+					type="button"
+					class="danger empty-trash"
+					on:click={() => destroy(shown)}>Empty trash</button
+				>{/if}
 			{#if view !== 'trash'}<button
 					type="button"
-					class="filter"
-					aria-expanded={filtering}
-					on:click={() => {
-						filtering = !filtering;
-						if (!filtering) age = 'all';
-					}}>Filter</button
+					class="starred"
+					aria-label="Starred only"
+					aria-pressed={view === 'starred'}
+					on:click={() => (view === 'starred' ? go(here) : show('starred'))}>★</button
 				>{/if}
+			{#if view !== 'trash'}
+				<label class="sort">
+					<span aria-hidden="true">⇅ {sorts[sort] ?? 'Edited'}</span>
+					<select aria-label="Sort by" bind:value={sort}>
+						{#each Object.entries(sorts) as [value, text]}<option {value}>{text}</option>{/each}
+					</select>
+				</label>
+			{/if}
+			<!-- a phone shows one column either way, so this is only for wide screens -->
+			<button
+				type="button"
+				class="layout"
+				aria-label={layout === 'grid' ? 'List view' : 'Grid view'}
+				title={layout === 'grid' ? 'List view' : 'Grid view'}
+				on:click={() => (layout = layout === 'grid' ? 'list' : 'grid')}
+				>{layout === 'grid' ? '☰' : '▦'}</button
+			>
 		</div>
-		{#if view !== 'trash' && (filtering || age !== 'all')}
-			<div class="find filters">
-				<select aria-label="Edited" bind:value={age}
-					><option value="all">Any time</option><option value="today">Today</option><option
-						value="week">Past week</option
-					><option value="month">Past month</option></select
-				>
-			</div>
-		{/if}
 		{#if view === 'mine' && trail.length}
 			<nav aria-label="Folder path">
 				<button
@@ -618,20 +624,20 @@
 					>
 				{/each}
 			</nav>
-		{:else if view === 'trash' && shown.length}
-			<div class="actions">
-				<button type="button" class="danger" on:click={() => destroy(shown)}>Empty trash</button>
-			</div>
 		{/if}
 	</header>
 
 	{#if selecting}
-		<div class="actions bulk" role="toolbar" aria-label="Selected items">
+		<div class="bulk" role="toolbar" aria-label="Selected items">
+			<button type="button" class="icon" aria-label="Done" title="Done" on:click={reset}
+				><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button
+			>
 			<strong>{chosen.length} selected</strong>
 			<button
 				type="button"
+				class="all"
 				on:click={() => (picked = chosen.length === shown.length ? [] : [...shown])}
-				>{chosen.length === shown.length && shown.length ? 'Clear' : 'Select all'}</button
+				>{chosen.length === shown.length && shown.length ? 'None' : 'All'}</button
 			>
 			{#if view === 'trash'}
 				<button
@@ -642,34 +648,65 @@
 						reset();
 					}}>Restore</button
 				>
-				<button type="button" disabled={!chosen.length} on:click={() => destroy(chosen)}
-					>Delete forever</button
-				>
-			{:else}
-				<select
-					aria-label="Move selected to"
-					disabled={!chosen.length}
-					value="-"
-					on:change={(e) => move(chosen, e.currentTarget.value || null)}
-				>
-					<option value="-" disabled>Move to…</option>
-					<option value="">My flows</option>
-					{#each allFolders.filter((f) => !chosen.some( (id) => isWithin($library, f.id, id) )) as f}<option
-							value={f.id}>{f.path}</option
-						>{/each}
-				</select>
 				<button
 					type="button"
+					class="danger"
+					disabled={!chosen.length}
+					on:click={() => destroy(chosen)}>Delete</button
+				>
+			{:else}
+				<label class="icon" title="Move to" class:off={!chosen.length}>
+					<svg viewBox="0 0 24 24" aria-hidden="true"
+						><path d="M3 6h6l2 2h10v11H3zM9 13.5h6M12.5 11l2.5 2.5-2.5 2.5" /></svg
+					>
+					<select
+						aria-label="Move selected to"
+						disabled={!chosen.length}
+						value="-"
+						on:change={(e) => move(chosen, e.currentTarget.value || null)}
+					>
+						<option value="-" disabled>Move to…</option>
+						<option value="">My flows</option>
+						{#each allFolders.filter((f) => !chosen.some( (id) => isWithin($library, f.id, id) )) as f}<option
+								value={f.id}>{f.path}</option
+							>{/each}
+					</select>
+				</label>
+				<button
+					type="button"
+					class="icon"
+					aria-label="Star"
+					title="Star"
 					disabled={!chosen.length}
 					on:click={() => {
 						starItems(chosen, !chosen.every((id) => $library.stars[id]));
 						reset();
-					}}>Star</button
+					}}
+					><svg viewBox="0 0 24 24" aria-hidden="true"
+						><path d="M12 4l2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7z" /></svg
+					></button
 				>
-				<button type="button" disabled={!chosen.length} on:click={() => download(chosen)}
-					>Download</button
+				<button
+					type="button"
+					class="icon"
+					aria-label="Download"
+					title="Download"
+					disabled={!chosen.length}
+					on:click={() => download(chosen)}
+					><svg viewBox="0 0 24 24" aria-hidden="true"
+						><path d="M12 4v11M7.5 11l4.5 4.500 4.5-4.500M5 20h14" /></svg
+					></button
 				>
-				<button type="button" disabled={!chosen.length} on:click={() => trash(chosen)}>Trash</button
+				<button
+					type="button"
+					class="icon danger"
+					aria-label="Trash"
+					title="Move to trash"
+					disabled={!chosen.length}
+					on:click={() => trash(chosen)}
+					><svg viewBox="0 0 24 24" aria-hidden="true"
+						><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5" /></svg
+					></button
 				>
 			{/if}
 		</div>
@@ -717,8 +754,14 @@
 						<button
 							type="button"
 							class="main"
-							on:click={() =>
-								selecting ? toggle(id) : view === 'trash' ? ((anchor = null), (menu = id)) : go(id)}
+							on:click={(e) =>
+								selecting
+									? toggle(id)
+									: e.metaKey || e.ctrlKey
+									? select(id)
+									: view === 'trash'
+									? ((anchor = null), (menu = id))
+									: go(id)}
 						>
 							<svg
 								viewBox="0 0 24 24"
@@ -766,6 +809,7 @@
 								>
 							{:else}
 								<button type="button" on:click={() => startNaming(id, folder.name)}>Rename</button>
+								<button type="button" on:click={() => select(id)}>Select several…</button>
 								<button
 									type="button"
 									on:click={() => {
@@ -845,9 +889,11 @@
 						<button
 							type="button"
 							class="main"
-							on:click={() =>
+							on:click={(e) =>
 								selecting
 									? toggle(file.key)
+									: e.metaKey || e.ctrlKey
+									? select(file.key)
 									: view === 'trash'
 									? ((anchor = null), (menu = file.key))
 									: open(file.key)}
@@ -931,6 +977,7 @@
 										{#each allFolders as f}<option value={f.id}>{f.path}</option>{/each}
 									</select>
 								</label>
+								<button type="button" on:click={() => select(file.key)}>Select several…</button>
 								<button type="button" on:click={() => duplicate(file.key, file.name)}
 									>Make a copy</button
 								>
@@ -1020,6 +1067,14 @@
 					: 'This folder is empty.'}
 			</p>
 		{/if}
+		<div class="foot">
+			{#if view === 'mine'}
+				<button type="button" on:click={() => show('trash')}
+					>Trash{binned ? ` (${binned})` : ''}</button
+				>
+				<button type="button" on:click={tutorial}>Tutorial</button>
+			{/if}
+		</div>
 		<p class="note">
 			{view === 'trash'
 				? 'Trash keeps things until you delete them for good.'
@@ -1094,6 +1149,10 @@
 		flex: 1;
 		min-width: 0;
 	}
+	.empty-trash {
+		flex: none;
+		color: #ef4444;
+	}
 	.view {
 		flex: 1;
 		overflow-y: auto;
@@ -1121,7 +1180,7 @@
 	button:hover {
 		border-color: var(--table-text);
 	}
-	.actions .new {
+	.make .new {
 		background: var(--brand);
 		color: white;
 		font-weight: 600;
@@ -1204,15 +1263,75 @@
 		border-top: 1px solid var(--background-active);
 		margin-top: 6px;
 	}
-	.actions .gap {
+	.title {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.back {
+		background: none;
+		color: var(--table-text);
+		padding: 4px 2px;
+	}
+	.make {
+		display: flex;
+		gap: 6px;
+	}
+	.make .new {
 		flex: 1;
 	}
-	.views button[aria-pressed='true'] {
+	.adder {
+		border: 0;
+		padding: 0;
+	}
+	.adder > button {
+		height: 100%;
+		padding: 7px 18px;
+	}
+	.starred[aria-pressed='true'] {
+		color: #f59e0b;
+		border-color: #f59e0b;
+	}
+	/* the real picker sits invisibly over its label, so phones open their own */
+	.sort {
+		position: relative;
+		display: flex;
+		align-items: center;
+		padding: 0 12px;
+		font-size: 0.9rem;
+		background: var(--background-indent);
+		border: 1px solid transparent;
+		border-radius: 8px;
+		white-space: nowrap;
+	}
+	.sort:hover,
+	.sort:focus-within {
 		border-color: var(--table-text);
 	}
-	.filters select {
-		flex: 1;
-		min-width: 0;
+	.sort select {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		opacity: 0;
+		cursor: pointer;
+		font-size: 16px;
+	}
+	.foot {
+		grid-column: 1 / -1;
+		display: flex;
+		justify-content: center;
+		gap: 6px;
+		margin-top: 8px;
+	}
+	.foot:empty {
+		display: none;
+	}
+	.foot button {
+		background: none;
+		color: var(--table-text);
+	}
+	.note {
+		grid-column: 1 / -1;
 	}
 	.view.list {
 		grid-template-columns: 1fr;
@@ -1289,12 +1408,67 @@
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
+	/* one slim row, so picking things doesn't cover the things */
 	.bulk {
-		position: sticky;
-		top: 0;
-		z-index: 4;
-		padding: 6px 12px;
-		background: var(--background);
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		padding: 2px 12px 4px;
+	}
+	.bulk strong {
+		flex: 1;
+		min-width: 0;
+		white-space: nowrap;
+		overflow: hidden;
+		font-size: 0.9rem;
+		padding-left: 4px;
+	}
+	.bulk button,
+	.bulk .icon {
+		height: 40px;
+		padding: 0 10px;
+		background: none;
+		white-space: nowrap;
+	}
+	.bulk .icon {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 40px;
+		flex: none;
+		padding: 0;
+		box-sizing: border-box;
+		border: 1px solid transparent;
+		border-radius: 8px;
+		cursor: pointer;
+	}
+	.bulk .icon:hover {
+		border-color: var(--table-text);
+	}
+	.bulk :disabled,
+	.bulk .off {
+		opacity: 0.35;
+	}
+	.bulk .danger {
+		color: #ef4444;
+	}
+	.bulk svg {
+		width: 21px;
+		height: 21px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.bulk select {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		opacity: 0;
+		font-size: 16px;
+		cursor: pointer;
 	}
 	/* the header stays put and only the list scrolls, and only when it doesn't fit */
 	.view {
@@ -1498,97 +1672,29 @@
 			margin: 14px 4px;
 		}
 	}
-	/* phones: every control sits on one four-column grid */
+	/* phones: three rows of big targets: the name, make something, find something */
 	@media (max-width: 700px) {
 		header {
-			display: grid;
-			grid-template-columns: repeat(4, minmax(0, 1fr));
 			gap: 8px;
 		}
-		header > * {
-			grid-column: 1 / -1;
-			order: 8;
-			margin: 0;
-		}
-		header > h1 {
-			grid-column: 1 / 4;
-			order: 1;
-			align-self: center;
-		}
-		.make,
-		.views,
-		header > .find:not(.filters) {
-			display: contents;
-		}
 		header button,
-		header select,
-		header input {
-			width: 100%;
-			min-width: 0;
-			height: 44px;
-			padding: 0 4px;
-			white-space: nowrap;
-			text-align: center;
+		header input,
+		.sort {
+			min-height: 44px;
 		}
-		.make button {
-			grid-column: span 2;
-			order: 3;
+		.title .back {
+			min-height: 36px;
 		}
-		.make .new {
-			grid-column: 1 / -1;
+		.adder .menu button {
+			min-height: 50px;
 		}
-		.views button:first-child {
-			grid-column: span 2;
+		header .starred {
+			width: 44px;
+			flex: none;
+			padding: 0;
 		}
-		.make .tutorial {
-			grid-column: 4;
-			order: 1;
-			height: 36px;
-			background: none;
-			color: var(--table-text);
-		}
-		.views button {
-			order: 4;
-		}
-		.views .gap {
+		.layout {
 			display: none;
-		}
-		.find input[type='search'] {
-			grid-column: 1 / -1;
-			order: 5;
-			text-align: left;
-			padding: 0 12px;
-		}
-		.find select[aria-label='Sort by'] {
-			order: 6;
-			text-align-last: center;
-		}
-		.find .filter {
-			order: 6;
-		}
-		.views .tool {
-			order: 6;
-		}
-		.tool .wide {
-			display: none;
-		}
-		.filters {
-			order: 7;
-		}
-		.filters select {
-			flex: 1;
-		}
-		.bulk {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-		.bulk strong {
-			align-self: center;
-		}
-		.bulk button,
-		.bulk select {
-			width: 100%;
-			height: 44px;
 		}
 		/* the folder path reads as one line */
 		header > nav {
@@ -1720,18 +1826,10 @@
 			align-items: center;
 			column-gap: 16px;
 		}
-		h1 {
+		.title {
 			flex: 1;
-			white-space: nowrap;
-		}
-		.views .gap {
-			display: none;
 		}
 		.find {
-			flex: 1;
-			min-width: 320px;
-		}
-		.filters {
 			flex: 1 0 100%;
 		}
 	}
