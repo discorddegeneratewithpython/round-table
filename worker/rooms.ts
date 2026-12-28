@@ -19,6 +19,7 @@ import {
 	type Creator
 } from '../src/lib/server/rounds';
 import { diff, patched, type Patch } from '../src/lib/models/delta';
+import { merge } from '../src/lib/models/merge';
 
 // Storage values are capped at 2 MB, so original files are kept in pieces.
 const CHUNK = 1_000_000;
@@ -120,6 +121,8 @@ export class RoomObject extends DurableObject {
 			[...waiting].filter(([key]) => key.startsWith(`edit:${id}:`)).map(([, edit]) => edit);
 		return {
 			edits: editsFor(me.id),
+			// Only partners get the team's notes page.
+			...(me.team ? { notes: (await this.ctx.storage.get<string>('notes')) ?? '' } : {}),
 			version: String(meta.version),
 			docs: [...docs.values()]
 				.sort((a, b) => a.order - b.order)
@@ -288,6 +291,20 @@ export class RoomObject extends DurableObject {
 					status: 409
 				};
 			await this.ctx.storage.put(`edit:${to}:${String(meta.version).padStart(9, '0')}`, edit);
+			await this.bump(meta);
+		}
+		return this.state(meta, token, me);
+	}
+
+	async notes(token: string, base: string, text: string): Promise<State | Failure> {
+		const meta = await this.meta();
+		const me = meta && (await this.member(token));
+		if (!meta || !me) return denied();
+		if (!me.team) return { error: 'A partner code is required.', status: 401 };
+		const held = (await this.ctx.storage.get<string>('notes')) ?? '';
+		const next = merge(base, text, held).slice(0, 20_000);
+		if (next !== held) {
+			await this.ctx.storage.put('notes', next);
 			await this.bump(meta);
 		}
 		return this.state(meta, token, me);
