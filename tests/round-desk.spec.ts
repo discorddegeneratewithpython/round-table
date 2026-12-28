@@ -1196,7 +1196,8 @@ test('the flow toolbar fits a phone without scrolling', async ({ browser }) => {
 		await page.goto(BASE + '/app');
 		await page.getByRole('button', { name: 'aff', exact: true }).first().click();
 		const bar = page.locator('.box-control');
-		await expect(bar.locator('button:visible')).toHaveCount(10);
+		// the beta adds a highlighter
+		await expect(bar.locator('button:visible')).toHaveCount(process.env.VITE_ENGINE ? 11 : 10);
 		const right = await bar.evaluate((el) => ({
 			scroll: el.scrollWidth - el.clientWidth,
 			last: Math.max(

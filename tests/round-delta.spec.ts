@@ -304,3 +304,68 @@ test('your own format sets the columns of new flows', async ({ browser }) => {
 	if (shots) await page.screenshot({ path: `${shots}/format-flow.png` });
 	expect(errors).toEqual([]);
 });
+
+test('part of a card can be highlighted and bolded, and the marks follow edits', async ({
+	browser
+}) => {
+	test.skip(!process.env.VITE_ENGINE, 'needs the app built with VITE_ENGINE=1');
+	const shots = process.env.SHOTS;
+	const context = await browser.newContext(
+		shots
+			? {
+					viewport: { width: 390, height: 664 },
+					deviceScaleFactor: 2,
+					isMobile: true,
+					hasTouch: true,
+					colorScheme: 'dark'
+				}
+			: {}
+	);
+	const page = await context.newPage();
+	const errors: string[] = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'aff', exact: true }).click();
+	const card = page.locator('.flow textarea').first();
+	await card.click();
+	await card.fill('nuclear war outweighs on magnitude and timeframe');
+	const pick = (word: string) =>
+		card.evaluate((el: HTMLTextAreaElement, word) => {
+			const at = el.value.indexOf(word);
+			el.focus();
+			el.setSelectionRange(at, at + word.length);
+		}, word);
+	const marked = (cls: string) => page.locator(`.flow .marks span.${cls}`);
+	await pick('magnitude');
+	await page.keyboard.press('Control+Shift+H');
+	await expect(marked('h')).toHaveText(['magnitude']);
+	await pick('outweighs');
+	await page.keyboard.press('Control+b');
+	await expect(marked('b')).toHaveText(['outweighs']);
+	// typing before the marked words carries the marks along
+	await card.press('Home');
+	await card.pressSequentially('2AR: ');
+	await expect(marked('h')).toHaveText(['magnitude']);
+	await expect(marked('b')).toHaveText(['outweighs']);
+	// the copy that shows the marks sits exactly on the typing
+	const [a, b] = await Promise.all([card.boundingBox(), page.locator('.flow .marks').boundingBox()]);
+	expect(Math.abs(a!.x - b!.x) + Math.abs(a!.y - b!.y) + Math.abs(a!.height - b!.height)).toBeLessThan(2);
+	await page.locator('.flow .marks').evaluate(() => (document.activeElement as HTMLElement).blur());
+	if (shots) await page.screenshot({ path: `${shots}/marks.png` });
+	// the toolbar button works on picked words too, and pressing it again takes the mark off
+	await card.click();
+	await pick('timeframe');
+	const button = page.locator('.box-control button').filter({ has: page.locator('path[d^="M38 62"]') });
+	await (shots ? button.tap() : button.click());
+	await expect(marked('h')).toHaveText(['magnitude', 'timeframe']);
+	await (shots ? button.tap() : button.click());
+	await expect(marked('h')).toHaveText(['magnitude']);
+	await page.locator('.top button').nth(2).click();
+	const saved = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'download as XLSX' }).click();
+	expect((await saved).suggestedFilename()).toBe('flow.xlsx');
+	await page.waitForTimeout(800);
+	await page.reload();
+	await expect(marked('h')).toHaveText(['magnitude']);
+	expect(errors).toEqual([]);
+});
