@@ -2,6 +2,11 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: your own format (beta)
+
+- Settings, Debate style, My own format: name your columns, set speech times and prep
+- Settings uses the whole screen on phones
+
 ## December 28, 2026: team notes (beta)
 
 - In a round with your partner code, the notes panel has a Team page you both type on. Mine stays private
