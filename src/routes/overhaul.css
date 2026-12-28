@@ -380,3 +380,41 @@ body.app button:active:not(:disabled) {
 		animation: fade-in 0.14s ease-out;
 	}
 }
+
+/* Phones: the whole flow toolbar fits on one line, nothing to scroll. */
+@media (max-width: 700px) {
+	body.app .grid .box-control {
+		overflow: hidden;
+	}
+	body.app .grid .box-control .top {
+		width: 100%;
+		padding-left: 0;
+		padding-right: 0;
+	}
+	body.app .grid .box-control .buttons,
+	body.app .grid .box-control .showButtons {
+		width: 100%;
+		min-width: 0;
+		gap: 0;
+	}
+	body.app .grid .box-control .showButtons > :not(.divider) {
+		flex: 1 1 0;
+		min-width: 0;
+		display: flex;
+		justify-content: center;
+	}
+	body.app .grid .box-control .showButtons button {
+		width: 100%;
+		min-width: 0 !important;
+		padding-left: 0;
+		padding-right: 0;
+		justify-content: center;
+	}
+	body.app .grid .box-control .divider {
+		flex: none;
+		margin: 0;
+	}
+	body.app .grid .box-control .hideButtons:empty {
+		display: none;
+	}
+}
