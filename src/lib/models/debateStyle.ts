@@ -1,5 +1,6 @@
 import { settings } from './settings';
 import type { TimerSpeech } from './timer';
+import { columnsOf, readFormat, speechesOf } from './customFormat';
 
 export const debateStyleMap = [
 	'policy',
@@ -12,7 +13,8 @@ export const debateStyleMap = [
 	'parli',
 	'classic',
 	'britishParliamentary',
-	'ippf'
+	'ippf',
+	'custom'
 ] as const;
 
 export type DebateStyleKey = (typeof debateStyleMap)[number];
@@ -737,5 +739,21 @@ export const debateStyles: {
 			{ name: 'AR', time: 5 * 60 * 1000, secondary: false },
 			{ name: 'NR', time: 5 * 60 * 1000, secondary: true }
 		]
+	},
+	// read each time it is asked for, so edits and late-loading storage both show up
+	custom: {
+		get flows() {
+			const { aff, neg } = columnsOf(readFormat());
+			return [
+				{ name: 'aff', columns: aff, invert: false },
+				{ name: 'neg', columns: neg, invert: true }
+			];
+		},
+		get timerSpeeches() {
+			return speechesOf(readFormat());
+		},
+		get prepTime() {
+			return (Math.min(Number(readFormat().prep), 60) || 3) * 60_000;
+		}
 	}
 };

@@ -1,3 +1,4 @@
+import { engine } from '$lib/beta/engine';
 export const SETTINGS_VERSION = 1;
 
 type SettingBasic<T> = {
@@ -175,7 +176,8 @@ export const settings: Settings = new Settings({
 				'Parli',
 				'Classic',
 				'British Parliamentary',
-				'International Public Policy Forum'
+				'International Public Policy Forum',
+				...(engine ? ['My own format'] : [])
 			]
 		},
 		info: "Already created flows won't be affected by this setting"
