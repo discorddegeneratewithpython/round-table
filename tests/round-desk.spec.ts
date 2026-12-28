@@ -54,13 +54,11 @@ test('room exchanges docs, gates partner notes and respects prep markings', asyn
 	await host.getByRole('button', { name: 'Extend in speech' }).click();
 	await host.getByRole('button', { name: 'Round Table' }).click();
 	await host.getByRole('button', { name: 'Speech builder' }).click();
-	await host
-		.getByLabel('Upload a block file')
-		.setInputFiles({
-			name: 'blocks.txt',
-			mimeType: 'text/plain',
-			buffer: Buffer.from('One block\n\nTwo block')
-		});
+	await host.getByLabel('Upload a block file').setInputFiles({
+		name: 'blocks.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('One block\n\nTwo block')
+	});
 	await host.getByLabel('Two block').check();
 	await expect(host.getByRole('textbox', { name: 'Speech draft' })).toHaveValue(
 		/Extend.*Our independent warrant[\s\S]*Two block/
@@ -301,6 +299,18 @@ test('partners can edit each other and neither side loses words', async ({ brows
 	await theirs.nth(2).click();
 	await me.getByRole('button', { name: 'Delete', exact: true }).click();
 	await expect(samBoxes).toHaveCount(2, { timeout: 10000 });
+	// a comment pinned to their argument reaches them, and their answer to it comes back
+	await theirs.nth(1).click();
+	await me.getByRole('button', { name: 'Note', exact: true }).click();
+	await me.getByLabel('Note on this argument').fill('read the card here');
+	await me.getByLabel('Note on this argument').blur();
+	await expect(sam.locator('.flow .note')).toHaveText('read the card here', { timeout: 10000 });
+	await sam.locator('.flow .note').click();
+	await sam.getByLabel('Note', { exact: true }).fill('read the card here. done');
+	await sam.getByRole('button', { name: 'Done' }).click();
+	await expect(me.locator('.partner-board .note')).toHaveText('read the card here. done', {
+		timeout: 10000
+	});
 	await me.getByRole('group', { name: 'Whose flow' }).getByRole('button', { name: 'Alex' }).click();
 	await expect(me.locator('.flow textarea')).toHaveValue('Mine');
 	expect(errors).toEqual([]);
@@ -438,13 +448,11 @@ test('a wrong file leaves the flows alone, and blank names are refused', async (
 		'{"nodes":{},"version":1}',
 		'[]'
 	]) {
-		await page
-			.locator('#uploadId')
-			.setInputFiles({
-				name: 'bad.json',
-				mimeType: 'application/json',
-				buffer: Buffer.from(content)
-			});
+		await page.locator('#uploadId').setInputFiles({
+			name: 'bad.json',
+			mimeType: 'application/json',
+			buffer: Buffer.from(content)
+		});
 		await expect(page.getByText("That file isn't a flow", { exact: false })).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(page.locator('.flow textarea').first()).toHaveValue('keep me');
@@ -827,10 +835,11 @@ test('cards sit under the answer they back, and the order and wording are mine t
 	}
 	for (const text of answers) {
 		const at = await page
-			.locator('textarea')
+			.locator('.flow textarea')
 			.evaluateAll((all, v) => all.findIndex((t) => (t as HTMLTextAreaElement).value === v), text);
-		await page.locator('textarea').nth(at).click({ button: 'right' });
+		await page.locator('.flow textarea').nth(at).click({ button: 'right' });
 		await page.getByRole('button', { name: 'Read in speech' }).click();
+		await expect(page.locator('dialog.prep-menu')).toHaveCount(0);
 	}
 	await page.getByRole('button', { name: 'Round Table' }).click();
 	await page.getByRole('button', { name: 'Speech builder' }).click();
@@ -1059,13 +1068,11 @@ test('home goes to the start screen and keeps the flows', async ({ page }) => {
 	};
 	page.on('dialog', (d) => d.accept());
 	await page.waitForTimeout(5500);
-	await page
-		.locator('#uploadId')
-		.setInputFiles({
-			name: 'flow.json',
-			mimeType: 'application/json',
-			buffer: Buffer.from(JSON.stringify(file))
-		});
+	await page.locator('#uploadId').setInputFiles({
+		name: 'flow.json',
+		mimeType: 'application/json',
+		buffer: Buffer.from(JSON.stringify(file))
+	});
 	await expect(
 		page.locator('.sidebar').getByRole('button', { name: 'From a file', exact: true })
 	).toBeVisible();
@@ -1200,4 +1207,22 @@ test('the flow toolbar fits a phone without scrolling', async ({ browser }) => {
 		expect(right.last).toBeLessThanOrEqual(width);
 		await page.close();
 	}
+});
+
+test('a note pinned to an argument survives a reload and can be removed', async ({ page }) => {
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'aff', exact: true }).click();
+	await page.locator('.flow textarea').first().click();
+	await page.locator('textarea:focus').fill('Economy advantage');
+	await page.getByRole('button', { name: 'Speech prep options' }).click();
+	await page.getByLabel('Note', { exact: true }).fill('judge liked this one');
+	await page.getByRole('button', { name: 'Done' }).click();
+	await expect(page.locator('.flow .note')).toHaveText('judge liked this one');
+	await page.waitForTimeout(1500);
+	await page.reload();
+	await expect(page.locator('.flow .note')).toHaveText('judge liked this one');
+	await page.locator('.flow .note').click();
+	await page.getByLabel('Note', { exact: true }).fill('');
+	await page.getByRole('button', { name: 'Done' }).click();
+	await expect(page.locator('.flow .note')).toHaveCount(0);
 });
