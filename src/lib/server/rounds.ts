@@ -44,6 +44,8 @@ export type State = {
 	resend?: boolean;
 	// Partners' changes to my flow that I have not applied yet.
 	edits?: unknown[];
+	// The team's shared notes page. Partners only.
+	notes?: string;
 	// The box each teammate has their cursor in.
 	at?: Peer[];
 };
@@ -86,6 +88,7 @@ export interface RoomStub {
 		have?: Have
 	): Promise<State | Failure>;
 	edit(token: string, to: string, edit: { oid: string }): Promise<State | Failure>;
+	notes(token: string, base: string, text: string): Promise<State | Failure>;
 	leave(token: string): Promise<{ ok: true } | Failure>;
 }
 export type RoomNamespace = { getByName(name: string): RoomStub };
