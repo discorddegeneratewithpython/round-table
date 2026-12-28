@@ -1,0 +1,8 @@
+// Read only by the SvelteKit adapter for the /beta build. Its worker is never deployed.
+{
+	"name": "round-table-beta",
+	"main": "../.svelte-kit-beta/cloudflare-worker/_worker.js",
+	"compatibility_date": "2026-06-01",
+	"compatibility_flags": ["nodejs_compat"],
+	"assets": { "directory": "../.svelte-kit-beta/cloudflare", "binding": "ASSETS" }
+}
