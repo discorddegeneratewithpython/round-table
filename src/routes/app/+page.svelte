@@ -64,6 +64,7 @@
 	import { clearPicked, picked } from '$lib/models/selection';
 	import { presenting, present } from '$lib/models/present';
 	import { startBackup, backupStatus, resumeBackup, restoreEverything } from '$lib/models/backup';
+	import { startCloud, join as joinBackup, cloudKey, readKey } from '$lib/models/cloud';
 	import PartnerSwitch from '$lib/components/PartnerSwitch.svelte';
 	import {
 		partners,
@@ -80,6 +81,24 @@
 	let Desk: typeof RoundDesk;
 	const loadDesk = () =>
 		import('$lib/components/RoundDesk.svelte').then((m) => (Desk = m.default)).catch(() => null);
+	// the QR code on another device's backup panel opens the app with the key after the #
+	async function addFromLink() {
+		if (!location.hash.startsWith('#backup=')) return;
+		const key = readKey(location.hash);
+		// off the address bar and out of history before anything else
+		window.history.replaceState(window.history.state, '', location.pathname + location.search);
+		if (!key || key === cloudKey()) return;
+		const ask = cloudKey()
+			? 'This device already has a different backup. Switch it to the one you just scanned?'
+			: 'Add this device to your cloud backup? Its flows and the backed up ones will be combined.';
+		if (!confirm(ask)) return;
+		try {
+			await joinBackup(key);
+		} catch (e) {
+			alert((e as Error).message);
+		}
+	}
+
 	onMount(() => {
 		void loadDesk();
 	});
@@ -159,6 +178,11 @@
 		};
 		window.addEventListener('pagehide', keep);
 		void startBackup();
+		// cloud backup, in the beta first
+		if (engine) {
+			startCloud();
+			void addFromLink();
+		}
 		// leaving full screen with Esc or the green button also ends presenting
 		document.addEventListener(
 			'fullscreenchange',
@@ -711,12 +735,7 @@
 			{/if}
 			<div class="tools">
 				<button class="round-desk" type="button" on:click={openDesk} aria-label="Round Table"
-					><img
-						src="{base}/favicon.png?v=3"
-						alt=""
-						width="34"
-						height="34"
-					/></button
+					><img src="{base}/favicon.png?v=3" alt="" width="34" height="34" /></button
 				>
 				<VibePicker />
 			</div>
