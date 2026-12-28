@@ -31,6 +31,9 @@
 	import { applyPartnerEdits } from '$lib/models/partnerEdits';
 	import { diff, patched, type Patch } from '$lib/models/delta';
 	import { engine } from '$lib/beta/engine';
+	import { teamNotes } from '$lib/models/teamNotes';
+	import { settings } from '$lib/models/settings';
+	import { merge } from '$lib/models/merge';
 	import { lost, myPlace, peers } from '$lib/models/presence';
 	type Doc = {
 		id: string;
@@ -350,6 +353,12 @@
 		// Set now, so a change never drops off the board before the new copy is on it.
 		boardPartners.set(partners);
 		inbox = state.edits ?? [];
+		if (typeof state.notes === 'string') {
+			const theirs = state.notes;
+			// A different round starts its own page.
+			if ($teamNotes.code !== code) teamNotes.set({ code, text: '', base: '', live: true });
+			teamNotes.update((n) => ({ ...n, base: theirs, text: merge(n.base, n.text, theirs) }));
+		}
 		// New speeches or partner changes count as activity; a bare version bump does not.
 		const room = JSON.stringify([
 			docs.map((d) => d.id),
@@ -464,6 +473,14 @@
 		polling = true;
 		lastTick = Date.now();
 		try {
+			if (engine && team && $teamNotes.code === code && $teamNotes.text !== $teamNotes.base) {
+				const text = $teamNotes.text;
+				const state = await api('notes', { base: $teamNotes.base, text });
+				if (session !== token) return;
+				// The room has seen what I sent, so only newer typing is still mine to add.
+				teamNotes.update((n) => ({ ...n, base: text }));
+				apply(state);
+			}
 			// Partners (same partner code) always see each other's flows.
 			if (team) resolvePendingAction($nodes);
 			const ack = team ? applyPartnerEdits(inbox) : [];
@@ -494,6 +511,8 @@
 		if (team && inbox.length) setTimeout(tickRoom, 300);
 	}
 	// Phones reload background tabs, so the seat in the room is kept for this tab.
+	$: if (engine && ready && $teamNotes.live !== Boolean(token && team))
+		teamNotes.update((n) => ({ ...n, live: Boolean(token && team) }));
 	const SEAT = 'flower-round';
 	let ready = false;
 	$: if (ready) {
@@ -1109,6 +1128,14 @@
 					speech dropped the argument.
 				</p>
 				{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
+				{#if engine}<button
+						type="button"
+						on:click={() => {
+							settings.setValue('showSideDoc', true);
+							settings.saveToLocalStorage();
+							dialog.close();
+						}}>Open team notes</button
+					>{/if}
 				{#if !partners.length}<div class="empty">
 						<TableMark spin size={44} /><strong>Your partner's chair is empty</strong><span
 							>No partner has joined yet. Send them both codes.</span
