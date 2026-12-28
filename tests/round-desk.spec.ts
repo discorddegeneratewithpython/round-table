@@ -1301,3 +1301,15 @@ test('the desktop app keeps saving past the browser limit', async ({ page }) => 
 	await page.reload();
 	await expect(page.locator('.flow textarea').first()).toHaveValue(long);
 });
+
+test('flows that share a name still download as a spreadsheet', async ({ page }) => {
+	await page.goto(BASE + '/app');
+	for (const name of ['Mystery Neg', 'mystery neg']) {
+		await page.getByRole('button', { name: 'aff', exact: true }).click();
+		await page.getByPlaceholder('type name here').fill(name);
+	}
+	await page.locator('.top button').nth(2).click();
+	const saved = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'download as XLSX' }).click();
+	expect((await saved).suggestedFilename()).toBe('flow.xlsx');
+});
