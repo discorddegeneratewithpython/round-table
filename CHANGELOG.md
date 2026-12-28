@@ -2,6 +2,11 @@
 
 Newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: notes on arguments
+
+- Pin a note to any argument: tap ⋯ on the box (or right click it). It shows under the argument and never goes into a speech
+- In a round your partner sees your notes, and can write their own on your arguments
+
 ## December 28, 2026: lock in
 
 - Phones: the toolbar above the flow fits on one line, no more sideways scrolling
