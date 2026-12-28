@@ -93,7 +93,12 @@
 	{#if node.e}
 		<div class="content spacer" />
 	{:else}
-		<div class="content" class:left={node.kids.length > 0} class:right={first && node.d > 1}>
+		<div
+			class="content"
+			data-box={node.id}
+			class:left={node.kids.length > 0}
+			class:right={first && node.d > 1}
+		>
 			<div class="barcontainer">
 				<div class="line" />
 				<div

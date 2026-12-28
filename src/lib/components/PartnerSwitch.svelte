@@ -1,6 +1,31 @@
 <script lang="ts">
 	import TableMark from './TableMark.svelte';
-	import { inTeam, myName, partners, viewing, partnerKey } from '$lib/models/partnerView';
+	import { inTeam, myName, partners, viewing, partnerKey, type Board } from '$lib/models/partnerView';
+	import { lost, peers } from '$lib/models/presence';
+	import { nodes } from '$lib/models/store';
+	import type { BoxId } from '$lib/models/node';
+
+	// The speech column a box sits in, on any teammate's flow or mine.
+	function speechOf(at: string, boards: Board[]) {
+		for (const b of boards) {
+			const box = b.boxes.find((x) => x.id === at);
+			if (box) return b.columns[box.d - 1] ?? '';
+		}
+		let node = $nodes[at as BoxId];
+		const depth = node?.level ?? 0;
+		while (node?.parent && node.value.tag !== 'flow') node = $nodes[node.parent as BoxId];
+		return node?.value.tag === 'flow' ? node.value.columns[depth - 1] ?? '' : '';
+	}
+	// Who is where, by partner id.
+	$: where = Object.fromEntries(
+		$peers.map((c) => [
+			c.id,
+			speechOf(
+				c.at,
+				$partners.flatMap((p) => p.boards ?? [])
+			)
+		])
+	);
 </script>
 
 {#if $inTeam}
@@ -13,12 +38,14 @@
 				<button
 					type="button"
 					aria-pressed={$viewing?.key === partnerKey(p)}
-					on:click={() => ($viewing = { key: partnerKey(p), name: p.name })}>{p.name}</button
+					on:click={() => ($viewing = { key: partnerKey(p), name: p.name })}
+					>{p.name}{#if where[partnerKey(p)]}<small>{` in ${where[partnerKey(p)]}`}</small>{/if}</button
 				>
 			{/each}
 			{#if !$partners.some((p) => p.boards)}<span class="waiting"
 					><TableMark spin size={18} /> Waiting for your partner to pull up a chair</span
 				>{/if}
+			{#if $lost}<span class="lost" role="status">Reconnecting…</span>{/if}
 		</div>
 	</div>
 {/if}
@@ -56,6 +83,17 @@
 		color: white;
 		border-color: transparent;
 		font-weight: 700;
+	}
+	small {
+		opacity: 0.75;
+		font-weight: 400;
+	}
+	.lost {
+		font-size: 0.75rem;
+		padding: 2px 8px;
+		border-radius: var(--border-radius);
+		background: #b45309;
+		color: white;
 	}
 	.waiting {
 		font-size: 0.75rem;

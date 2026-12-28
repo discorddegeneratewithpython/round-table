@@ -625,6 +625,7 @@
 		<div
 			class="content"
 			class:root={box == null}
+			data-box={box == null ? undefined : id}
 			style={`--this-background: none`}
 			class:picked={$picked.has(asBox(id))}
 			on:mousedown|capture={pick}

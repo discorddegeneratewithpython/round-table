@@ -29,6 +29,7 @@
 		type Edit
 	} from '$lib/models/partnerView';
 	import { applyPartnerEdits } from '$lib/models/partnerEdits';
+	import { lost, myPlace, peers } from '$lib/models/presence';
 	type Doc = {
 		id: string;
 		author: string;
@@ -314,11 +315,15 @@
 				...(action === 'create' ? { 'x-device': deviceId() } : {}),
 				'x-round-code': code,
 				'x-round-token': token,
-				'x-round-version': version
+				'x-round-version': version,
+				...(team ? { 'x-round-at': myPlace() } : {})
 			},
 			body
 		});
 		const value = await res.json();
+		lost.set(false);
+		// No list from a poll means nobody else has a cursor out.
+		if (res.ok && (!action || action === 'snapshot')) peers.set(value.at ?? []);
 		if (!res.ok)
 			throw Object.assign(new Error(value.error || 'Room request failed.'), { status: res.status });
 		return value;
@@ -463,6 +468,8 @@
 			reset();
 			roomError = 'That round has ended (rooms close after 4 hours). Create or join a new one.';
 		} else if (e instanceof TypeError || (e as Error).name === 'TimeoutError') {
+			lost.set(true);
+			peers.set([]);
 			roomError = 'No connection. Retrying automatically.';
 		} else roomError = (e as Error).message;
 	}
@@ -509,6 +516,8 @@
 		activeDoc = '';
 		inbox = [];
 		$outbox = [];
+		peers.set([]);
+		lost.set(false);
 		seen = new Set();
 		ownIds = new Set();
 		dropName = '';
@@ -538,12 +547,19 @@
 		void restore();
 		window.addEventListener('pagehide', keepSpeech);
 		const timer = setInterval(pace, 500);
+		const dropped = () => {
+			if (!token) return;
+			lost.set(true);
+			peers.set([]);
+		};
+		window.addEventListener('offline', dropped);
 		const signs = ['keydown', 'pointerdown', 'input', 'focus', 'online'];
 		for (const sign of signs) window.addEventListener(sign, wake, true);
 		document.addEventListener('visibilitychange', wake);
 		window.addEventListener('online', back);
 		return () => {
 			clearInterval(timer);
+			window.removeEventListener('offline', dropped);
 			window.removeEventListener('pagehide', keepSpeech);
 			for (const sign of signs) window.removeEventListener(sign, wake, true);
 			document.removeEventListener('visibilitychange', wake);
