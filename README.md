@@ -10,6 +10,19 @@ I started from [Flower](https://github.com/Ashwagandhae/debate-flow), which alre
 
 ![Round Table on a phone](docs/phones.png)
 
+## features
+
+Click one to see how it works.
+
+- [**Tournament workspaces**](docs/feature-tournaments.md): Every round, RFD and case from one tournament in one place
+- [**Speech drop**](docs/feature-speech-drop.md): Share your speech doc with the whole round
+- [**Partner flow**](docs/feature-partner-flow.md): See and edit your partner's flow live
+- [**Speech builder**](docs/feature-speech-builder.md): Your flow and your blocks, put together in reading order
+- [**Notes on arguments**](docs/feature-notes.md): Private reminders pinned to any argument
+- [**Lock in**](docs/feature-lock-in.md): Hide everything the round does not need
+- [**Your drive**](docs/feature-drive.md): Folders, search and version history for every flow
+- [**Offline and desktop apps**](docs/feature-offline-and-desktop.md): Bad tournament wifi is fine, and there are Windows and Mac apps
+
 ## what I added
 
 Make a round and you get two codes. The **round code** is for dropping speeches, so anyone in the round can read them, opponents too. The **partner code** is for your partner only: you can see each other's flows and edit them live. Please don't mix those up. If you both edit the same card at once it keeps both, so nobody's argument just vanishes mid 1AR.
