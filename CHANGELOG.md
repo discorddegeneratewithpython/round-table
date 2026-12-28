@@ -2,6 +2,21 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: a new flowing engine, in beta
+
+It lives at [roundtabledebate.com/beta](https://roundtabledebate.com/beta/), separate from the main site. Public Forum only for now, and it doesn't have everything yet, so don't use it in a real round.
+
+- Drop alerts: see what hasn't been answered, yours and theirs
+- Extensions that keep track of the argument, and each argument's story from the first speech on
+- Only draws what's on screen. A test flow with 2,000 arguments opens in under a second
+- Saves only what changed, and works offline after one visit
+- It can copy in your flows from the main site without touching them
+- No partner sync, speech drop, speech builder, tournaments or timers yet
+
+## December 28, 2026: big flows open fast
+
+- Fixed a slowdown I added with the sliding boxes. A test flow with 400 boxes went from about 4.5 seconds to open to under 1
+
 ## December 28, 2026: 1.6 New Frontiers
 
 - Gave the GitHub page a makeover, with new screenshots
