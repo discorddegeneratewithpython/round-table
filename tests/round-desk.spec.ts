@@ -1271,3 +1271,31 @@ test('a tournament keeps rounds, their RFDs and its own files', async ({ page })
 		.click();
 	await expect(lib.locator('pre')).toHaveText('Vote aff on solvency');
 });
+
+test('the desktop app keeps saving past the browser limit', async ({ page }) => {
+	await page.addInitScript(() => {
+		(window as unknown as Record<string, boolean>).__ROUND_TABLE_DESKTOP__ = true;
+	});
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'aff', exact: true }).click();
+	const box = page.locator('.flow textarea').first();
+	await box.fill('first');
+	// fill what the browser allows, to the last few characters
+	await page.evaluate(() => {
+		let chunk = 'x'.repeat(1 << 20);
+		for (let i = 0; chunk.length > 16; )
+			try {
+				localStorage.setItem(`filler${i++}`, chunk);
+				if (i > 100) break;
+			} catch {
+				chunk = chunk.slice(0, chunk.length >> 1);
+			}
+	});
+	const long = 'past the limit '.repeat(3000);
+	await box.fill(long);
+	await page.keyboard.press('Enter');
+	await page.waitForTimeout(2000);
+	await expect(page.getByText('out of space', { exact: false })).toHaveCount(0);
+	await page.reload();
+	await expect(page.locator('.flow textarea').first()).toHaveValue(long);
+});
