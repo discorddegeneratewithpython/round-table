@@ -88,7 +88,7 @@
 		],
 		[
 			'What is presentation mode?',
-			['Just the flow, full screen and bigger. Press **Present**, or Alt+P on a computer.']
+			['Just the flow, full screen and bigger. On a computer, open **⋯** on the flow toolbar, or press Alt+P.']
 		],
 		[
 			'Can I put it on my phone’s home screen?',

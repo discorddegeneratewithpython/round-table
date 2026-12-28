@@ -20,6 +20,9 @@
 
 	let disabledReason: string = 'no cell selected';
 
+	let more = false;
+	let moreEl: HTMLElement;
+
 	let targetId: BoxId | null = null;
 	async function setValidTargetId() {
 		// wait until its actually done updating
@@ -292,16 +295,35 @@
 	$: buttonGroups, buttonGroupsShow, updateButtonLists();
 </script>
 
+<svelte:window
+	on:click={(e) => more && !e.composedPath().includes(moreEl) && (more = false)}
+	on:keydown={(e) => e.key === 'Escape' && (more = false)}
+/>
+
 <!-- svelte-ignore a11y-no-static-element-interactions -->
 <!-- this isn't an actual interaction, its just preventing blur -->
 <div class="top" on:mousedown={preventBlur}>
 	<ButtonBar buttons={[...showButtons, ...hideButtons]} showCount={showButtons.length} {dividers} />
-	<button
-		type="button"
-		class="present"
-		title="Presentation mode (Alt+P)"
-		on:click={() => present(true)}>Present</button
-	>
+	<div class="more" bind:this={moreEl}>
+		<button
+			type="button"
+			class="dots"
+			title="More"
+			aria-label="More"
+			aria-expanded={more}
+			on:click={() => (more = !more)}>⋯</button
+		>
+		{#if more}
+			<button
+				type="button"
+				class="item"
+				on:click={() => {
+					more = false;
+					present(true);
+				}}>Presentation mode <small>Alt+P</small></button
+			>
+		{/if}
+	</div>
 </div>
 
 <style>
@@ -315,22 +337,42 @@
 		position: relative;
 		align-items: center;
 	}
-	.present {
+	.more {
 		display: none;
+		position: relative;
 		margin-left: 6px;
-		padding: 4px 10px;
-		border: 1px solid var(--background-active);
+	}
+	.dots,
+	.item {
+		border: 0;
 		border-radius: var(--border-radius);
-		background: none;
 		color: var(--text);
-		font-size: 0.8rem;
 		cursor: pointer;
 	}
-	.present:hover {
+	.dots {
+		padding: 4px 8px;
+		background: none;
+	}
+	.dots:hover {
 		background: var(--background-indent);
 	}
+	.item {
+		position: absolute;
+		top: calc(100% + 4px);
+		right: 0;
+		z-index: 20;
+		padding: 8px 12px;
+		border: 1px solid var(--background-active);
+		background: var(--background-secondary);
+		font-size: 0.85rem;
+		white-space: nowrap;
+	}
+	.item small {
+		margin-left: 10px;
+		color: var(--text-weak);
+	}
 	@media (hover: hover) and (min-width: 701px) {
-		.present {
+		.more {
 			display: block;
 		}
 	}

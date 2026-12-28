@@ -98,6 +98,7 @@
 <div
 	class="top"
 	bind:this={top}
+	on:scroll={fixScroll}
 	class:stretch
 	class:invert={flow.invert}
 	style={`--column-count: ${flow.columns.length}; ${vars} --total: calc(${total});`}
