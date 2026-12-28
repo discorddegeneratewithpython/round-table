@@ -5,6 +5,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
 	MAX_ROOM_FILES,
+	validBoards,
+	validNote,
+	type Have,
 	type Doc,
 	type Failure,
 	type Joined,
@@ -15,6 +18,7 @@ import {
 	type View,
 	type Creator
 } from '../src/lib/server/rounds';
+import { diff, patched, type Patch } from '../src/lib/models/delta';
 
 // Storage values are capped at 2 MB, so original files are kept in pieces.
 const CHUNK = 1_000_000;
@@ -91,7 +95,19 @@ export class RoomObject extends DurableObject {
 		await this.ctx.storage.put('meta', meta);
 	}
 
-	private async state(meta: Meta, token: string, me: Member): Promise<State> {
+	private async state(meta: Meta, token: string, me: Member, have?: Have): Promise<State> {
+		const revs = new Map(have?.partners.split(',').map((p) => p.split(':') as [string, string]));
+		const held = new Set(have?.docs.split(','));
+		// Whole copies for apps that don't say what they hold, as before.
+		const copy = (m: Member) => {
+			if (!have) return { flow: m.flow, boards: m.boards };
+			const theirs = revs.get(m.id ?? '');
+			const rev = m.rev ?? 0;
+			const none = { flow: undefined, rev };
+			if (theirs === String(rev)) return { ...none, same: true };
+			if (m.last && theirs === String(m.last.from)) return { ...none, ...m.last };
+			return { flow: m.flow, boards: m.boards, rev };
+		};
 		const docs = await this.ctx.storage.list<Doc & { order: number }>({ prefix: 'doc:' });
 		const members = me.team
 			? await this.ctx.storage.list<Member>({ prefix: 'member:' })
@@ -107,19 +123,26 @@ export class RoomObject extends DurableObject {
 			version: String(meta.version),
 			docs: [...docs.values()]
 				.sort((a, b) => a.order - b.order)
-				.map(({ id, author, name, text, file }) => ({ id, author, name, text, file })),
+				.map(({ id, author, name, text, file }) => ({
+					id,
+					author,
+					name,
+					// A shared speech never changes, so it only needs to travel once.
+					text: held.has(id) ? '' : text,
+					file
+				})),
 			partners: [...members]
 				.filter(
 					([key, m]) => m.team && key !== `member:${token}` && m.flow !== null && this.here(m)
 				)
-				.map(([, { id, name, flow, boards, updated }]) => ({
-					id,
-					name,
-					flow,
-					boards,
-					updated,
-					edits: editsFor(id)
-				}))
+				.map(([, m]) => ({
+					id: m.id,
+					name: m.name,
+					updated: m.updated,
+					edits: editsFor(m.id),
+					...copy(m)
+				})),
+			...(have ? { mine: me.rev ?? 0 } : {})
 		};
 	}
 
@@ -188,7 +211,7 @@ export class RoomObject extends DurableObject {
 		return { teamCode: me.team ? meta.teamCode : '', ...(await this.state(meta, token, me)) };
 	}
 
-	async view(token: string, version: string, at = ''): Promise<View | Failure> {
+	async view(token: string, version: string, at = '', have?: Have): Promise<View | Failure> {
 		const meta = await this.meta();
 		const me = meta && (await this.member(token));
 		if (!meta || !me) return denied();
@@ -196,7 +219,7 @@ export class RoomObject extends DurableObject {
 		const cursors = this.cursorsFor(me, at);
 		if (version === String(meta.version))
 			return cursors.length ? { unchanged: true, at: cursors } : { unchanged: true };
-		return { ...(await this.state(meta, token, me)), at: cursors };
+		return { ...(await this.state(meta, token, me, have)), at: cursors };
 	}
 
 	async drop(
@@ -275,12 +298,19 @@ export class RoomObject extends DurableObject {
 		flow: unknown,
 		boards: unknown,
 		ack: string[] = [],
-		at = ''
+		at = '',
+		have?: Have
 	): Promise<State | Failure> {
 		const meta = await this.meta();
 		const me = meta && (await this.member(token));
 		if (!meta || !me) return denied();
 		if (!me.team) return { error: 'A partner code is required.', status: 401 };
+		const rev = me.rev ?? 0;
+		// Kept only while small, so a seat's record stays well under the storage limit.
+		const change = me.flow && flow ? diff(me, { flow, boards }) : undefined;
+		me.last =
+			change && JSON.stringify(change).length < 200_000 ? { from: rev, patch: change } : undefined;
+		me.rev = rev + 1;
 		me.flow = flow;
 		me.boards = boards;
 		me.updated = Date.now();
@@ -290,7 +320,36 @@ export class RoomObject extends DurableObject {
 		for (const [key, edit] of waiting)
 			if (ack.includes(edit.oid)) await this.ctx.storage.delete(key);
 		await this.bump(meta);
-		return { ...(await this.state(meta, token, me)), at: this.cursorsFor(me, at) };
+		return { ...(await this.state(meta, token, me, have)), at: this.cursorsFor(me, at) };
+	}
+
+	async patch(
+		token: string,
+		base: number,
+		patch: Patch,
+		ack: string[] = [],
+		at = '',
+		have?: Have
+	): Promise<State | Failure> {
+		const me = (await this.meta()) && (await this.member(token));
+		if (!me) return denied();
+		const resend = { version: '', docs: [], partners: [], resend: true };
+		if (!me.flow || (me.rev ?? 0) !== base) return resend;
+		let next;
+		try {
+			next = patched(me, patch);
+			// The same limits a whole copy has to meet.
+			if (
+				next.flow.length > 800 ||
+				!next.flow.every(validNote) ||
+				!validBoards(next.boards) ||
+				JSON.stringify(next).length > 900_000
+			)
+				return { error: 'Invalid flow.', status: 400 };
+		} catch {
+			return resend;
+		}
+		return this.snapshot(token, next.flow, next.boards, ack, at, have);
 	}
 
 	async leave(token: string): Promise<{ ok: true } | Failure> {
