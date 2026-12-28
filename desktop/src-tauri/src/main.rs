@@ -26,7 +26,7 @@ fn main() {
                 .build(),
         )
         .setup(|app| {
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(HOME.parse()?))
+            let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(HOME.parse()?))
                 .title("Round Table")
                 .inner_size(1200.0, 800.0)
                 .min_inner_size(420.0, 520.0)
@@ -56,8 +56,16 @@ fn main() {
                     }
                 })
                 // The Mac webview only saves files when something accepts the download.
-                .on_download(|_, _| true)
-                .build()?;
+                .on_download(|_, _| true);
+            // Only the automated test build sets this, so the released app never opens a debug port.
+            #[cfg(windows)]
+            let builder = match option_env!("ROUND_TABLE_TEST_PORT") {
+                Some(port) => builder.additional_browser_args(&format!(
+                    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
+                )),
+                None => builder,
+            };
+            let window = builder.build()?;
             // If the page never finishes loading, show the window anyway.
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_secs(5));
