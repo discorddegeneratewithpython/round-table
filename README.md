@@ -2,55 +2,65 @@
   <a href="https://roundtabledebate.com"><img src="docs/banner.png" alt="Round Table. debate flow, upgraded." width="100%"></a>
 </p>
 
+<p align="center">
+  <a href="https://roundtabledebate.com"><b>Open it</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/discorddegeneratewithpython/round-table/releases/latest"><b>Get the Windows / Mac app</b></a> &nbsp;·&nbsp;
+  <a href="CHANGELOG.md"><b>What's new</b></a>
+</p>
+
 # hey, this is Round Table
 
-It's a flowing app for debate. You can use it right now at **[roundtabledebate.com](https://roundtabledebate.com)**, no account or anything.
+It's the flowing app I wanted for debate, so I'm building it. You flow the round, send speeches, work with your partner and keep your whole tournament in one place.
 
-I started from [Flower](https://github.com/Ashwagandhae/debate-flow), which already had the hard part (a really good flow editor), and then kept adding the stuff that happens around the flow. Mostly the "wait, can you send me that" and "what did you have on their second contention" parts of a round.
+It's free. No account, no sign up, just pull up a chair.
 
-![Round Table on a phone](docs/phones.png)
+![A round being flowed on a laptop](docs/flow.png)
 
 ## features
 
 take the tour, one seat at a time.
 
-- [**Tournament workspaces**](docs/feature-tournaments.md): Every round, RFD and case from one tournament in one place
-- [**Speech drop**](docs/feature-speech-drop.md): Share your speech doc with the whole round
-- [**Partner flow**](docs/feature-partner-flow.md): See and edit your partner's flow live
-- [**Speech builder**](docs/feature-speech-builder.md): Your flow and your blocks, put together in reading order
-- [**Notes on arguments**](docs/feature-notes.md): Private reminders pinned to any argument
-- [**Lock in**](docs/feature-lock-in.md): Hide everything the round does not need
-- [**Your drive**](docs/feature-drive.md): Folders, search and version history for every flow
-- [**Offline and desktop apps**](docs/feature-offline-and-desktop.md): Bad tournament wifi is fine, and there are Windows and Mac apps
+**during the round**
 
-## what I added
+- [**Speech drop**](docs/feature-speech-drop.md): for every "wait, can you send me that?"
+- [**Partner flow**](docs/feature-partner-flow.md): peek at your partner's flow (and fix it) while they're still writing
+- [**Speech builder**](docs/feature-speech-builder.md): your flow and your blocks, stacked into a speech you can read
+- [**Notes on arguments**](docs/feature-notes.md): little reminders to yourself that never get read out loud
+- [**Lock in**](docs/feature-lock-in.md): one tap and everything you don't need is gone
 
-Make a round and you get two codes. The **round code** is for dropping speeches, so anyone in the round can read them, opponents too. The **partner code** is for your partner only: you can see each other's flows and edit them live. Please don't mix those up. If you both edit the same card at once it keeps both, so nobody's argument just vanishes mid 1AR.
+**after the round**
 
-You can also mark your answers Read or Extend and the Speech builder puts them together with your cards, in reading order. Give it a Verbatim style .docx and it keeps only the highlighted words (a partly highlighted word is read whole). Your speech stays on your device through a reload.
+- [**Tournament workspaces**](docs/feature-tournaments.md): your whole tournament in one spot, so your RFDs stop living in your camera roll
+- [**Your drive**](docs/feature-drive.md): folders, search and undo-my-mistake for every flow
 
-After one visit the whole thing works with no signal. Rounds are the exception, those need a connection.
+**wherever you are**
 
-And it's purple. You can change the colors but I don't know why you would.
+- [**Offline and desktop apps**](docs/feature-offline-and-desktop.md): for when the school wifi gives up, plus apps for Windows and Mac
 
-![A Public Forum flow on a laptop](docs/flow.png)
+![A tournament workspace with the RFD saved under Round 1](docs/tournament.png)
 
-It does PF, LD, Policy, Congress and Worlds.
+## yes, it works on your phone
 
-On a phone, hit Share and then Add to Home Screen. It opens like a real app, with its own icon. The app keeps its own saved flows, separate from the ones in Safari, so download anything you want to bring over.
+![Round Table on a phone: flowing, a tournament round, and the table](docs/phones.png)
+
+Hit Share, then Add to Home Screen, and it opens like a real app with its own icon. It keeps its own saved flows, separate from the ones in Safari, so download anything you want to bring over.
+
+It does PF, LD, Policy, Congress and Worlds, so bring whoever. And it's purple. You can change the colors, but I don't know why you'd do that to me.
 
 ## stuff that might bite you
 
+I'd rather you hear this from me than find out mid round.
+
+- **Two codes, don't mix them up.** The round code is for dropping speeches, so everyone in the round can read them, opponents too. The partner code is for your partner only.
 - Rounds disappear after 4 hours. Save your flow if you want to keep it.
 - Anyone with a code can get in, so don't post them places.
-- Speech drop takes PDFs, Word files or plain text. Drop a PDF or Word file and people can download the real thing, comments and author name included, so check what's in it. Speeches top out around 200,000 characters, files at 10 MB each and 25 MB a round. Scans don't work.
+- A PDF or Word file you drop downloads as the real thing, comments and author name included, so check what's in it. Speeches top out around 200,000 characters, files at 10 MB each and 25 MB a round. Scans don't work.
+- Your flows live on your device. Clear your browser data and they're gone.
 - There's some AI stuff in the code. It's turned off.
 
-I write down what changes in the [changelog](CHANGELOG.md).
+## want your own table?
 
-## running it yourself
-
-You need Node 22.6 or newer.
+Go for it. You need Node 22.6 or newer.
 
 ```sh
 npm ci
@@ -64,8 +74,8 @@ To put it on your own Cloudflare account, run `npx wrangler login` and then `npm
 
 It's SvelteKit on Workers with one Durable Object per round. If you want to poke at the AI, [read this first](docs/ai.md). Tests are `npm run check`, then `npx playwright install chromium` and `npm run test:round`.
 
-## credit
+## thank you, Flower
 
-Huge credit to [Ashwagandhae](https://github.com/Ashwagandhae), who made Flower. The editor, templates, timers and saving all started there. Go star it.
+Round Table started from [Flower](https://github.com/Ashwagandhae/debate-flow) by [Ashwagandhae](https://github.com/Ashwagandhae), who already had the hard part figured out: a really good flow editor. The editor, templates, timers and saving all started there, and Round Table wouldn't exist without it. Go star it, seriously.
 
 [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.html), same as Flower.
