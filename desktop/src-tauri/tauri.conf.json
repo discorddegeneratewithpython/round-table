@@ -1,6 +1,6 @@
 {
   "productName": "Round Table",
-  "version": "1.0.0",
+  "version": "1.6.0",
   "identifier": "com.roundtabledebate.desktop",
   "build": { "frontendDist": "https://roundtabledebate.com/app" },
   "app": { "windows": [], "security": { "csp": null } },
