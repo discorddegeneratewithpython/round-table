@@ -1125,3 +1125,41 @@ test('the home screen files flows into folders without losing any', async ({ pag
 	await lib.getByLabel('Search flows').fill('quarter');
 	await expect(lib.getByRole('group', { name: 'Flow Quarterfinal' })).toBeVisible();
 });
+
+test('a partner cursor shows on the box they are in, and losing signal says so', async ({
+	browser
+}) => {
+	const [me, sam] = await Promise.all([browser.newPage(), browser.newPage()]);
+	for (const page of [me, sam]) await page.goto(BASE + '/app');
+	await me.getByRole('button', { name: 'aff', exact: true }).click();
+	await me.locator('.flow textarea').first().fill('Mine');
+	await me.getByRole('button', { name: 'Round Table' }).click();
+	await me.getByLabel('Display name').fill('Alex');
+	await me.getByRole('button', { name: 'Create round' }).click();
+	const code = await me.locator('dialog code').nth(0).innerText();
+	const team = await me.locator('dialog code').nth(1).innerText();
+	await me.getByRole('button', { name: 'Close', exact: true }).click();
+	await sam.getByRole('button', { name: 'Round Table' }).click();
+	await sam.getByLabel('Display name').fill('Sam');
+	await sam.getByLabel('Round code', { exact: true }).fill(code);
+	await sam.getByLabel('Partner code').fill(team);
+	await sam.getByRole('button', { name: 'Join round' }).click();
+	await sam.getByRole('button', { name: 'Close', exact: true }).click();
+	await sam
+		.getByRole('group', { name: 'Whose flow' })
+		.getByRole('button', { name: /^Alex/ })
+		.click({ timeout: 10000 });
+	await sam.locator('.partner-board textarea').first().click();
+	const mine = me.locator('.flow [data-box]').filter({ has: me.locator('textarea') });
+	await expect
+		.poll(() => mine.first().evaluate((el) => getComputedStyle(el, '::after').content), {
+			timeout: 10000
+		})
+		.toContain('Sam');
+	await expect(me.getByRole('group', { name: 'Whose flow' })).toContainText('Sam in AC');
+	await me.screenshot({ path: 'test-results/presence.png' });
+	await me.context().setOffline(true);
+	await expect(me.getByText('Reconnecting…')).toBeVisible({ timeout: 10000 });
+	await me.context().setOffline(false);
+	await expect(me.getByText('Reconnecting…')).toBeHidden({ timeout: 15000 });
+});
