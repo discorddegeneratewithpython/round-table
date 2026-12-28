@@ -4,7 +4,7 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 ## December 28, 2026: undo fix
 
-- Fixed an old error that could hit after undoing everything and then pressing more keys (in the beta; the main site gets it with its next update)
+- Fixed an old error that could hit after undoing everything and then pressing more keys, on both the main site and the beta
 
 ## December 28, 2026: partner sync sends only changes (beta)
 
