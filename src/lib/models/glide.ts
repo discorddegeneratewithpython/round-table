@@ -1,6 +1,7 @@
 // Glides argument boxes from their old spot to their new one when the layout
 // shifts. Positions come from offsetTop, which ignores running transforms.
 import { settings } from './settings';
+import { quiet } from '$lib/beta/engine';
 
 export function glide(container: HTMLElement) {
 	const last = new WeakMap<HTMLElement, number>();
@@ -25,7 +26,7 @@ export function glide(container: HTMLElement) {
 			last.set(el, now);
 			if (before !== undefined && Math.abs(before - now) > 1) moved.push([el, before - now]);
 		}
-		if (!duration || reduce.matches) return;
+		if (!duration || reduce.matches || performance.now() < quiet.until) return;
 		for (const [el, delta] of moved)
 			el.animate([{ translate: `0 ${delta}px` }, { translate: '0 0' }], {
 				duration,
