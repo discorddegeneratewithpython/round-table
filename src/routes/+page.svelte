@@ -23,8 +23,7 @@
 		<section class="title">
 			<div class="words">
 				<h1>Round Table</h1>
-				<p>An easier way to flow.</p>
-				<p>A better way to debate.</p>
+				<p>debate flow, upgraded.</p>
 			</div>
 			<a href="./app" class="flowerholder" data-sveltekit-reload>
 				<RoundTable {hover} />
