@@ -5,6 +5,10 @@
 	export let title: string;
 	export let detail: string;
 	export let component: ConstructorOfATypedSvelteComponent;
+	export let props: Record<string, unknown> = {};
+	export let tag = '';
+	export let spotlight = false;
+	export let link: { href: string; text: string } | null = null;
 	let timeline: anime.AnimeTimelineInstance;
 
 	let element: HTMLElement;
@@ -25,107 +29,148 @@
 			},
 			{
 				rootMargin: '0px',
-				threshold: 0.5
+				threshold: 0.35
 			}
 		);
 		observer.observe(element);
 	});
 </script>
 
-<div class="top" bind:this={element} class:show>
-	<div class="visualWrapper">
-		<div class="visual">
-			<svelte:component this={component} bind:timeline />
+<div class="row" bind:this={element} class:show class:spotlight>
+	<div class="visual">
+		<div class="stage">
+			<svelte:component this={component} bind:timeline {...props} />
 		</div>
 	</div>
 	<div class="text">
-		<h2>{title}</h2>
+		{#if tag}<span class="tag">{tag}</span>{/if}
+		<h3>{title}</h3>
 		<p>{detail}</p>
+		{#if link}<a href={link.href} data-sveltekit-reload>{link.text}</a>{/if}
 	</div>
 </div>
 
 <style>
-	.top {
+	.row {
+		--tint: hsl(266, 55%, 96%);
+		--line: hsl(266, 30%, 89%);
+		--ink: hsl(266, 55%, 42%);
 		display: grid;
-		grid-template-columns: var(--height) 1fr;
-		gap: var(--padding);
-		min-height: var(--height);
-		--height: 320px;
-		opacity: 0;
-		transform: translateY(50px);
-		transition: opacity 0.5s ease-in-out, transform 0.5s ease-in-out;
+		grid-template-columns: 1fr 340px;
+		grid-template-areas: 'text visual';
 		overflow: hidden;
-	}
-	.top.show {
-		opacity: 1;
-		transform: translateY(0);
-	}
-	.top:nth-child(odd) {
-		grid-template-columns: 1fr var(--height);
-	}
-	.top:nth-child(odd) > .visualWrapper {
-		order: 2;
-	}
-	.top > div {
-		border-radius: var(--radius);
+		border-radius: 24px;
+		border: 1px solid var(--line);
 		background: var(--background);
-		border-radius: var(--border-radius);
-		box-sizing: border-box;
+		box-shadow: 0 10px 30px hsl(266 40% 30% / 0.07);
+		opacity: 0;
+		transform: translateY(40px);
+		transition: opacity 0.6s ease, transform 0.6s ease;
 	}
-	.visualWrapper {
-		flex-basis: var(--height);
-		width: var(--height);
+	.row:nth-of-type(even) {
+		grid-template-columns: 340px 1fr;
+		grid-template-areas: 'visual text';
+	}
+	:global(body.dark) .row {
+		--tint: hsl(266, 26%, 14%);
+		--line: hsl(266, 18%, 21%);
+		--ink: hsl(266, 80%, 78%);
+		box-shadow: none;
+	}
+	.row.show {
+		opacity: 1;
+		transform: none;
+	}
+	.visual {
+		grid-area: visual;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		height: auto;
+		min-height: 260px;
+		background: var(--tint);
+		overflow: hidden;
 	}
-	.visual {
-		height: var(--height);
-		width: var(--height);
-		box-sizing: border-box;
-		transition: box-shadow var(--transition-speed) ease-in-out;
+	/* the little scenes are drawn for a 320px square */
+	.stage {
+		width: 320px;
+		height: 320px;
+		flex: none;
+		margin: -30px 0;
 	}
-
 	.text {
-		padding: 3rem;
-		width: 100%;
+		grid-area: text;
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
-		gap: 2rem;
-		height: auto;
+		align-items: flex-start;
+		gap: 0.75rem;
+		padding: 2.5rem;
 	}
-	h2 {
+	h3 {
 		margin: 0;
-		font-size: 2.5rem;
+		font-size: 1.6rem;
+		line-height: 1.25;
+		letter-spacing: -0.015em;
 		font-weight: var(--font-weight-bold);
 	}
 	p {
 		margin: 0;
-		font-size: 1.25rem;
-		line-height: 2;
+		max-width: 30rem;
+		font-size: 1.05rem;
+		line-height: 1.7;
+		color: var(--text-weak);
 	}
-	@media (max-width: 800px) {
-		h2 {
-			font-size: 1.5rem;
+	.tag {
+		font-size: 0.8rem;
+		font-weight: var(--font-weight-bold);
+		padding: 0.25rem 0.75rem;
+		border-radius: 999px;
+		background: hsl(0 0% 100% / 0.16);
+	}
+	a {
+		margin-top: 0.5rem;
+		padding: 0.75rem 1.4rem;
+		border-radius: 999px;
+		background: white;
+		color: hsl(266, 55%, 32%);
+		font-weight: var(--font-weight-bold);
+		text-decoration: none;
+	}
+	/* Core gets the purple */
+	.row.spotlight {
+		color: white;
+		border: 0;
+		background: linear-gradient(135deg, hsl(266, 52%, 46%), hsl(266, 58%, 26%));
+		box-shadow: 0 24px 60px hsl(266 50% 30% / 0.3);
+	}
+	.spotlight h3 {
+		font-size: clamp(2.5rem, 7vw, 3.5rem);
+	}
+	.spotlight p {
+		color: hsl(266, 60%, 93%);
+	}
+	.spotlight .visual {
+		background: hsl(0 0% 100% / 0.1);
+	}
+	@media (max-width: 760px) {
+		.row,
+		.row:nth-of-type(even) {
+			grid-template-columns: 100%;
+			grid-template-areas: 'visual' 'text';
+			border-radius: 20px;
+		}
+		.visual {
+			min-height: 0;
+			height: 220px;
+		}
+		.text {
+			padding: 1.5rem 1.5rem 1.75rem;
+		}
+		h3 {
+			font-size: 1.35rem;
 		}
 		p {
 			font-size: 1rem;
-		}
-		.top,
-		.top:nth-child(odd) {
-			grid-template-columns: 100%;
-			grid-template-rows: var(--height) 1fr;
-
-			height: auto;
-			width: 100%;
-		}
-
-		.visualWrapper,
-		.top:nth-child(odd) > .visualWrapper {
-			width: 100%;
-			order: 0;
 		}
 	}
 </style>
