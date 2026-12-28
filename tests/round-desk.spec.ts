@@ -1163,3 +1163,23 @@ test('a partner cursor shows on the box they are in, and losing signal says so',
 	await me.context().setOffline(false);
 	await expect(me.getByText('Reconnecting…')).toBeHidden({ timeout: 15000 });
 });
+
+test('lock in hides what the round does not need, and survives a reload', async ({ browser }) => {
+	for (const viewport of [
+		{ width: 1100, height: 700 },
+		{ width: 390, height: 844 }
+	]) {
+		const page = await browser.newPage({ viewport });
+		await page.goto(BASE + '/app');
+		await page.getByRole('button', { name: 'aff', exact: true }).first().click();
+		const lock = page.getByRole('button', { name: 'Lock in' });
+		await lock.click();
+		await page.reload();
+		await expect(lock).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByRole('button', { name: 'Home' })).toBeHidden();
+		await expect(page.getByRole('button', { name: 'Round Table' })).toBeVisible();
+		await lock.click();
+		await expect(page.getByRole('button', { name: 'Home' })).toBeVisible();
+		await page.close();
+	}
+});
