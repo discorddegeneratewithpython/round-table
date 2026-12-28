@@ -575,6 +575,14 @@
 		}
 	}
 
+	// Lock in: mid-round, only what the round needs stays on screen. Survives a reload.
+	let lockedIn = typeof sessionStorage != 'undefined' && sessionStorage.getItem('lockedIn') == '1';
+	function toggleLock() {
+		lockedIn = !lockedIn;
+		sessionStorage.setItem('lockedIn', lockedIn ? '1' : '0');
+	}
+	$: locked = lockedIn && (!atHome || !!$viewing);
+
 	function fixScroll(event: Event) {
 		const el = event.currentTarget as HTMLDivElement;
 		if (el.scrollTop !== 0) {
@@ -604,7 +612,7 @@
 	on:dragover={fileOver}
 	on:drop={readUploadDragged}
 />
-<main class:activeMouse class:presenting={$presenting} class="palette-plain">
+<main class:activeMouse class:presenting={$presenting} class:locked class="palette-plain">
 	<input id="uploadId" type="file" multiple hidden on:change={readUpload} />
 	{#if !online}
 		<div class="offline-note" role="status">Offline. Your flow still saves on this device.</div>
@@ -678,9 +686,19 @@
 					]}
 				/>
 			</div>
+			{#if !atHome || $viewing}
+				<button
+					type="button"
+					class="lock"
+					aria-label="Lock in"
+					aria-pressed={lockedIn}
+					title={lockedIn ? 'Show everything' : 'Lock in: hide what the round does not need'}
+					on:click={toggleLock}><Icon name={lockedIn ? 'arrowUp' : 'arrowDown'} /></button
+				>
+			{/if}
 			<div class="tools">
 				<button class="round-desk" type="button" on:click={openDesk} aria-label="Round Table"
-					><span>Round Table</span><img
+					><img
 						src="{base}/favicon.png?v=3"
 						alt=""
 						width="34"
@@ -793,8 +811,7 @@
 	.tools {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 6px;
+		gap: 4px;
 		margin: 2px 0 8px;
 	}
 	.home {
@@ -823,26 +840,27 @@
 		flex: none;
 		margin: 0;
 	}
+	/* the Round Table button is the table itself, on every screen */
 	.round-desk {
 		flex: none;
-		height: 30px;
-		padding: 0 12px;
-		font-size: 0.82rem;
-		font-weight: 600;
-		white-space: nowrap;
-		background: var(--brand);
-		color: white;
+		display: grid;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		padding: 0;
+		background: transparent;
 		border: 0;
-		border-radius: var(--border-radius);
+		border-radius: 50%;
 		cursor: pointer;
 	}
 	.round-desk:hover,
 	.round-desk:focus-visible {
-		outline: 2px solid var(--table-text);
-		outline-offset: 1px;
+		background: var(--background-indent);
 	}
 	.round-desk img {
-		display: none;
+		display: block;
+		width: 22px;
+		height: 22px;
 	}
 	:global(body.app) {
 		overflow-x: auto;
@@ -873,6 +891,7 @@
 	}
 
 	.sidebar {
+		position: relative;
 		background: var(--background);
 		width: 100%;
 		height: var(--main-height);
@@ -886,6 +905,37 @@
 	.header {
 		height: auto;
 		padding-bottom: var(--padding);
+	}
+	.lock {
+		position: absolute;
+		right: var(--padding);
+		top: calc(var(--padding) + 4px);
+		height: var(--button-size);
+		width: 24px;
+		display: grid;
+		place-items: center;
+		padding: 0;
+		border: 0;
+		border-radius: var(--border-radius);
+		background: none;
+		color: var(--text-weak);
+		cursor: pointer;
+	}
+	.lock:hover,
+	.lock[aria-pressed='true'] {
+		color: var(--text-accent);
+		background: var(--background-indent);
+	}
+	/* locked in: clocks, flows, the board and Round Table stay; everything else steps out */
+	.locked .header :global(.top),
+	.locked .home,
+	.locked .tools > :global(:not(.round-desk)),
+	.locked .tabs :global(.addTab .switch),
+	.locked .title :global(.button) {
+		display: none;
+	}
+	.locked .header {
+		min-height: var(--button-size);
 	}
 	.tabs {
 		overflow-y: auto;
@@ -1026,31 +1076,38 @@
 			padding: 0;
 			min-width: 0;
 		}
+		/* phones: the arrow ends the tab row, so the icon row keeps its full tap targets */
+		.lock {
+			position: static;
+			grid-column: 4;
+			grid-row: 2;
+			justify-self: end;
+			width: 30px;
+			height: 34px;
+		}
+		/* the tabs share the arrow's row and stop just short of it */
+		.sidebar .lock ~ .tabs {
+			grid-column: 2 / -1;
+			grid-row: 2;
+			margin-right: 34px;
+		}
+		.locked .sidebar .lock ~ .tabs {
+			grid-column: 1 / -1;
+		}
 		.tools {
 			grid-column: 3;
 			grid-row: 1;
 			margin: 0;
 			flex-wrap: nowrap;
 		}
-		/* Phones get the logo instead of the words, in the top right corner. */
+		/* on phones the table sits in the top right corner */
 		.round-desk {
 			order: 1;
-			display: grid;
-			place-items: center;
-			width: 32px;
-			height: 32px;
 			min-width: 0;
 			min-height: 0;
 			margin-left: -4px;
-			padding: 0;
-			background: transparent;
-			border-radius: 50%;
-		}
-		.round-desk span {
-			display: none;
 		}
 		.round-desk img {
-			display: block;
 			width: 18px;
 			height: 18px;
 		}
