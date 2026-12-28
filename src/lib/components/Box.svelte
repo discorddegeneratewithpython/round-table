@@ -33,6 +33,8 @@
 	import { folded } from '$lib/models/fold';
 	import Tooltip from './Tooltip.svelte';
 	import Fold from './Fold.svelte';
+	import Lazy from '$lib/beta/Lazy.svelte';
+	import { engine, missed, stamp } from '$lib/beta/engine';
 	import { picked, moving, togglePick, movePickedTo, clearPicked } from '$lib/models/selection';
 
 	export let id: BoxId | FlowId;
@@ -47,7 +49,13 @@
 	let extensionIconSize = 10;
 	// TODO make updates more percise, don't update all boxes when one changes (do the same for focusId, basically ban stores from box)
 	$: $nodes, updateNodeData();
+	let drawn: ReturnType<typeof stamp> = null;
 	function updateNodeData() {
+		if (engine) {
+			const now = stamp($nodes, id);
+			if (now && drawn && now.value === drawn.value && now.shape === drawn.shape) return;
+			drawn = now;
+		}
 		// hold onto box and index value when it's deleted
 		let newNode = $nodes[id];
 		if (newNode != null) {
@@ -644,6 +652,7 @@
 			data-box={box == null ? undefined : id}
 			style={`--this-background: none`}
 			class:picked={$picked.has(asBox(id))}
+			class:missed={engine && $missed.has(id)}
 			on:mousedown|capture={pick}
 			class:left={node.children.length > 0}
 			class:right={index() == 0 && node.level > 1 && !parentIsEmpty}
@@ -762,18 +771,34 @@
 	{/if}
 
 	<ul class="children" class:isFolded>
-		{#each node.children as childId, _ (childId)}
-			<svelte:self
-				id={childId}
-				addSibling={addChild}
-				deleteSelf={deleteChild}
-				focusSibling={focusChild}
-				focusSiblingStrict={focusChildStrict}
-				focusParent={focusSelf}
-				dispatchSelfFocus={onChildFocus}
-				parentIsEmpty={box?.empty ?? false}
-				on:saveFocus
-			/>
+		{#each node.children as childId, at (childId)}
+			{#if engine && box == null}
+				<Lazy id={asBox(childId)} eager={at < 8}>
+					<svelte:self
+						id={childId}
+						addSibling={addChild}
+						deleteSelf={deleteChild}
+						focusSibling={focusChild}
+						focusSiblingStrict={focusChildStrict}
+						focusParent={focusSelf}
+						dispatchSelfFocus={onChildFocus}
+						parentIsEmpty={box?.empty ?? false}
+						on:saveFocus
+					/>
+				</Lazy>
+			{:else}
+				<svelte:self
+					id={childId}
+					addSibling={addChild}
+					deleteSelf={deleteChild}
+					focusSibling={focusChild}
+					focusSiblingStrict={focusChildStrict}
+					focusParent={focusSelf}
+					dispatchSelfFocus={onChildFocus}
+					parentIsEmpty={box?.empty ?? false}
+					on:saveFocus
+				/>
+			{/if}
 		{/each}
 	</ul>
 </div>
@@ -1080,6 +1105,9 @@
 	.unfoldButton:active,
 	.activeMouse .unfoldButton:active {
 		background-color: var(--this-background-active);
+	}
+	.content.missed {
+		box-shadow: inset -3px 0 0 var(--missed, #e5484d);
 	}
 	.content.picked {
 		outline: 2px solid var(--brand);

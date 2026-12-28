@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { engine } from '$lib/beta/engine';
 	import {
 		savedNodesDatas,
 		loadSavedNodes,
@@ -1025,6 +1026,8 @@
 				: 'Kept in this browser until you delete them. Clearing site data erases them, so download the ones that matter.'}
 			Flows use {size(used)}{desktop
 				? ', with room for as much as your disk holds'
+				: engine
+				? ''
 				: ' of about 5 MB'}.
 		</p>
 	</div>
