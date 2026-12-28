@@ -2,6 +2,10 @@
 
 Newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: tutorial that fits a phone
+
+- On phones the tutorial is now one short card per button, with Back, Next and Skip. No more cut off text or arrows pointing at nothing
+
 ## December 28, 2026: see your partner
 
 - Partner flow shows the box your partner is typing in, with their name, and which speech they're on
