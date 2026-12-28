@@ -4,7 +4,8 @@ Newest stuff on top. The bigger ones also get a post in [Releases](https://githu
 
 ## December 28, 2026: lock in
 
-- A small arrow next to your flow. Tap it and only the round stays: the flow, clocks, your flow tabs and Round Table. Tap again to get everything back
+- Phones: the toolbar above the flow fits on one line, no more sideways scrolling
+- On laptops and tablets, a small arrow next to your flow. Tap it and only the round stays: the flow, clocks, your flow tabs and Round Table. Tap again to get everything back
 - The Round Table button is the table on every screen, and the light and dark toggle has real line icons instead of an emoji sun
 
 ## December 28, 2026: tutorial that fits a phone
