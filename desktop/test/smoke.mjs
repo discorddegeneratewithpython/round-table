@@ -18,10 +18,22 @@ note('the page knows it is in the desktop app');
 
 if (step === 'write') {
 	await page.getByRole('button', { name: 'aff', exact: true }).first().click();
-	await page.locator('.flow textarea').first().fill('Desktop smoke flow');
-	await page.keyboard.press('Enter');
+	const box = page.locator('.flow textarea').first();
+	const add = async (keys, text) => {
+		await page.keyboard.press(keys);
+		await page.waitForTimeout(400);
+		await page.keyboard.type(text);
+	};
+	await box.click();
+	await box.fill('C1: Trade lowers prices');
+	await add('Shift+Enter', 'No link: the tariffs stay either way');
+	await box.click();
+	await add('Enter', 'C2: Exports bring jobs');
+	await add('Shift+Enter', 'Turn: pricier imports cost more jobs');
 	await page.waitForTimeout(1500);
 	note('a new flow takes typing');
+	const shot = await page.screenshot({ type: 'jpeg', quality: 80 });
+	console.log(`FLOWSHOT:${shot.toString('base64')}:TOHS`);
 	// fill what the browser engine allows, then keep writing
 	await page.evaluate(() => {
 		let chunk = 'x'.repeat(1 << 20);
