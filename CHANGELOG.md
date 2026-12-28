@@ -2,6 +2,11 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: partner sync sends only changes (beta)
+
+- In the Core beta, typing in a card now sends that card to your partner instead of every flow, and shared speeches aren't downloaded again
+- Partners on the main site and the beta still work together
+
 ## December 28, 2026: front page cleanup, big flows in Core
 
 - The first screen is just the table now. On iPhone the next section used to peek out under Safari's toolbar, so nothing below is drawn until you scroll
