@@ -3,10 +3,14 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import {
 	MAX_FILE,
 	type Creator,
+	type Have,
 	type Failure,
 	type RoomNamespace,
-	type Upload
+	type Upload,
+	validBoards,
+	validNote
 } from '$lib/server/rounds';
+import type { Patch } from '$lib/models/delta';
 import type { RequestHandler } from './$types';
 
 export const prerender = false;
@@ -27,7 +31,18 @@ export const GET: RequestHandler = async ({ request, platform }) => {
 	const token = request.headers.get('x-round-token') ?? '';
 	if (!platform || !validCode(key) || !token) return denied();
 	const version = request.headers.get('x-round-version') ?? '';
-	return send(await platform.env.ROOMS.getByName(key).view(token, version, place(request)));
+	return send(
+		await platform.env.ROOMS.getByName(key).view(token, version, place(request), have(request))
+	);
+};
+// An app that can take only the changes says what it already holds.
+const have = (request: Request): Have | undefined => {
+	const partners = request.headers.get('x-round-have');
+	if (partners === null) return;
+	return {
+		partners: partners.slice(0, 2000),
+		docs: (request.headers.get('x-round-docs') ?? '').slice(0, 2000)
+	};
 };
 // The id of the box a cursor is in, and nothing else.
 const place = (request: Request) => {
@@ -81,7 +96,7 @@ export const POST: RequestHandler = async ({ request, url, platform }) => {
 		device: await hash(request.headers.get('x-device'))
 	};
 	const token = request.headers.get('x-round-token') ?? '';
-	return act(data, token, platform.env.ROOMS, file, who, place(request));
+	return act(data, token, platform.env.ROOMS, file, who, place(request), have(request));
 };
 
 // Only a short fingerprint is kept, never the address itself.
@@ -121,7 +136,8 @@ async function act(
 	rooms: RoomNamespace,
 	file?: Upload,
 	who: Creator = {},
-	at = ''
+	at = '',
+	holding?: Have
 ) {
 	let key = typeof data.code === 'string' ? data.code.replace(/[\s-]/g, '').toUpperCase() : '';
 	if (data.action === 'create' || data.action === 'join') {
@@ -174,7 +190,17 @@ async function act(
 		const ack = Array.isArray(data.ack)
 			? data.ack.filter((a): a is string => typeof a === 'string').slice(0, 100)
 			: [];
-		return send(await room.snapshot(token, flow, flow === null ? null : boards, ack, at));
+		return send(await room.snapshot(token, flow, flow === null ? null : boards, ack, at, holding));
+	}
+	// Like snapshot, but only what changed since my last one. The room checks the result.
+	if (data.action === 'patch') {
+		const patch = data.patch as Patch;
+		if (!Number.isInteger(data.base) || !patch || !Array.isArray(patch.boards))
+			return fail('Invalid change.');
+		const ack = Array.isArray(data.ack)
+			? data.ack.filter((a): a is string => typeof a === 'string').slice(0, 100)
+			: [];
+		return send(await room.patch(token, Number(data.base), patch, ack, at, holding));
 	}
 	if (data.action === 'edit') {
 		const edit = cleanEdit(data.edit);
@@ -200,46 +226,4 @@ function cleanEdit(value: unknown) {
 	if (k === 'add' && uuid(e.parent))
 		return { oid, k, id, parent: e.parent, after: uuid(e.after) ? e.after : undefined };
 	return null;
-}
-
-function validNote(value: unknown) {
-	if (!value || typeof value !== 'object') return false;
-	const n = value as Record<string, unknown>;
-	return (
-		typeof n.tab === 'string' &&
-		typeof n.speech === 'string' &&
-		typeof n.text === 'string' &&
-		typeof n.gap === 'boolean' &&
-		Number.isInteger(n.depth) &&
-		Number(n.depth) >= 1 &&
-		(n.prep === undefined || n.prep === 'extend' || n.prep === 'read' || n.prep === 'drop')
-	);
-}
-
-function validBoards(value: unknown) {
-	if (!Array.isArray(value) || value.length > 20) return false;
-	let total = 0;
-	return value.every((board) => {
-		if (!board || typeof board !== 'object') return false;
-		const { title, invert, columns, boxes } = board as Record<string, unknown>;
-		if (typeof title !== 'string' || typeof invert !== 'boolean') return false;
-		if (
-			!Array.isArray(columns) ||
-			columns.length > 16 ||
-			!columns.every((c) => typeof c === 'string')
-		)
-			return false;
-		if (!Array.isArray(boxes) || (total += boxes.length) > 1500) return false;
-		return boxes.every(
-			(b) =>
-				b &&
-				typeof b === 'object' &&
-				typeof b.t === 'string' &&
-				Number.isInteger(b.d) &&
-				b.d >= 1 &&
-				b.d <= 16 &&
-				(b.p === undefined || ['extend', 'read', 'drop'].includes(b.p)) &&
-				(b.n === undefined || (typeof b.n === 'string' && b.n.length <= 1000))
-		);
-	});
 }
