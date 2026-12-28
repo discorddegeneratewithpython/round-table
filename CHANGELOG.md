@@ -2,6 +2,11 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: highlight part of a card (beta)
+
+- Select some words in a card and highlight or bold just those
+- Marks carry over to partners and to the Excel export
+
 ## December 28, 2026: your own format (beta)
 
 - Settings, Debate style, My own format: name your columns, set speech times and prep
