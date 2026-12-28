@@ -2,6 +2,20 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: new front page
+
+- Rebuilt [roundtabledebate.com](https://roundtabledebate.com) around the purple table, with real screenshots and the full list of what's on it
+- The new flowing engine has a name: Core. It's still in beta
+
+## December 28, 2026: the beta is the whole app now
+
+[roundtabledebate.com/beta](https://roundtabledebate.com/beta/) is now all of Round Table, looking and working the way you're used to, with a faster flow screen underneath. It replaces the small first beta from earlier today.
+
+- Only the card that changed redraws, and cards far off screen are built when you get to them
+- Drop alerts and argument story, bottom right. Dropped arguments get a red edge
+- The beta keeps its own saves (your main-site flows are copied in once, and the originals aren't touched), with no 5 MB ceiling
+- Rooms and partner codes work as they do on the main site. Sending only what changed is still on the list
+
 ## December 28, 2026: a new flowing engine, in beta
 
 It lives at [roundtabledebate.com/beta](https://roundtabledebate.com/beta/), separate from the main site. Public Forum only for now, and it doesn't have everything yet, so don't use it in a real round.
