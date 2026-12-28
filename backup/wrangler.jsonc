@@ -1,0 +1,10 @@
+{
+	// Cloud backup on its own, so putting it out can't touch the site or the rooms.
+	"name": "round-table-backup",
+	"main": "worker.js",
+	"compatibility_date": "2026-06-01",
+	"routes": [{ "pattern": "roundtabledebate.com/api/backup", "zone_name": "roundtabledebate.com" }],
+	"workers_dev": false,
+	"durable_objects": { "bindings": [{ "name": "BACKUPS", "class_name": "BackupObject" }] },
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["BackupObject"] }]
+}
