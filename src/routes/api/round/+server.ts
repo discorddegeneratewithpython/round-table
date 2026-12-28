@@ -27,7 +27,12 @@ export const GET: RequestHandler = async ({ request, platform }) => {
 	const token = request.headers.get('x-round-token') ?? '';
 	if (!platform || !validCode(key) || !token) return denied();
 	const version = request.headers.get('x-round-version') ?? '';
-	return send(await platform.env.ROOMS.getByName(key).view(token, version));
+	return send(await platform.env.ROOMS.getByName(key).view(token, version, place(request)));
+};
+// The id of the box a cursor is in, and nothing else.
+const place = (request: Request) => {
+	const at = request.headers.get('x-round-at') ?? '';
+	return /^[\w-]{1,64}$/.test(at) ? at : '';
 };
 export const POST: RequestHandler = async ({ request, url, platform }) => {
 	if (!platform) return fail('Rooms are unavailable.', 503);
@@ -75,7 +80,8 @@ export const POST: RequestHandler = async ({ request, url, platform }) => {
 		ip: await hash(request.headers.get('cf-connecting-ip')),
 		device: await hash(request.headers.get('x-device'))
 	};
-	return act(data, request.headers.get('x-round-token') ?? '', platform.env.ROOMS, file, who);
+	const token = request.headers.get('x-round-token') ?? '';
+	return act(data, token, platform.env.ROOMS, file, who, place(request));
 };
 
 // Only a short fingerprint is kept, never the address itself.
@@ -114,7 +120,8 @@ async function act(
 	token: string,
 	rooms: RoomNamespace,
 	file?: Upload,
-	who: Creator = {}
+	who: Creator = {},
+	at = ''
 ) {
 	let key = typeof data.code === 'string' ? data.code.replace(/[\s-]/g, '').toUpperCase() : '';
 	if (data.action === 'create' || data.action === 'join') {
@@ -167,7 +174,7 @@ async function act(
 		const ack = Array.isArray(data.ack)
 			? data.ack.filter((a): a is string => typeof a === 'string').slice(0, 100)
 			: [];
-		return send(await room.snapshot(token, flow, flow === null ? null : boards, ack));
+		return send(await room.snapshot(token, flow, flow === null ? null : boards, ack, at));
 	}
 	if (data.action === 'edit') {
 		const edit = cleanEdit(data.edit);
