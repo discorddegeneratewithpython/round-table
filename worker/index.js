@@ -28,6 +28,17 @@ export default {
 		// /down is a preview of the page; MAINTENANCE=on puts it up for everyone.
 		if (env.MAINTENANCE === 'on') return downResponse(api);
 		if (pathname === '/down') return downResponse(false, 200);
+		if (pathname === '/api/round/live') {
+			const code = url.searchParams.get('code') ?? '';
+			// Browsers always say where a socket comes from, so other sites can't open one.
+			if (
+				request.headers.get('upgrade') !== 'websocket' ||
+				request.headers.get('origin') !== url.origin ||
+				!/^[0-9A-F]{20}$/.test(code)
+			)
+				return new Response(null, { status: 400 });
+			return env.ROOMS.getByName(code).fetch(request);
+		}
 		try {
 			const response = await app.fetch(request, env, ctx);
 			if (response.status >= 500 && !api) return downResponse(false);

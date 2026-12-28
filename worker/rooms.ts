@@ -51,6 +51,78 @@ export class RoomObject extends DurableObject {
 			.map(({ id, name, at }) => ({ id, name, at }));
 	}
 
+	// The open line partners type over. The token comes in the first message, not the address.
+	async fetch(): Promise<Response> {
+		if (!(await this.meta())) return new Response(null, { status: 410 });
+		if (this.ctx.getWebSockets().length >= 40) return new Response(null, { status: 429 });
+		const [client, server] = Object.values(new WebSocketPair());
+		this.ctx.acceptWebSocket(server);
+		this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+		return new Response(null, { status: 101, webSocket: client });
+	}
+
+	private send(ws: WebSocket, message: object) {
+		try {
+			ws.send(JSON.stringify(message));
+		} catch {
+			// Already gone.
+		}
+	}
+
+	// Everyone on the line who has shown a partner code.
+	private tell(message: object, not?: WebSocket) {
+		for (const ws of this.ctx.getWebSockets())
+			if (ws !== not && ws.deserializeAttachment()) this.send(ws, message);
+	}
+
+	// Stops one seat from flooding the others. Memory only.
+	private pace = new WeakMap<WebSocket, { since: number; count: number }>();
+
+	async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
+		if (typeof data !== 'string' || data.length > 30_000) return ws.close(1009);
+		const rate = this.pace.get(ws) ?? { since: Date.now(), count: 0 };
+		if (Date.now() - rate.since >= 1000) Object.assign(rate, { since: Date.now(), count: 0 });
+		this.pace.set(ws, rate);
+		if (++rate.count > 80) return;
+		let m;
+		try {
+			m = JSON.parse(data);
+		} catch {
+			return ws.close(1003);
+		}
+		const who = ws.deserializeAttachment() as { id: string; name: string } | null;
+		if (!who) {
+			const meta = await this.meta();
+			const me = meta && typeof m?.token === 'string' && (await this.member(m.token));
+			if (!me || !me.team || !me.id) return ws.close(4001);
+			ws.serializeAttachment({ id: me.id, name: me.name });
+			return this.send(ws, { t: 'ready' });
+		}
+		if (typeof m?.box !== 'string' || !/^[\w-]{0,64}$/.test(m.box)) return;
+		const from = { from: who.id, name: who.name, box: m.box };
+		if (m.t === 'at') this.tell({ t: 'at', ...from }, ws);
+		else if (m.t === 'text' && m.box && typeof m.text === 'string' && m.text.length <= 4000)
+			this.tell({ t: 'text', ...from, text: m.text }, ws);
+	}
+
+	webSocketClose(ws: WebSocket) {
+		this.hangUp(ws);
+	}
+
+	webSocketError(ws: WebSocket) {
+		this.hangUp(ws);
+	}
+
+	private hangUp(ws: WebSocket) {
+		const who = ws.deserializeAttachment() as { id: string; name: string } | null;
+		if (who) this.tell({ t: 'at', from: who.id, name: who.name, box: '' }, ws);
+		try {
+			ws.close(1000);
+		} catch {
+			// Already closed.
+		}
+	}
+
 	private after(name: 'SEAT_HIDE_MS' | 'SEAT_FREE_MS', normal: number) {
 		return Number((this.env as Record<string, string>)[name]) || normal;
 	}
@@ -94,6 +166,8 @@ export class RoomObject extends DurableObject {
 	private async bump(meta: Meta) {
 		meta.version++;
 		await this.ctx.storage.put('meta', meta);
+		// Nobody has to wait for their next check to hear about it.
+		this.tell({ t: 'changed', v: meta.version });
 	}
 
 	private async state(meta: Meta, token: string, me: Member, have?: Have): Promise<State> {
@@ -376,12 +450,15 @@ export class RoomObject extends DurableObject {
 		const waiting = await this.ctx.storage.list({ prefix: `edit:${me.id}:` });
 		for (const key of waiting.keys()) await this.ctx.storage.delete(key);
 		this.cursors.delete(me.id ?? '');
+		for (const ws of this.ctx.getWebSockets())
+			if (ws.deserializeAttachment()?.id === me.id) ws.close(1000);
 		await this.ctx.storage.delete(`member:${token}`);
 		await this.bump(meta);
 		return { ok: true };
 	}
 
 	async alarm() {
+		for (const ws of this.ctx.getWebSockets()) ws.close(1000);
 		await this.ctx.storage.deleteAll();
 	}
 }
