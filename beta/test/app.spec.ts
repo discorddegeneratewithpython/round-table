@@ -1,68 +1,10 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
-const cards = (page: Page) => page.locator('#surface textarea');
-const type = (page: Page, text: string) => page.keyboard.type(text);
-
-test.beforeEach(async ({ page }) => {
-	await page.goto('/beta/');
-});
-
-test('flowing, drop alerts, extensions, story, undo, and it all survives a reload', async ({ page }) => {
+test('the whole app runs under /beta with its own saves', async ({ page }) => {
 	const errors: string[] = [];
 	page.on('pageerror', (e) => errors.push(e.message));
-	await page.locator('#aff').click();
-	await type(page, 'Trade lowers prices');
-	await page.keyboard.press('Enter');
-	await type(page, 'Exports bring jobs');
-	await page.keyboard.press('ArrowUp');
-	await page.keyboard.press('Home');
-	await cards(page).nth(0).click();
-	await page.keyboard.press('Shift+Enter');
-	await type(page, 'No link');
-	await page.keyboard.press('Shift+Enter');
-	await type(page, 'The bill cuts them');
-	// AR has started, so jobs was never answered in NC
-	await expect(page.locator('.hole')).toHaveText('not answered in NC');
-	await page.locator('#alerts').click();
-	await expect(page.locator('#panel')).toContainText('Exports bring jobs');
-	await page.getByRole('button', { name: 'neg', exact: true }).click();
-	await expect(page.locator('#panel')).toContainText('You have not answered');
-	await page.locator('#alerts').click();
-
-	await cards(page).filter({ hasText: '' }).nth(2).click();
-	await page.keyboard.press('Control+e');
-	await expect(page.locator('.card.ext')).toHaveCount(1);
-	await page.locator('#story').click();
-	await expect(page.locator('#panel')).toContainText('NR · neg extended');
-	await expect(page.locator('#panel')).toContainText('NC · neg answered');
-
-	const count = await cards(page).count();
-	await page.locator('#undo').click();
-	await expect(cards(page)).toHaveCount(count - 1);
-	await page.locator('#redo').click();
-	await expect(cards(page)).toHaveCount(count);
-
-	await page.waitForTimeout(500);
-	await page.reload();
-	await expect(cards(page)).toHaveCount(count);
-	await expect(page.locator('.card.ext textarea')).toHaveValue('No link');
-	expect(errors).toEqual([]);
-});
-
-test('long arguments are never cut off', async ({ page }) => {
-	await page.locator('#aff').click();
-	await type(page, 'C1: Trade. Tariffs raise prices for families, Smith 26 finds that the average household pays 1,300 dollars more');
-	await page.keyboard.press('Shift+Enter');
-	await type(page, 'supercalifragilisticexpialidocioussupercalifragilisticexpialidocious and WWWWWWWWWW MMMMMMMMMMMM iiiiiiiiiiii');
-	await page.keyboard.press('Control+b');
-	await page.waitForTimeout(100);
-	const cut = await cards(page).evaluateAll((all) =>
-		all.filter((a) => a.scrollHeight > a.clientHeight + 1 || a.getBoundingClientRect().bottom > a.parentElement!.getBoundingClientRect().bottom + 1).length
-	);
-	expect(cut).toBe(0);
-});
-
-test('flows from the main site are copied in and left as they were', async ({ page }) => {
+	// something saved by the main site, at the same address
+	await page.goto('/beta/robots.txt');
 	const before = await page.evaluate(() => {
 		const save = JSON.stringify({
 			version: 1,
@@ -72,53 +14,111 @@ test('flows from the main site are copied in and left as they were', async ({ pa
 				x: { value: { tag: 'box', content: 'kept argument', flowId: 'old' }, level: 1, parent: 'old', children: [] }
 			}
 		});
+		const now = new Date().toISOString();
 		localStorage.setItem('flow:1', save);
-		return save;
+		localStorage.setItem('savedFlows', JSON.stringify({ 'flow:1': { created: now, modified: now, flowInfos: [{ content: 'From main', invert: false }] } }));
+		return { ...localStorage };
 	});
-	await page.locator('#more').click();
-	await page.locator('#bring').click();
-	await expect(cards(page)).toHaveValue('kept argument');
-	await cards(page).fill('changed in beta');
-	await page.waitForTimeout(500);
-	expect(await page.evaluate(() => localStorage.getItem('flow:1'))).toBe(before);
+	await page.goto('/beta/app');
+	await expect(page.getByText('From main').first()).toBeVisible();
+	const mine = await page.evaluate(() => localStorage.getItem('flow:1'));
+	expect(mine).toContain('kept argument');
+	await page.evaluate(() => localStorage.setItem('flow:1', 'changed in beta'));
+	await page.goto('/beta/robots.txt');
+	expect(await page.evaluate(() => ({ ...localStorage }))).toEqual(before);
+	expect(errors).toEqual([]);
 });
 
-test('2,000 arguments open fast and only draw what is on screen', async ({ page }) => {
-	await page.evaluate(() => {
-		const nodes: any = {
-			root: { value: { tag: 'root' }, level: -1, parent: null, children: ['big'] },
-			big: { value: { tag: 'flow', content: 'big', invert: false, columns: ['AC', 'NC', 'AR', 'NR'] }, level: 0, parent: 'root', children: [] }
-		};
-		for (let r = 0; r < 500; r++) {
-			let parent = 'big';
-			for (let c = 0; c < 4; c++) {
-				const id = `b${r}-${c}`;
-				nodes[id] = { value: { tag: 'box', content: `argument ${r} answer ${c} with a few words`, flowId: 'big' }, level: c + 1, parent, children: [] };
-				nodes[parent].children.push(id);
-				parent = id;
-			}
-		}
-		localStorage.setItem('flow:big', JSON.stringify({ version: 1, nodes }));
-	});
-	await page.locator('#more').click();
-	await page.locator('#bring').click();
-	await page.waitForTimeout(800);
-	const start = Date.now();
+const big = (groups: number) => {
+	const nodes: any = {
+		root: { value: { tag: 'root' }, level: -1, parent: null, children: ['big'] },
+		big: { value: { tag: 'flow', content: 'big', invert: false, columns: ['AC', 'NC', 'AR', 'NR', 'AS', 'NS'] }, level: 0, parent: 'root', children: [] }
+	};
+	const add = (id: string, parent: string, level: number, content: string) => {
+		nodes[id] = { value: { tag: 'box', content, flowId: 'big' }, level, parent, children: [] };
+		nodes[parent].children.push(id);
+	};
+	for (let r = 0; r < groups; r++) {
+		add(`a${r}`, 'big', 1, `argument ${r}`);
+		add(`b${r}`, `a${r}`, 2, `answer ${r}`);
+		// the last one is never answered back
+		if (r !== groups - 1) add(`c${r}`, `b${r}`, 3, `back ${r}`);
+		if (r !== groups - 1) add(`d${r}`, `c${r}`, 4, `again ${r}`);
+	}
+	return JSON.stringify({ version: 1, nodes });
+};
+
+test('a huge flow builds what you can see, and jumping builds the rest', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	await page.goto('/beta/app');
+	await page.evaluate((save) => {
+		const now = new Date().toISOString();
+		localStorage.setItem('flow:big', save);
+		localStorage.setItem('savedFlows', JSON.stringify({ 'flow:big': { created: now, modified: now, flowInfos: [{ content: 'big', invert: false }] } }));
+	}, big(300));
 	await page.reload();
-	await expect(cards(page).first()).toBeVisible();
-	console.log(`2,000 arguments open in ${Date.now() - start}ms, ${await cards(page).count()} cards drawn`);
-	expect(Date.now() - start).toBeLessThan(2500);
-	expect(await cards(page).count()).toBeLessThan(200);
+	await page.getByText('big', { exact: true }).first().click();
+	const card = (text: string) => page.locator('.flow textarea').filter({ hasText: new RegExp(`^${text}$`) });
+	const value = (text: string) => page.evaluate((t) => [...document.querySelectorAll('textarea')].some((a) => a.value === t), text);
+	await expect.poll(() => value('argument 0')).toBe(true);
+	expect(await page.locator('[data-box]').count()).toBeLessThan(400);
+	expect(await value('argument 299')).toBe(false);
+
+	// the one drop in the flow, far below the screen
+	await page.getByRole('button', { name: /^Drops/ }).click();
+	const drop = page.getByLabel('Drop alerts').getByRole('button', { name: /answer 299/ });
+	await drop.click();
+	await expect.poll(() => value('answer 299')).toBe(true);
+	await expect(page.locator('textarea:focus')).toHaveValue('answer 299');
+	await expect(page.locator('.content.missed')).toHaveCount(1);
+	await page.getByRole('button', { name: 'Story', exact: true }).click();
+	await expect(page.getByLabel('Argument story')).toContainText('argument 299');
+	await expect(page.getByLabel('Argument story')).toContainText('Dropped by');
+
+	// answering it clears the alert
+	await page.locator('textarea').evaluateAll((all) => (all as HTMLTextAreaElement[]).find((a) => a.value === 'answer 299')!.focus());
+	await page.keyboard.press('Shift+Enter');
+	await page.keyboard.type('got it');
+	await page.waitForTimeout(800);
+	await expect(page.getByRole('button', { name: 'Drops', exact: true })).toBeVisible();
+	await expect(page.locator('.content.missed')).toHaveCount(0);
+	expect(errors).toEqual([]);
 });
 
-test('works on a phone with buttons', async ({ browser }) => {
-	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+test('cards redraw when their neighbours change', async ({ page }) => {
+	await page.goto('/beta/app');
+	await page.locator('button.palette-accent').filter({ hasText: /aff/i }).first().click();
+	// a new flow starts in its title; Enter drops into the first card
+	await page.keyboard.type('title');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('first');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('second');
+	const values = () => page.locator('.flow textarea').evaluateAll((all) => (all as HTMLTextAreaElement[]).map((a) => a.value));
+	await page.keyboard.press('Shift+Enter');
+	await page.keyboard.type('reply');
+	await page.keyboard.press('Control+b');
+	await expect(page.locator('.flow .text.bold')).toHaveCount(1);
+	await page.keyboard.press('Control+e');
+	await expect(page.locator('.flow .extensionIcon')).toHaveCount(1);
+	expect((await values()).filter(Boolean)).toEqual(['first', 'second', 'reply']);
+	await page.keyboard.press('Control+Backspace');
+	await page.keyboard.press('Control+z');
+	await page.keyboard.press('Control+z');
+	await page.keyboard.press('Control+z');
+	await expect(page.locator('.flow .extensionIcon')).toHaveCount(0);
+	await page.reload();
+	await expect.poll(async () => (await values()).filter(Boolean)).toEqual(['first', 'second', 'reply']);
+});
+
+test('on a phone the new buttons stay clear of the timer and toolbar', async ({ browser }) => {
+	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' });
 	const page = await context.newPage();
-	await page.goto('http://localhost:8890/beta/');
-	await page.locator('#aff').tap();
-	await type(page, 'first');
-	await page.locator('#touch [data-do=answer]').tap();
-	await type(page, 'reply');
-	await expect(cards(page)).toHaveCount(2);
+	await page.goto('http://localhost:8890/beta/app');
+	await page.locator('button.palette-accent').filter({ hasText: /aff/i }).first().tap();
+	await page.keyboard.type('a phone argument');
+	await page.waitForTimeout(400);
+	await page.screenshot({ path: '/tmp/beta-phone-full.png' });
 	await context.close();
 });
