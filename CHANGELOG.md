@@ -2,6 +2,13 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: saved flows cleanup
+
+- New flow and Add on top, search, star and sort right under. Folder, tournament and open file live in Add
+- Picking several things is one slim row now. Start it from the ⋯ menu, or Cmd/Ctrl-click
+- Trash and the tutorial are small links under the list, and the date filter is gone
+- On the main site and the beta
+
 ## December 28, 2026: cloud backup (beta)
 
 - Turn it on from the file button on [the beta](https://roundtabledebate.com/beta/app). No account, just a recovery key
