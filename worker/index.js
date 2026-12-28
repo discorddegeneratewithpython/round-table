@@ -30,7 +30,12 @@ export default {
 		if (pathname === '/down') return downResponse(false, 200);
 		try {
 			const response = await app.fetch(request, env, ctx);
-			return response.status >= 500 && !api ? downResponse(false) : response;
+			if (response.status >= 500 && !api) return downResponse(false);
+			// The spare workers.dev address stays usable but out of search results.
+			if (!url.hostname.endsWith('.workers.dev') || response.status === 101) return response;
+			const copy = new Response(response.body, response);
+			copy.headers.set('x-robots-tag', 'noindex');
+			return copy;
 		} catch (error) {
 			console.error(error);
 			return downResponse(api);
