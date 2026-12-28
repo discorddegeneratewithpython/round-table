@@ -3,6 +3,15 @@
 	export let size: string = '1rem';
 	let icons: { name: string; svg: string }[] = [
 		{
+			name: 'sun',
+			svg: `<circle cx="50" cy="50" r="19" stroke-width="9"/>
+<path d="M50 7V15M50 85V93M7 50H15M85 50H93M19.6 19.6L25.3 25.3M74.7 74.7L80.4 80.4M80.4 19.6L74.7 25.3M25.3 74.7L19.6 80.4" stroke-width="9" stroke-linecap="round"/>`
+		},
+		{
+			name: 'moon',
+			svg: `<path d="M86 60A38 38 0 1 1 40 14A30 30 0 0 0 86 60Z" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`
+		},
+		{
 			name: 'dots',
 			svg: `<circle cx="26.25" cy="50.25" r="5.625" stroke-width="11.25"/>
 <circle cx="71.25" cy="80.25" r="5.625" stroke-width="11.25"/>

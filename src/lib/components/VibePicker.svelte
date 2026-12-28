@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { settings } from '$lib/models/settings';
+	import Icon from './Icon.svelte';
 
 	// Color pairs: the first hue is aff, the second is neg.
 	const pairs = [
@@ -61,7 +62,7 @@
 		aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
 		on:click={toggleDark}
 	>
-		{dark ? '☀' : '☾'}
+		<Icon name={dark ? 'sun' : 'moon'} size="1.15rem" />
 	</button>
 	<button
 		type="button"
