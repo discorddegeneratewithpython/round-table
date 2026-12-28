@@ -12,7 +12,7 @@ I started from [Flower](https://github.com/Ashwagandhae/debate-flow), which alre
 
 ## features
 
-Click one to see how it works.
+take the tour, one seat at a time.
 
 - [**Tournament workspaces**](docs/feature-tournaments.md): Every round, RFD and case from one tournament in one place
 - [**Speech drop**](docs/feature-speech-drop.md): Share your speech doc with the whole round
