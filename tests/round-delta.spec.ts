@@ -206,3 +206,62 @@ test('the room refuses stale or oversized changes, and old apps see the same rep
 	expect(current.partners[0].same).toBe(true);
 	expect(current.partners[0].boards).toBeUndefined();
 });
+
+test('partners type on the same notes page, and private notes stay private', async ({ browser }) => {
+	test.skip(!process.env.VITE_ENGINE, 'needs the app built with VITE_ENGINE=1');
+	test.setTimeout(90_000);
+	const shots = process.env.SHOTS;
+	const seat = async (name: string) => {
+		const context = await browser.newContext(
+			shots
+				? {
+						viewport: { width: 390, height: 664 },
+						deviceScaleFactor: 2,
+						isMobile: true,
+						hasTouch: true,
+						colorScheme: 'dark'
+					}
+				: {}
+		);
+		const page = await context.newPage();
+		await page.goto(BASE + '/app');
+		await page.getByRole('button', { name: 'aff', exact: true }).click();
+		await page.getByRole('button', { name: 'Round Table' }).click();
+		await page.getByLabel('Display name').fill(name);
+		return page;
+	};
+	const me = await seat('Alex');
+	await me.getByRole('button', { name: 'Create round' }).click();
+	const code = await me.locator('dialog code').nth(0).innerText();
+	const team = await me.locator('dialog code').nth(1).innerText();
+	const sam = await seat('Sam');
+	await sam.getByLabel('Round code', { exact: true }).fill(code);
+	await sam.getByLabel('Partner code').fill(team);
+	await sam.getByRole('button', { name: 'Join' }).click();
+	for (const page of [me, sam]) {
+		await page.getByRole('button', { name: /^Partner/ }).click();
+		if (shots && page === me) await page.screenshot({ path: `${shots}/notes-button.png` });
+		await page.getByRole('button', { name: 'Open team notes' }).click();
+	}
+	const mine = (p: Page) => p.getByPlaceholder('type notes here');
+	await mine(me).fill('private to Alex');
+	for (const page of [me, sam]) await page.getByRole('tab', { name: /Team/ }).click();
+	const shared = (p: Page) => p.getByLabel('Team notes');
+	await shared(me).fill('judge likes weighing\n');
+	await expect(shared(sam)).toHaveValue('judge likes weighing\n', { timeout: 15_000 });
+	// both type at once, in different places
+	await Promise.all([
+		shared(me).press('Control+Home').then(() => shared(me).pressSequentially('ALEX. ')),
+		shared(sam).press('Control+End').then(() => shared(sam).pressSequentially('turn the DA'))
+	]);
+	for (const page of [me, sam])
+		await expect(shared(page)).toHaveValue('ALEX. judge likes weighing\nturn the DA', {
+			timeout: 15_000
+		});
+	if (shots) await me.screenshot({ path: `${shots}/notes-team.png` });
+	await sam.getByRole('tab', { name: 'Mine' }).click();
+	await expect(mine(sam)).toHaveValue('');
+	await me.reload();
+	await me.getByRole('tab', { name: /Team/ }).click();
+	await expect(shared(me)).toHaveValue('ALEX. judge likes weighing\nturn the DA');
+});
