@@ -195,6 +195,8 @@ function cleanEdit(value: unknown) {
 	if (k === 'set' && text(e.was) && text(e.t)) return { oid, k, id, was: e.was, t: e.t };
 	if (k === 'del' && text(e.was)) return { oid, k, id, was: e.was };
 	if (k === 'cross' && typeof e.v === 'boolean') return { oid, k, id, v: e.v };
+	if (k === 'note' && text(e.was) && text(e.t) && e.t.length <= 1000)
+		return { oid, k, id, was: e.was, t: e.t };
 	if (k === 'add' && uuid(e.parent))
 		return { oid, k, id, parent: e.parent, after: uuid(e.after) ? e.after : undefined };
 	return null;
@@ -236,7 +238,8 @@ function validBoards(value: unknown) {
 				Number.isInteger(b.d) &&
 				b.d >= 1 &&
 				b.d <= 16 &&
-				(b.p === undefined || ['extend', 'read', 'drop'].includes(b.p))
+				(b.p === undefined || ['extend', 'read', 'drop'].includes(b.p)) &&
+				(b.n === undefined || (typeof b.n === 'string' && b.n.length <= 1000))
 		);
 	});
 }
