@@ -1165,21 +1165,39 @@ test('a partner cursor shows on the box they are in, and losing signal says so',
 });
 
 test('lock in hides what the round does not need, and survives a reload', async ({ browser }) => {
-	for (const viewport of [
-		{ width: 1100, height: 700 },
-		{ width: 390, height: 844 }
-	]) {
-		const page = await browser.newPage({ viewport });
+	const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'aff', exact: true }).first().click();
+	const lock = page.getByRole('button', { name: 'Lock in' });
+	await lock.click();
+	await page.reload();
+	await expect(lock).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByRole('button', { name: 'Home' })).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Round Table' })).toBeVisible();
+	// phones have no arrow, and a locked window narrowed to phone size shows everything
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(lock).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Home' })).toBeVisible();
+	await page.close();
+});
+
+test('the flow toolbar fits a phone without scrolling', async ({ browser }) => {
+	for (const width of [320, 390]) {
+		const page = await browser.newPage({ viewport: { width, height: 780 }, hasTouch: true });
 		await page.goto(BASE + '/app');
 		await page.getByRole('button', { name: 'aff', exact: true }).first().click();
-		const lock = page.getByRole('button', { name: 'Lock in' });
-		await lock.click();
-		await page.reload();
-		await expect(lock).toHaveAttribute('aria-pressed', 'true');
-		await expect(page.getByRole('button', { name: 'Home' })).toBeHidden();
-		await expect(page.getByRole('button', { name: 'Round Table' })).toBeVisible();
-		await lock.click();
-		await expect(page.getByRole('button', { name: 'Home' })).toBeVisible();
+		const bar = page.locator('.box-control');
+		await expect(bar.locator('button:visible')).toHaveCount(10);
+		const right = await bar.evaluate((el) => ({
+			scroll: el.scrollWidth - el.clientWidth,
+			last: Math.max(
+				...[...el.querySelectorAll('.showButtons button')].map(
+					(b) => b.getBoundingClientRect().right
+				)
+			)
+		}));
+		expect(right.scroll).toBeLessThanOrEqual(0);
+		expect(right.last).toBeLessThanOrEqual(width);
 		await page.close();
 	}
 });
