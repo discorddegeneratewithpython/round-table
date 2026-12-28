@@ -29,6 +29,8 @@
 		type Edit
 	} from '$lib/models/partnerView';
 	import { applyPartnerEdits } from '$lib/models/partnerEdits';
+	import { diff, patched, type Patch } from '$lib/models/delta';
+	import { engine } from '$lib/beta/engine';
 	import { lost, myPlace, peers } from '$lib/models/presence';
 	type Doc = {
 		id: string;
@@ -44,6 +46,10 @@
 		boards?: Board[] | null;
 		updated: number;
 		edits?: Edit[];
+		rev?: number;
+		same?: boolean;
+		from?: number;
+		patch?: Patch;
 	};
 	type RoomState = {
 		code?: string;
@@ -56,6 +62,8 @@
 		version?: string;
 		unchanged?: boolean;
 		edits?: Edit[];
+		mine?: number;
+		resend?: boolean;
 	};
 	let inbox: Edit[] = [],
 		sending = false;
@@ -316,25 +324,29 @@
 				'x-round-code': code,
 				'x-round-token': token,
 				'x-round-version': version,
-				...(team ? { 'x-round-at': myPlace() } : {})
+				...(team ? { 'x-round-at': myPlace() } : {}),
+				...(engine ? holding() : {})
 			},
 			body
 		});
 		const value = await res.json();
 		lost.set(false);
 		// No list from a poll means nobody else has a cursor out.
-		if (res.ok && (!action || action === 'snapshot')) peers.set(value.at ?? []);
+		if (res.ok && (!action || action === 'snapshot' || action === 'patch') && !value.resend)
+			peers.set(value.at ?? []);
 		if (!res.ok)
 			throw Object.assign(new Error(value.error || 'Room request failed.'), { status: res.status });
 		return value;
 	}
 	function apply(state: RoomState) {
-		if (state.unchanged) return;
+		if (state.unchanged || state.resend) return;
 		// A slow poll can land after a newer response; keep the newer one.
 		if (Number(state.version) < Number(version)) return;
 		version = state.version ?? '';
-		docs = state.docs;
-		partners = state.partners;
+		docs = state.docs.map((d) => ({ ...d, text: d.text || textOf(d.id) }));
+		partners = state.partners.map(whole);
+		// Anything that couldn't be filled in is asked for again in full.
+		if (partners.some((p) => p.rev === -1) || docs.some((d) => !d.text)) version = '';
 		// Set now, so a change never drops off the board before the new copy is on it.
 		boardPartners.set(partners);
 		inbox = state.edits ?? [];
@@ -349,6 +361,47 @@
 			lastActive = Date.now();
 		}
 		if (state.ownId) ownIds.add(state.ownId);
+	}
+	// What I already hold, so the room sends only what changed.
+	function holding(): Record<string, string> {
+		return {
+			'x-round-have': partners
+				.filter((p) => p.id && (p.rev ?? -1) >= 0)
+				.map((p) => `${p.id}:${p.rev}`)
+				.join(),
+			'x-round-docs': docs
+				.filter((d) => d.text)
+				.map((d) => d.id)
+				.join()
+		};
+	}
+	const textOf = (id: string) => docs.find((d) => d.id === id)?.text ?? '';
+	// Puts a partner's flows back together from a "same" or "changed" reply.
+	function whole(p: RoomState['partners'][number]) {
+		if (!p.same && !p.patch) return p;
+		const { same, patch, from, ...rest } = p;
+		const old = partners.find((o) => o.id === p.id);
+		if (old && old.rev === (same ? p.rev : from))
+			try {
+				const copy = patch ? patched(old, patch) : old;
+				return { ...rest, flow: copy.flow as Note[], boards: copy.boards as Board[] | null };
+			} catch {
+				/* fall through and ask again */
+			}
+		return { ...rest, flow: old?.flow ?? [], boards: old?.boards, rev: -1 };
+	}
+	// The copy of my flows the room confirmed last.
+	let sent: { rev: number; flow: Note[]; boards: Board[] | null } | null = null;
+	async function share(flow: Note[], boards: Board[] | null, ack: string[]) {
+		const base = sent;
+		sent = null;
+		const state = await (base
+			? api('patch', { base: base.rev, patch: diff(base, { flow, boards }), ack })
+			: api('snapshot', { flow, boards, ack }));
+		// A room that answers without a number gets whole copies.
+		if (engine && state.mine !== undefined && !state.resend)
+			sent = JSON.parse(JSON.stringify({ rev: state.mine, flow, boards }));
+		return state;
 	}
 	// My changes to a partner's flow go up one at a time, in the order I made them.
 	async function flush() {
@@ -420,9 +473,9 @@
 			if (team && new TextEncoder().encode(snap).byteLength > 350_000)
 				throw new Error('This flow is too large to share live.');
 			const update = Boolean(team && (snap !== lastSnapshot || ack.length));
-			const state = await (update ? api('snapshot', { flow, boards, ack }) : api());
+			const state = await (update ? share(flow!, boards, ack) : api());
 			if (session !== token) return;
-			if (update) lastSnapshot = snap;
+			if (update) lastSnapshot = state.resend ? '' : snap;
 			apply(state);
 			roomError = '';
 			if (auto && aiAllowed && !aiBusy && access && !preflow) {
@@ -509,6 +562,7 @@
 		partners = [];
 		auto = false;
 		lastSnapshot = '';
+		sent = null;
 		joinCode = '';
 		joinTeam = '';
 		preflow = '';
