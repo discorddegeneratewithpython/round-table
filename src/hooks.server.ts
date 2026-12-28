@@ -32,7 +32,7 @@ const text = `<noscript>
 				<li>Speech drop by round code, partner flow by partner code</li>
 				<li>Build a speech from your block file</li>
 				<li>Tournament workspaces for rounds, RFDs and files</li>
-				<li>Core, our own flowing engine, in beta: drop alerts and argument stories</li>
+				<li>Core, the new efficient engine, in beta</li>
 				<li>Works with no signal after the first visit</li>
 			</ul>
 			<p><a href="/app">Open the app</a>. It needs JavaScript.</p>
