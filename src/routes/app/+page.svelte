@@ -581,7 +581,18 @@
 		lockedIn = !lockedIn;
 		sessionStorage.setItem('lockedIn', lockedIn ? '1' : '0');
 	}
-	$: locked = lockedIn && (!atHome || !!$viewing);
+	// laptops and tablets only: a phone never shows the arrow and is never locked
+	const phoneQuery =
+		typeof matchMedia == 'undefined'
+			? null
+			: matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)');
+	let phone = !!phoneQuery?.matches;
+	onMount(() => {
+		const watch = () => (phone = !!phoneQuery?.matches);
+		phoneQuery?.addEventListener('change', watch);
+		return () => phoneQuery?.removeEventListener('change', watch);
+	});
+	$: locked = lockedIn && !phone && (!atHome || !!$viewing);
 
 	function fixScroll(event: Event) {
 		const el = event.currentTarget as HTMLDivElement;
@@ -686,7 +697,7 @@
 					]}
 				/>
 			</div>
-			{#if !atHome || $viewing}
+			{#if !phone && (!atHome || $viewing)}
 				<button
 					type="button"
 					class="lock"
@@ -1075,24 +1086,6 @@
 			grid-row: 1;
 			padding: 0;
 			min-width: 0;
-		}
-		/* phones: the arrow ends the tab row, so the icon row keeps its full tap targets */
-		.lock {
-			position: static;
-			grid-column: 4;
-			grid-row: 2;
-			justify-self: end;
-			width: 30px;
-			height: 34px;
-		}
-		/* the tabs share the arrow's row and stop just short of it */
-		.sidebar .lock ~ .tabs {
-			grid-column: 2 / -1;
-			grid-row: 2;
-			margin-right: 34px;
-		}
-		.locked .sidebar .lock ~ .tabs {
-			grid-column: 1 / -1;
 		}
 		.tools {
 			grid-column: 3;
