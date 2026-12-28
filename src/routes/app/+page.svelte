@@ -59,6 +59,7 @@
 	import { getDebateStyleFlow, type DebateStyleFlow } from '$lib/models/debateStyle';
 
 	import PartnerBoard from '$lib/components/PartnerBoard.svelte';
+	import { liveText, withLive } from '$lib/models/live';
 	import TableMark from '$lib/components/TableMark.svelte';
 	import SelectionBar from '$lib/components/SelectionBar.svelte';
 	import { clearPicked, picked } from '$lib/models/selection';
@@ -117,7 +118,8 @@
 			.filter((o) => o.to === watching?.id && !watching?.edits?.some((e) => e.oid === o.edit.oid))
 			.map((o) => o.edit)
 	] as Edit[];
-	$: theirs = watching?.boards?.map((b) => previewEdits(b, waiting)) ?? null;
+	$: typed = watching?.id ? $liveText[watching.id] : undefined;
+	$: theirs = watching?.boards?.map((b) => previewEdits(withLive(b, typed), waiting)) ?? null;
 	$: theirBoard = theirs?.[Math.min(partnerTab, theirs.length - 1)];
 	let watched: string | null = null;
 	$: if (($viewing?.key ?? null) !== watched) switched($viewing?.key ?? null);
