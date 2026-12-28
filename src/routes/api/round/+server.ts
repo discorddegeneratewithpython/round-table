@@ -202,6 +202,12 @@ async function act(
 			: [];
 		return send(await room.patch(token, Number(data.base), patch, ack, at, holding));
 	}
+	if (data.action === 'notes') {
+		const { base, text } = data;
+		if (typeof base !== 'string' || typeof text !== 'string' || text.length > 20_000)
+			return fail('Team notes are limited to 20,000 characters.');
+		return send(await room.notes(token, base.slice(0, 20_000), text));
+	}
 	if (data.action === 'edit') {
 		const edit = cleanEdit(data.edit);
 		if (!edit || typeof data.to !== 'string') return fail('Invalid change.');
