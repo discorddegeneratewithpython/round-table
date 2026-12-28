@@ -2,6 +2,12 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: live typing (beta)
+
+- In a round with your partner code, you see your partner's words as they type them
+- New cards and their marker show up right away
+- If the wifi blocks it or drops, it goes back to checking every second or so and catches up
+
 ## December 28, 2026: highlight part of a card (beta)
 
 - Select some words in a card and highlight or bold just those
