@@ -96,9 +96,10 @@ export class History {
 		this.nextBeforeFocus = beforeFocus;
 	}
 	setPrevAfterFocus(afterFocus: BoxId | FlowId | null) {
-		// only allow setting afterFocus once
-		if (this.actions[this.index].afterFocus != null) return;
-		this.actions[this.index].afterFocus = afterFocus;
+		// only allow setting afterFocus once. After undoing everything there is no action to set it on.
+		const action = this.actions[this.index];
+		if (!action || action.afterFocus != null) return;
+		action.afterFocus = afterFocus;
 	}
 	add(actionBundle: ActionBundle) {
 		const action = {
