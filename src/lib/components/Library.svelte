@@ -38,6 +38,7 @@
 	} from '$lib/models/library';
 	import { downloadSelection } from '$lib/models/backup';
 	import TournamentPanel from './TournamentPanel.svelte';
+	import { desktop } from '$lib/models/desktop';
 	import { readVersions, addVersion, type Version } from '$lib/models/versions';
 	import { markOpened, readOpened } from '$lib/models/opened';
 	import { nodes, newNodes, sideDocText } from '$lib/models/store';
@@ -1022,7 +1023,9 @@
 			{view === 'trash'
 				? 'Trash keeps things until you delete them for good.'
 				: 'Kept in this browser until you delete them. Clearing site data erases them, so download the ones that matter.'}
-			Flows use {size(used)} of about 5 MB.
+			Flows use {size(used)}{desktop
+				? ', with room for as much as your disk holds'
+				: ' of about 5 MB'}.
 		</p>
 	</div>
 	{#if done}

@@ -2,7 +2,8 @@
 	// The paperwork of a tournament: opponent cases, judge notes and research at the
 	// top, and a drop spot for the RFD inside each round. Only the text is kept.
 	import { library, addDoc, removeDoc, type DocTag } from '$lib/models/library';
-	import { documentText } from '$lib/models/roundPrep';
+	import { documentText, KEPT_LIMITS } from '$lib/models/roundPrep';
+	import { desktop } from '$lib/models/desktop';
 
 	export let folder: string;
 
@@ -12,7 +13,7 @@
 		judge: 'Judge notes',
 		research: 'Research'
 	};
-	const MAX = 100_000;
+	const MAX = desktop ? Infinity : 100_000;
 
 	$: info = $library.folders[folder];
 	$: round = info?.kind === 'round';
@@ -50,7 +51,7 @@
 			busy = true;
 			problem = '';
 			try {
-				const body = await documentText(file);
+				const body = await documentText(file, KEPT_LIMITS);
 				if (!body) throw new Error('No readable text in that file.');
 				save(file.name, body);
 			} catch (e) {
