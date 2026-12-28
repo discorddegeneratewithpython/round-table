@@ -14,6 +14,8 @@
 	import { openFolder, fileFlow, renameFlow, refreshLibrary } from '$lib/models/library';
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
 	import Flow from '$lib/components/Flow.svelte';
+	import Insights from '$lib/beta/Insights.svelte';
+	import { engine } from '$lib/beta/engine';
 	import Title from '$lib/components/Title.svelte';
 	import BoxControl from '$lib/components/BoxControl.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -800,6 +802,7 @@
 					>
 						<Flow on:focusFlow={focusFlow} flowId={$selectedFlowId} />
 					</div>
+					{#if engine && !$presenting}<Insights flowId={$selectedFlowId} />{/if}
 				{/key}
 			{/if}
 			{#if showSideDoc}
