@@ -2,6 +2,17 @@
 
 Newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: debate flow, upgraded.
+
+- New tagline on the front page, share card and search description
+- Cleaner icon tags so search engines pick up the table
+
+## December 28, 2026: tournament workspaces
+
+- "+ Tournament" sits next to "+ Folder". Inside one, "+ New round" makes the round and its flow
+- Each round has a spot for the RFD: paste it from Tabroom, or upload a PDF, .docx or text file
+- Keep opponent cases, judge notes and research on the tournament itself
+
 ## December 28, 2026: notes on arguments
 
 - Pin a note to any argument: tap ⋯ on the box (or right click it). It shows under the argument and never goes into a speech

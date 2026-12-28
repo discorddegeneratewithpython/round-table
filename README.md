@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://roundtabledebate.com"><img src="docs/banner.png" alt="Round Table. Pull up a chair. Flow the round." width="100%"></a>
+  <a href="https://roundtabledebate.com"><img src="docs/banner.png" alt="Round Table. debate flow, upgraded." width="100%"></a>
 </p>
 
 # hey, this is Round Table
