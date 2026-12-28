@@ -2,6 +2,12 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: team notes (beta)
+
+- In a round with your partner code, the notes panel has a Team page you both type on. Mine stays private
+- Team notes stay on your device after the round, with a button to add them to yours
+- The notes panel fills the whole width on phones
+
 ## December 28, 2026: spreadsheet download fix
 
 - Download as XLSX did nothing if two flows had the same name. Now the second one gets a (2)
