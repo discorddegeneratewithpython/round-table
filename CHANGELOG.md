@@ -2,6 +2,12 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: front page cleanup, big flows in Core
+
+- The first screen is just the table now. On iPhone the next section used to peek out under Safari's toolbar, so nothing below is drawn until you scroll
+- The rest of the front page is reorganized into while you flow, during the round, after the round and wherever you are
+- Fixed in the Core beta: jumping to the bottom of a huge flow no longer snaps you back up or freezes
+
 ## December 28, 2026: new front page
 
 - Rebuilt [roundtabledebate.com](https://roundtabledebate.com) around the purple table, with real screenshots and the full list of what's on it
