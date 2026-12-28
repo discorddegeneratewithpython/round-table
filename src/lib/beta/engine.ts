@@ -23,9 +23,20 @@ export function stamp(nodes: Nodes, id: AnyId) {
 	};
 }
 
-export function leaves(nodes: Nodes, id: BoxId): number {
-	const kids = nodes[id]?.children as BoxId[] | undefined;
-	return kids?.length ? kids.reduce((n, kid) => n + leaves(nodes, kid), 0) : 1;
+/** Roughly how tall an argument and its answers will be, as [lines of text, rows]. */
+export function size(nodes: Nodes, id: BoxId): [number, number] {
+	const node = nodes[id];
+	const text = node?.value.tag === 'box' ? node.value.content : '';
+	// a card at the usual width fits about 24 letters a line
+	const own = Math.max(1, Math.ceil(text.length / 24));
+	let lines = 0;
+	let rows = 0;
+	for (const kid of (node?.children ?? []) as BoxId[]) {
+		const [l, r] = size(nodes, kid);
+		lines += l;
+		rows += r;
+	}
+	return [Math.max(own, lines), Math.max(1, rows)];
 }
 
 /** Whether `id` is this argument or one of its answers. */

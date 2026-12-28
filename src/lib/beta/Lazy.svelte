@@ -3,12 +3,13 @@
 	import { nodes } from '$lib/models/store';
 	import { focusId } from '$lib/models/focus';
 	import type { BoxId } from '$lib/models/node';
-	import { holds, leaves, quiet } from './engine';
+	import { holds, quiet, size } from './engine';
 
 	export let id: BoxId;
 	export let eager = false;
 
 	let shown = eager;
+	$: [lines, rows] = shown ? [0, 0] : size($nodes, id);
 	let space: HTMLElement;
 	function show() {
 		if (shown) return;
@@ -32,5 +33,9 @@
 {#if shown}
 	<slot />
 {:else}
-	<div bind:this={space} style={`height: calc(${leaves($nodes, id)} * (1.5em + var(--padding) * 2));`} />
+	<!-- never the browser's scroll anchor: it goes away, and the view would jump -->
+	<div
+		bind:this={space}
+		style={`overflow-anchor: none; height: calc(${lines * 1.5}em + ${rows * 2} * var(--padding));`}
+	/>
 {/if}
