@@ -1,0 +1,11 @@
+{
+	"name": "round-table-beta",
+	"main": "worker.js",
+	"compatibility_date": "2026-06-01",
+	"assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": true },
+	"routes": [
+		{ "pattern": "roundtabledebate.com/beta", "zone_name": "roundtabledebate.com" },
+		{ "pattern": "roundtabledebate.com/beta/*", "zone_name": "roundtabledebate.com" }
+	],
+	"workers_dev": false
+}
