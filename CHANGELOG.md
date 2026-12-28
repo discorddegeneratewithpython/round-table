@@ -2,6 +2,10 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: undo fix
+
+- Fixed an old error that could hit after undoing everything and then pressing more keys (in the beta; the main site gets it with its next update)
+
 ## December 28, 2026: partner sync sends only changes (beta)
 
 - In the Core beta, typing in a card now sends that card to your partner instead of every flow, and shared speeches aren't downloaded again
