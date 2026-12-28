@@ -1,3 +1,4 @@
+import { desktop } from './desktop';
 import type { BoxId, Nodes } from './node';
 
 export type Note = {
@@ -72,7 +73,11 @@ export function warmReaders() {
 }
 
 // Block files never leave the device, so they can be far bigger than a speech.
-export const BLOCK_LIMITS = { bytes: 40_000_000, chars: 2_000_000 };
+export const BLOCK_LIMITS = desktop
+	? { bytes: Infinity, chars: Infinity }
+	: { bytes: 40_000_000, chars: 2_000_000 };
+// files that stay on this device: the desktop app takes them at any size
+export const KEPT_LIMITS = desktop ? BLOCK_LIMITS : undefined;
 
 export async function documentText(file: File, limit = { bytes: 10_000_000, chars: 250_000 }) {
 	if (!SPEECH_FILE.test(file.name)) throw new Error('Use a PDF, .docx, .txt or .md file.');
@@ -87,7 +92,8 @@ export async function documentText(file: File, limit = { bytes: 10_000_000, char
 						? ' For a block file, use Upload a block file under Speech builder.'
 						: '')
 			);
-	} else if (file.size > 1_500_000) throw new Error('Choose a file under 1.5 MB.');
+	} else if (file.size > Math.max(1_500_000, limit === BLOCK_LIMITS && desktop ? Infinity : 0))
+		throw new Error('Choose a file under 1.5 MB.');
 	if (/\.pdf$/i.test(file.name)) {
 		const { pdfText } = await import('./pdfText').catch(noReader);
 		return pdfText(await file.arrayBuffer(), limit.chars);

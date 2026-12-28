@@ -1,11 +1,13 @@
 // Earlier states of a saved flow. They are a safety net, so they give way first
 // when the browser runs low on room.
+import { desktop } from './desktop';
+
 export type Version = { at: string; data: string };
 
 const slot = (key: string) => `versions:${key}`;
-const KEEP = 8;
+const KEEP = desktop ? 100 : 8;
 // one flow's history never takes more than this
-const MOST = 400_000;
+const MOST = desktop ? Infinity : 400_000;
 // an edit this long after the last version keeps the state from before it
 const GAP = 10 * 60_000;
 

@@ -1,3 +1,4 @@
+import { desktop } from './desktop';
 // Reads a Word file the way Verbatim (and files cut in its style) are laid out:
 // Pocket, Hat, Block and Tag are Heading 1 to 4, the cite follows the tag, and
 // the highlighted words are the ones read out loud.
@@ -192,7 +193,7 @@ export async function docxParagraphs(data: ArrayBuffer): Promise<Paragraph[]> {
 }
 
 export async function verbatimCards(file: File) {
-	if (file.size > 40_000_000) throw new Error('Choose a file under 40 MB.');
+	if (!desktop && file.size > 40_000_000) throw new Error('Choose a file under 40 MB.');
 	const paragraphs = await docxParagraphs(await file.arrayBuffer());
 	if (!paragraphs.some((p) => p.read))
 		throw new Error('No highlighting found in that file, so it was split at blank lines instead.');

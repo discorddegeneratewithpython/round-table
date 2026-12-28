@@ -3,6 +3,7 @@ import type { Writable } from 'svelte/store';
 import { writable, derived } from 'svelte/store';
 import { getJson, loadNodes, downloadString } from './file';
 import { getNode, isNodesWorthSaving, type Nodes } from './node';
+import { desktop } from './desktop';
 import { replaceNodes } from './nodeDecorateAction';
 import { addVersion, dropVersions, dropAllVersions, readVersions } from './versions';
 
@@ -270,7 +271,7 @@ export function saveNodes(nodes: Nodes, sideDocText: string) {
 	flowKey = key;
 	savedNodesDatasMut.set(index);
 	storageWarning.set(
-		usedStorage() > NEARLY_FULL
+		!desktop && usedStorage() > NEARLY_FULL
 			? 'Saved flows are filling up this browser. Download the ones you care about and delete some old ones.'
 			: ''
 	);
