@@ -2,6 +2,11 @@
 
 Newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 28, 2026: easier to find
+
+- Search engines and link previews now get a real title, a description and a share card
+- Added a sitemap
+
 ## December 28, 2026: 1.5 Turbo
 
 - One "+ New flow" button on the home screen. Pick the side on the new flow, any time before you write in it
