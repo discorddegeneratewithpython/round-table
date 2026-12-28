@@ -1,5 +1,8 @@
 <script lang="ts">
 	import Setting from './Setting.svelte';
+	import CustomFormat from './CustomFormat.svelte';
+	import { engine } from '$lib/beta/engine';
+	import { debateStyleMap } from '$lib/models/debateStyle';
 	import Button from './Button.svelte';
 	import ButtonBar from './ButtonBar.svelte';
 	import { settingsGroups, settings } from '$lib/models/settings';
@@ -25,7 +28,9 @@
 	}
 	let groupVisibilities: boolean[];
 	let settingVisibilities: boolean[][];
+	let custom = false;
 	function updateVisibilities() {
+		custom = debateStyleMap[settings.data.debateStyle.value as number] === 'custom';
 		settingVisibilities = settingsGroups.map((group, _groupIndex) => {
 			return group.settings.map((key, _index) => {
 				if (!settings.data[key]) {
@@ -58,7 +63,7 @@
 	}
 </script>
 
-<div class="top palette-plain">
+<div class="top palette-plain" class:roomy={engine}>
 	<div class="outline">
 		<div class="outlineScroll" class:customScrollbar={settings.data.customScrollbar.value}>
 			<ul>
@@ -144,6 +149,7 @@
 								setting={settings.data[key]}
 								bind:this={settingComponents[groupIndex][index]}
 							/>
+							{#if engine && key === 'debateStyle' && custom}<CustomFormat />{/if}
 						{/if}
 					{/each}
 				{/each}
@@ -158,6 +164,37 @@
 		height: min(calc(100vh - var(--padding) * 2), 700px);
 		display: grid;
 		grid-template-columns: calc(max(150px, 20%) + var(--padding-big)) 1fr;
+	}
+	/* a phone has no width to spare for the index, so the settings get all of it */
+	@media (max-width: 700px) {
+		.top.roomy {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.roomy .outline {
+			display: none;
+		}
+		.roomy .content {
+			/* scrolls under the title row, not through it */
+			margin-top: calc(var(--button-size) + var(--padding) * 2);
+			padding-top: 0;
+			min-height: 0;
+			height: calc(100% - var(--button-size) - var(--padding) * 2);
+			overflow-x: clip;
+		}
+		/* centred rows that are too wide would lose their left edge off screen */
+		.roomy .settings ul {
+			align-items: stretch;
+			min-width: 0;
+		}
+		.roomy .settings :global(li) {
+			min-width: 0;
+			max-width: 100%;
+		}
+		.roomy .content :global(.titleReset) {
+			box-sizing: border-box;
+			width: 100%;
+			max-width: 100%;
+		}
 	}
 	.outline {
 		width: 100%;
