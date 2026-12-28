@@ -1226,3 +1226,48 @@ test('a note pinned to an argument survives a reload and can be removed', async 
 	await page.getByRole('button', { name: 'Done' }).click();
 	await expect(page.locator('.flow .note')).toHaveCount(0);
 });
+
+test('a tournament keeps rounds, their RFDs and its own files', async ({ page }) => {
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'aff', exact: true }).click();
+	await page.locator('.flow textarea').first().fill('seed');
+	await page.getByRole('button', { name: 'Home' }).click();
+	const lib = page.locator('.library');
+	await expect(lib.getByRole('button', { name: '+ Folder' })).toBeVisible();
+	await lib.getByRole('button', { name: '+ Tournament' }).click();
+	await page.getByLabel('Tournament name').fill('Harvard');
+	await page.getByRole('button', { name: 'Create', exact: true }).click();
+	await page.getByLabel('Paste text').fill('Neg reads a spending DA\nfirst contention');
+	await page.getByRole('button', { name: 'Save text' }).click();
+	await expect(lib.getByRole('button', { name: /Neg reads a spending DA/ }).first()).toBeVisible();
+	await lib.getByRole('button', { name: '+ New round' }).click();
+	await expect(page.locator('.flow textarea').first()).toBeVisible();
+	await page.locator('.flow textarea').first().fill('round one flow');
+	await page.getByRole('button', { name: 'Home' }).click();
+	// Tabroom has no PDF export, so pasting the RFD is the main way in
+	await page.getByLabel('Paste the RFD').fill('2-1 aff. Weigh sooner.');
+	await page.getByRole('button', { name: 'Save RFD' }).click();
+	await page.locator('input[type=file][accept=".pdf,.docx,.txt,.md"]').setInputFiles({
+		name: 'ballot.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('Vote aff on solvency')
+	});
+	await expect(lib.getByRole('button', { name: /ballot.txt/ }).first()).toBeVisible();
+	await expect(lib.getByRole('button', { name: /Harvard, Round 1/ }).first()).toBeVisible();
+	await page.reload();
+	// a reload reopens the flow that was on screen
+	await page.getByRole('button', { name: 'Home' }).click();
+	await lib
+		.getByRole('button', { name: /^Harvard/ })
+		.first()
+		.click();
+	await lib
+		.getByRole('button', { name: /^Round 1/ })
+		.first()
+		.click();
+	await lib
+		.getByRole('button', { name: /ballot.txt/ })
+		.first()
+		.click();
+	await expect(lib.locator('pre')).toHaveText('Vote aff on solvency');
+});
