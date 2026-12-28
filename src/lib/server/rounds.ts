@@ -32,10 +32,13 @@ export type State = {
 	}[];
 	// Partners' changes to my flow that I have not applied yet.
 	edits?: unknown[];
+	// The box each teammate has their cursor in.
+	at?: Peer[];
 };
+export type Peer = { id: string; name: string; at: string };
 export type Failure = { error: string; status: number };
 export type Joined = State & { teamCode: string };
-export type View = State | { unchanged: true };
+export type View = State | { unchanged: true; at?: Peer[] };
 
 export type Creator = { ip?: string; device?: string };
 
@@ -43,7 +46,7 @@ export interface RoomStub {
 	reserve(code: string, expires: number, who?: Creator): Promise<'ok' | 'full' | 'slow'>;
 	create(expires: number, teamCode: string, token: string, name: string): Promise<Joined>;
 	join(token: string, name: string, teamCode: string): Promise<Joined | Failure>;
-	view(token: string, version: string): Promise<View | Failure>;
+	view(token: string, version: string, at?: string): Promise<View | Failure>;
 	drop(
 		token: string,
 		id: string,
@@ -52,7 +55,13 @@ export interface RoomStub {
 		file?: Upload
 	): Promise<State | Failure>;
 	file(token: string, id: string): Promise<Upload | Failure>;
-	snapshot(token: string, flow: unknown, boards: unknown, ack?: string[]): Promise<State | Failure>;
+	snapshot(
+		token: string,
+		flow: unknown,
+		boards: unknown,
+		ack?: string[],
+		at?: string
+	): Promise<State | Failure>;
 	edit(token: string, to: string, edit: { oid: string }): Promise<State | Failure>;
 	leave(token: string): Promise<{ ok: true } | Failure>;
 }
