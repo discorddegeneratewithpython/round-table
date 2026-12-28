@@ -6,7 +6,7 @@ import { getNode, getParentFlowId, type BoxId, type Nodes } from './node';
 import { doActionBundle } from './nodeAction';
 import { resolvePendingAction } from './nodePendingAction';
 import { frozen, nodes } from './store';
-import { mergeText, type Edit } from './partnerView';
+import { mergeText, NOTE_MAX, type Edit } from './partnerView';
 
 let typedAt = 0;
 // A change that was applied but not yet confirmed comes round again; once is enough.
@@ -77,6 +77,10 @@ function apply($nodes: Nodes, edit: Edit) {
 				{ tag: 'update', id, newValue: { ...value, content, empty: undefined } },
 				value.flowId
 			);
+	} else if (edit.k === 'note') {
+		const note = mergeText(value.note ?? '', edit.was, edit.t).slice(0, NOTE_MAX) || undefined;
+		if (note !== value.note)
+			doActionBundle({ tag: 'update', id, newValue: { ...value, note } }, value.flowId);
 	} else if (edit.k === 'cross') {
 		doActionBundle({ tag: 'update', id, newValue: { ...value, crossed: edit.v } }, value.flowId);
 	} else {

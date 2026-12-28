@@ -61,6 +61,8 @@ export type Box = {
 	bold?: boolean;
 	isExtension?: boolean;
 	prep?: 'extend' | 'read' | 'drop';
+	// A comment pinned to this argument. Never read into a speech.
+	note?: string;
 };
 
 export type Flow = {

@@ -13,6 +13,7 @@ export type BoardBox = {
 	c?: 1; // crossed
 	b?: 1; // bold
 	p?: 'extend' | 'read' | 'drop';
+	n?: string; // pinned note
 };
 export type Board = {
 	id?: string;
@@ -36,6 +37,8 @@ export const myName = writable('');
 export const partners = writable<Partner[]>([]);
 export const viewing = writable<{ key: string; name: string } | null>(null);
 
+export const NOTE_MAX = 1000;
+
 // Every box of every flow, parents before children, so depth alone rebuilds the tree.
 export function boardsOf(nodes: Nodes): Board[] {
 	let budget = 1500;
@@ -55,7 +58,8 @@ export function boardsOf(nodes: Nodes): Board[] {
 				x: v.isExtension ? 1 : undefined,
 				c: v.crossed ? 1 : undefined,
 				b: v.bold ? 1 : undefined,
-				p: v.prep
+				p: v.prep,
+				n: v.note?.slice(0, NOTE_MAX)
 			});
 			box.children.forEach(visit);
 		};
@@ -77,7 +81,8 @@ export type Edit =
 	| { oid: string; k: 'set'; id: string; was: string; t: string }
 	| { oid: string; k: 'add'; id: string; parent: string; after?: string }
 	| { oid: string; k: 'del'; id: string; was: string }
-	| { oid: string; k: 'cross'; id: string; v: boolean };
+	| { oid: string; k: 'cross'; id: string; v: boolean }
+	| { oid: string; k: 'note'; id: string; was: string; t: string };
 
 // Changes I have typed that the room has not confirmed yet.
 export const outbox = writable<{ to: string; edit: Edit }[]>([]);
@@ -153,6 +158,8 @@ export function previewEdits(board: Board, edits: Edit[]): Board {
 		} else if (i < 0) continue;
 		else if (edit.k === 'set') boxes[i].t = mergeText(boxes[i].t, edit.was, edit.t);
 		else if (edit.k === 'cross') boxes[i].c = edit.v ? 1 : undefined;
+		else if (edit.k === 'note')
+			boxes[i].n = mergeText(boxes[i].n ?? '', edit.was, edit.t) || undefined;
 		else if (boxes[i].t === edit.was && end(i) === i + 1) boxes.splice(i, 1);
 	}
 	return { ...board, boxes };
