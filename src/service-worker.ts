@@ -6,11 +6,16 @@
 // Keeps the whole app on the device so it opens and works with no signal.
 // Pages come from the network when it answers, so new versions still arrive.
 // Nothing under /api is ever stored: rooms are live or not at all.
-import { build, files, prerendered, version } from '$service-worker';
+import { base, build, files, prerendered, version } from '$service-worker';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
-const CACHE = `round-table-${version}`;
-const ASSETS = [...build, ...files.filter((f) => !f.startsWith('/splash/') && !f.startsWith('/_'))];
+// /beta shares the address with the main site: each only ever clears its own
+const FAMILY = base ? 'rt-beta-app-' : 'round-table-';
+const CACHE = FAMILY + version;
+const ASSETS = [
+	...build,
+	...files.filter((f) => !f.startsWith(`${base}/splash/`) && !f.startsWith(`${base}/_`))
+];
 const PAGES = prerendered;
 
 sw.addEventListener('install', (event) => {
@@ -28,7 +33,7 @@ sw.addEventListener('activate', (event) => {
 	event.waitUntil(
 		(async () => {
 			// The last few versions stay, for tabs that are still running it.
-			const old = (await caches.keys()).filter((k) => k.startsWith('round-table-') && k !== CACHE);
+			const old = (await caches.keys()).filter((k) => k.startsWith(FAMILY) && k !== CACHE);
 			await Promise.all(old.slice(0, -3).map((k) => caches.delete(k)));
 			await sw.clients.claim();
 		})()
@@ -37,7 +42,7 @@ sw.addEventListener('activate', (event) => {
 
 async function page(request: Request, path: string) {
 	const cache = await caches.open(CACHE);
-	const saved = (await cache.match(path, { ignoreSearch: true })) ?? (await cache.match('/app'));
+	const saved = (await cache.match(path, { ignoreSearch: true })) ?? (await cache.match(`${base}/app`));
 	const network = fetch(request);
 	if (!saved) return network;
 	// Tournament wifi often says "connected" and then never answers.
