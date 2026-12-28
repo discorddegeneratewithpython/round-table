@@ -58,6 +58,22 @@
 	const cross = () => {
 		if (node.id) sendEdit(to, { oid: crypto.randomUUID(), k: 'cross', id: node.id, v: !node.c });
 	};
+	let noting = false;
+	let noteDraft = '';
+	let noteBase = '';
+	let noteArea: HTMLTextAreaElement;
+	async function startNote() {
+		noteBase = noteDraft = node.n ?? '';
+		noting = true;
+		await tick();
+		noteArea?.focus();
+	}
+	function saveNote() {
+		noting = false;
+		const t = noteDraft.trim();
+		if (node.id && t !== noteBase)
+			sendEdit(to, { oid: crypto.randomUUID(), k: 'note', id: node.id, was: noteBase, t });
+	}
 	function remove() {
 		clearTimeout(timer);
 		if (!node.id || node.kids.length) return;
@@ -134,6 +150,21 @@
 							title={`Speech prep: ${node.p}`}>{node.p[0].toUpperCase()}</span
 						>{/if}
 				</div>
+				{#if noting}
+					<textarea
+						class="note"
+						rows="2"
+						maxlength="1000"
+						aria-label="Note on this argument"
+						bind:this={noteArea}
+						bind:value={noteDraft}
+						on:blur={saveNote}
+						on:keydown|stopPropagation={(e) => e.key === 'Escape' && noteArea.blur()}
+					/>
+				{:else if node.n}
+					<button type="button" class="note" title="Edit note" on:click={startNote}>{node.n}</button
+					>
+				{/if}
 				<div class="line" />
 			</div>
 			{#if focused}
@@ -149,6 +180,7 @@
 					{#if node.d < columns}<button type="button" on:click={reply}>Reply</button>{/if}
 					<button type="button" on:click={below}>Below</button>
 					<button type="button" on:click={cross}>Cross</button>
+					<button type="button" on:click={startNote}>Note</button>
 					{#if !node.kids.length}<button type="button" on:click={remove}>Delete</button>{/if}
 				</div>
 			{/if}
@@ -216,6 +248,28 @@
 	}
 	.bold {
 		font-weight: var(--font-weight-bold);
+	}
+	.note {
+		display: block;
+		width: calc(100% - var(--padding) * 2);
+		box-sizing: border-box;
+		margin: 0 var(--padding) 4px;
+		padding: 2px 8px;
+		border: 0;
+		border-left: 3px solid var(--text-accent);
+		border-radius: 3px;
+		background: var(--background-indent);
+		color: var(--text-weak);
+		font: inherit;
+		font-size: 0.85em;
+		text-align: left;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	textarea.note {
+		font-size: max(16px, 0.85em);
+		color: var(--text);
+		resize: vertical;
 	}
 	.arrow {
 		display: inline-block;

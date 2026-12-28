@@ -576,13 +576,29 @@
 	let prepOpen = false;
 	let prepMenu: HTMLDialogElement;
 	function openPrep(event: MouseEvent) {
-		if (!box || box.isExtension || box.empty || !content?.trim()) return;
+		if (!box || box.isExtension || box.empty || !(content?.trim() || box.note)) return;
 		event.preventDefault();
 		resolvePendingAction($nodes);
+		noteDraft = box.note ?? '';
 		prepOpen = true;
 		void tick().then(() => {
 			if (prepMenu && !prepMenu.open) prepMenu.showModal();
 		});
+	}
+	let noteDraft = '';
+	let noteArea: HTMLTextAreaElement;
+	function openNote(event: MouseEvent) {
+		openPrep(event);
+		void tick().then(() => noteArea?.focus());
+	}
+	function closePrep() {
+		prepOpen = false;
+		const boxId = checkIdBox($nodes, id);
+		if (!boxId) return;
+		const current = $nodes[boxId]?.value;
+		const note = noteDraft.trim() || undefined;
+		if (!current || note === current.note) return;
+		doActionBundle(newUpdateAction(boxId, { ...current, note }), current.flowId);
 	}
 	function markPrep(value: NonNullable<Box['prep']>) {
 		const boxId = checkIdBox($nodes, id);
@@ -692,6 +708,11 @@
 						{/if}
 					{/if}
 				</div>
+				{#if box?.note && !box.empty}
+					<button type="button" class="note" title="Edit note" on:click={openNote}
+						>{box.note}</button
+					>
+				{/if}
 				{#if box?.isExtension}
 					<div class="extensionIcon">
 						<Icon name="arrowRightThroughCircle" size={extensionIconSize + 'px'} />
@@ -762,7 +783,7 @@
 		class="prep-menu"
 		bind:this={prepMenu}
 		aria-label="Speech prep options"
-		on:close={() => (prepOpen = false)}
+		on:close={closePrep}
 	>
 		<strong>Speech prep</strong>
 		<button type="button" aria-pressed={box?.prep === 'extend'} on:click={() => markPrep('extend')}
@@ -774,14 +795,64 @@
 		<button type="button" aria-pressed={box?.prep === 'drop'} on:click={() => markPrep('drop')}
 			>{box?.prep === 'drop' ? '✓ ' : ''}Drop from speech</button
 		>
+		<label>
+			Note
+			<textarea
+				bind:this={noteArea}
+				bind:value={noteDraft}
+				rows="3"
+				maxlength="1000"
+				placeholder="Pinned to this argument. Your partner sees it, it's never read in a speech."
+				on:keydown={(e) => e.key !== 'Escape' && e.stopPropagation()}
+			/>
+		</label>
 		<button type="button" on:click={requestResponses}>Generate analytics</button>
-		<button type="button" on:click={() => prepMenu.close()}>Close</button>
+		<button type="button" on:click={() => prepMenu.close()}>Done</button>
 	</dialog>
 {/if}
 
 <style>
 	.text.hasPrep {
 		padding-right: 30px;
+	}
+	.note {
+		display: block;
+		width: calc(100% - var(--padding) * 2);
+		margin: 0 var(--padding) 4px;
+		padding: 2px 8px;
+		position: relative;
+		z-index: 2;
+		border: 0;
+		border-left: 3px solid var(--text-accent);
+		border-radius: 3px;
+		background: var(--background-indent);
+		color: var(--text-weak);
+		font: inherit;
+		font-size: 0.85em;
+		text-align: left;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		cursor: pointer;
+	}
+	.prep-menu label {
+		display: block;
+		font-size: 0.85rem;
+		margin-top: 8px;
+	}
+	.prep-menu textarea {
+		display: block;
+		width: 100%;
+		max-width: 260px;
+		box-sizing: border-box;
+		margin-top: 4px;
+		padding: 8px;
+		border: 1px solid var(--background-active);
+		border-radius: 6px;
+		background: var(--background-indent);
+		color: inherit;
+		font: inherit;
+		font-size: 16px;
+		resize: vertical;
 	}
 	.prep-button {
 		position: absolute;
