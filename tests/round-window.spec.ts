@@ -39,9 +39,8 @@ test('large partner flow mounts as you jump and tab, then accepts a saved edit a
 	page.on('pageerror', e => failures.push(e.message));
 	await page.goto(BASE + '/app');
 	await page.getByRole('button', { name: 'Round Table' }).tap();
-	await page.getByLabel('Display name').fill('Partner');
-	await page.getByLabel('Round code', { exact: true }).fill(host.code);
-	await page.getByLabel('Partner code').fill(host.teamCode);
+	await page.getByLabel('Your display name').fill('Partner');
+	await page.getByLabel('Code', { exact: true }).fill(host.code + host.teamCode);
 	await page.getByRole('button', { name: 'Join round' }).tap();
 	await page.getByRole('button', { name: 'Close', exact: true }).tap();
 	await expect.poll(() => ready).toBe(true);

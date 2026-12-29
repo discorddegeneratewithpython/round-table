@@ -10,7 +10,7 @@ test('separate room and partner QR invites with the same access as copied text',
 	const page = await host.newPage();
 	await page.goto(BASE + '/app');
 	await page.getByRole('button', { name: 'Round Table' }).tap();
-	await page.getByLabel('Display name').fill('Alex');
+	await page.getByLabel('Your display name').fill('Alex');
 	await page.getByRole('button', { name: 'Create round' }).tap();
 	const round = page.getByRole('region', { name: 'Round code' });
 	const partner = page.getByRole('region', { name: 'Partner code' });
@@ -45,11 +45,10 @@ test('separate room and partner QR invites with the same access as copied text',
 		const guest = await ctx.newPage();
 		await guest.goto(links[i]);
 		await expect(guest.getByRole('dialog')).toBeVisible();
-		await expect(guest.getByLabel('Round code', { exact: true })).toHaveValue(i ? '' : code);
-		await expect(guest.getByLabel('Partner code', { exact: false })).toHaveValue(i ? team : '');
+		await expect(guest.getByLabel('Code', { exact: true })).toHaveValue(i ? team : code);
 		expect(new URL(guest.url()).hash).toBe('');
-		await guest.getByLabel('Display name').fill(i ? 'Sam' : 'Opponent');
-		const join = guest.waitForResponse((r) => r.url().endsWith('/api/round') && r.request().method() === 'POST');
+		await guest.getByLabel('Your display name').fill(i ? 'Sam' : 'Opponent');
+		const join = guest.waitForResponse((r) => r.url().endsWith('/api/round') && r.request().method() === 'POST' && r.ok());
 		await guest.getByRole('button', { name: 'Join round' }).tap();
 		const result = await (await join).json();
 		expect(result.code).toBe(code);

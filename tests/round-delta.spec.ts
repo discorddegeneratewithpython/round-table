@@ -46,8 +46,9 @@ test('only changes travel, and an app that sends whole flows still pairs up', as
 	const sam = await seat('Sam');
 	const old = await seat('Kim', true);
 	await me.getByRole('button', { name: 'Round Table' }).click();
-	await me.getByLabel('Display name').fill('Alex');
+	await me.getByLabel('Your display name').fill('Alex');
 	await me.getByRole('button', { name: 'Create round' }).click();
+	await me.getByRole('button', { name: 'Speech drop' }).click();
 	const code = await me.locator('dialog code').nth(0).innerText();
 	const team = await me.locator('dialog code').nth(1).innerText();
 	await me.getByRole('button', { name: 'Close', exact: true }).click();
@@ -56,10 +57,10 @@ test('only changes travel, and an app that sends whole flows still pairs up', as
 		[old, 'Kim']
 	] as const) {
 		await page.getByRole('button', { name: 'Round Table' }).click();
-		await page.getByLabel('Display name').fill(name);
-		await page.getByLabel('Round code', { exact: true }).fill(code);
-		await page.getByLabel('Partner code').fill(team);
+		await page.getByLabel('Your display name').fill(name);
+		await page.getByLabel('Code', { exact: true }).fill(code + team);
 		await page.getByRole('button', { name: 'Join round' }).click();
+		await page.getByRole('button', { name: 'Speech drop' }).click();
 		await page.getByRole('button', { name: 'Close', exact: true }).click();
 	}
 	const board = async (page: Page, of: string) => {
@@ -228,16 +229,16 @@ test('partners type on the same notes page, and private notes stay private', asy
 		await page.goto(BASE + '/app');
 		await page.getByRole('button', { name: 'aff', exact: true }).click();
 		await page.getByRole('button', { name: 'Round Table' }).click();
-		await page.getByLabel('Display name').fill(name);
+		await page.getByLabel('Your display name').fill(name);
 		return page;
 	};
 	const me = await seat('Alex');
 	await me.getByRole('button', { name: 'Create round' }).click();
+	await me.getByRole('button', { name: 'Speech drop' }).click();
 	const code = await me.locator('dialog code').nth(0).innerText();
 	const team = await me.locator('dialog code').nth(1).innerText();
 	const sam = await seat('Sam');
-	await sam.getByLabel('Round code', { exact: true }).fill(code);
-	await sam.getByLabel('Partner code').fill(team);
+	await sam.getByLabel('Code', { exact: true }).fill(code + team);
 	await sam.getByRole('button', { name: 'Join' }).click();
 	for (const page of [me, sam]) {
 		await page.getByRole('button', { name: /^Partner/ }).click();
@@ -419,18 +420,19 @@ test('partners see each other type live, and fall back when the line is blocked'
 	await sam.locator('textarea:focus').fill('Sam case');
 	const desk = async (page: typeof alex, name: string) => {
 		await page.getByRole('button', { name: 'Round Table' }).click();
-		await page.getByLabel('Display name').fill(name);
+		await page.getByLabel('Your display name').fill(name);
 	};
 	await desk(alex, 'Alex');
 	await alex.getByRole('button', { name: 'Create round' }).click();
+	await alex.getByRole('button', { name: 'Speech drop' }).click();
 	const code = await alex.locator('dialog code').nth(0).innerText();
 	const team = await alex.locator('dialog code').nth(1).innerText();
 	await alex.getByRole('button', { name: 'Close', exact: true }).click();
 	const join = async (page: typeof alex, name: string) => {
 		await desk(page, name);
-		await page.getByLabel('Round code', { exact: true }).fill(code);
-		await page.getByLabel('Partner code').fill(team);
+		await page.getByLabel('Code', { exact: true }).fill(code + team);
 		await page.getByRole('button', { name: 'Join round' }).click();
+		await page.getByRole('button', { name: 'Speech drop' }).click();
 		await page.getByRole('button', { name: 'Close', exact: true }).click();
 	};
 	await join(sam, 'Sam');
@@ -781,14 +783,13 @@ test('only one live beta editor holds a card, with an inline update and a quiet-
 		await page.getByRole('button', { name: 'aff', exact: true }).tap();
 		await page.locator('.flow textarea').first().fill(`${name} case`);
 		await page.getByRole('button', { name: 'Round Table' }).tap();
-		await page.getByLabel('Display name').fill(name);
+		await page.getByLabel('Your display name').fill(name);
 	}
 	await alex.getByRole('button', { name: 'Create round' }).tap();
 	const code = await alex.locator('dialog code').nth(0).innerText();
 	const team = await alex.locator('dialog code').nth(1).innerText();
 	await alex.getByRole('button', { name: 'Close', exact: true }).tap();
-	await sam.getByLabel('Round code', { exact: true }).fill(code);
-	await sam.getByLabel('Partner code').fill(team);
+	await sam.getByLabel('Code', { exact: true }).fill(code + team);
 	await sam.getByRole('button', { name: 'Join round' }).tap();
 	await sam.getByRole('button', { name: 'Close', exact: true }).tap();
 	await sam.getByRole('group', { name: 'Whose flow' }).getByRole('button', { name: 'Alex' }).tap();
@@ -836,17 +837,18 @@ test('typing right after your partner in the same card keeps you in it', async (
 		await page.locator('.flow textarea').first().click();
 		await page.locator('textarea:focus').fill(`${name} case`);
 		await page.getByRole('button', { name: 'Round Table' }).click();
-		await page.getByLabel('Display name').fill(name);
+		await page.getByLabel('Your display name').fill(name);
 		return page;
 	};
 	const [alex, sam] = [await seat('Alex'), await seat('Sam')];
 	await alex.getByRole('button', { name: 'Create round' }).click();
+	await alex.getByRole('button', { name: 'Speech drop' }).click();
 	const code = await alex.locator('dialog code').nth(0).innerText();
 	const team = await alex.locator('dialog code').nth(1).innerText();
 	await alex.getByRole('button', { name: 'Close', exact: true }).click();
-	await sam.getByLabel('Round code', { exact: true }).fill(code);
-	await sam.getByLabel('Partner code').fill(team);
+	await sam.getByLabel('Code', { exact: true }).fill(code + team);
 	await sam.getByRole('button', { name: 'Join round' }).click();
+	await sam.getByRole('button', { name: 'Speech drop' }).click();
 	await sam.getByRole('button', { name: 'Close', exact: true }).click();
 	await alex.getByRole('group', { name: 'Whose flow' }).getByRole('button', { name: 'Sam' }).click();
 
