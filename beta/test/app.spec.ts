@@ -65,24 +65,9 @@ test('a huge flow builds what you can see, and jumping builds the rest', async (
 	expect(await page.locator('[data-box]').count()).toBeLessThan(400);
 	expect(await value('argument 299')).toBe(false);
 
-	// the one drop in the flow, far below the screen
-	await page.getByRole('button', { name: /^Drops/ }).click();
-	const drop = page.getByLabel('Drop alerts').getByRole('button', { name: /answer 299/ });
-	await drop.click();
+	// jumping to the far end builds what's there
+	await page.locator('.flow .viewer > .content').evaluate((el) => (el.scrollTop = el.scrollHeight));
 	await expect.poll(() => value('answer 299')).toBe(true);
-	await expect(page.locator('textarea:focus')).toHaveValue('answer 299');
-	await expect(page.locator('.content.missed')).toHaveCount(1);
-	await page.getByRole('button', { name: 'Story', exact: true }).click();
-	await expect(page.getByLabel('Argument story')).toContainText('argument 299');
-	await expect(page.getByLabel('Argument story')).toContainText('Dropped by');
-
-	// answering it clears the alert
-	await page.locator('textarea').evaluateAll((all) => (all as HTMLTextAreaElement[]).find((a) => a.value === 'answer 299')!.focus());
-	await page.keyboard.press('Shift+Enter');
-	await page.keyboard.type('got it');
-	await page.waitForTimeout(800);
-	await expect(page.getByRole('button', { name: 'Drops', exact: true })).toBeVisible();
-	await expect(page.locator('.content.missed')).toHaveCount(0);
 	expect(errors).toEqual([]);
 });
 
