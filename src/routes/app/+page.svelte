@@ -1,5 +1,6 @@
 <script lang="ts">
 	let online = true;
+	import { lost } from '$lib/models/presence';
 	import {
 		keepOpenWork,
 		restoreOpenWork,
@@ -26,7 +27,6 @@
 	import SortableList from '$lib/components/SortableList.svelte';
 	import AddTab from '$lib/components/AddTab.svelte';
 	import QuickSwitch from '$lib/components/QuickSwitch.svelte';
-	import Share from '$lib/components/Share.svelte';
 	import Tab from '$lib/components/Tab.svelte';
 	import { dev } from '$app/environment';
 	import { base } from '$app/paths';
@@ -431,6 +431,21 @@
 
 	let dropping = false;
 	let dropTimer: ReturnType<typeof setTimeout>;
+	// A small no-wifi mark by the table. Tapping it says what that means for you.
+	let offlineWhy = '';
+	$: cutOff = !online || $lost;
+	$: if (!cutOff) offlineWhy = '';
+	function explainOffline() {
+		let partnered = false;
+		try {
+			partnered = Boolean(JSON.parse(sessionStorage.getItem('flower-round') ?? '{}').team);
+		} catch {}
+		offlineWhy = offlineWhy
+			? ''
+			: partnered
+			? "your partner can't see your typing. your flow still saves here."
+			: "you're offline. your flow still saves here.";
+	}
 	function fileOver(e: DragEvent) {
 		if (!e.dataTransfer?.types.includes('Files')) return;
 		if (e.target instanceof Element && e.target.closest('dialog')) return;
@@ -664,9 +679,6 @@
 />
 <main class:activeMouse class:presenting={$presenting} class:locked class="palette-plain">
 	<input id="uploadId" type="file" multiple hidden on:change={readUpload} />
-	{#if !online}
-		<div class="offline-note" role="status">Offline. Your flow still saves on this device.</div>
-	{/if}
 	{#if $storageWarning}
 		<div class="storage-warning" role="alert">
 			<span>{$storageWarning}</span>
@@ -707,6 +719,7 @@
 			<div class="header">
 				<ButtonBar
 					resize
+					keepAll={phone}
 					buttons={[
 						{
 							icon: 'question',
@@ -726,12 +739,6 @@
 							onclick: () => openPopup(DownloadUpload, 'File'),
 							tooltip: 'file',
 							tutorialHighlight: 3
-						},
-						{
-							icon: 'people',
-							onclick: () => openPopup(Share, 'Share'),
-							tooltip: 'share',
-							tutorialHighlight: 4
 						}
 					]}
 				/>
@@ -747,6 +754,17 @@
 				>
 			{/if}
 			<div class="tools">
+				{#if cutOff}<button
+						type="button"
+						class="no-wifi"
+						aria-label="Offline"
+						title="Offline"
+						aria-expanded={Boolean(offlineWhy)}
+						on:click={explainOffline}
+						><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
+							><path d="M2 8.8a15 15 0 0 1 20 0M5 12.6a10.5 10.5 0 0 1 14 0M8.5 16.2a5.5 5.5 0 0 1 7 0M3 3l18 18" /><path d="M12 20h.01" /></svg
+						></button
+					>{#if offlineWhy}<p class="offline-why" role="status">{offlineWhy}</p>{/if}{/if}
 				<button class="round-desk" type="button" on:click={openDesk} aria-label="Round Table"
 					><img src="{base}/favicon.png?v=3" alt="" width="34" height="34" /></button
 				>
@@ -985,7 +1003,7 @@
 	/* locked in: clocks, flows, the board and Round Table stay; everything else steps out */
 	.locked .header :global(.top),
 	.locked .home,
-	.locked .tools > :global(:not(.round-desk)),
+	.locked .tools > :global(:not(.round-desk):not(.no-wifi):not(.offline-why)),
 	.locked .tabs :global(.addTab .switch),
 	.locked .title :global(.button) {
 		display: none;
@@ -1495,22 +1513,28 @@
 		font-weight: 700;
 		cursor: pointer;
 	}
-	.offline-note {
+	.no-wifi {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		background: none;
+		border: 0;
+		padding: 6px;
+		color: #f59e0b;
+	}
+	.offline-why {
 		position: fixed;
-		left: 50%;
-		transform: translateX(-50%);
-		bottom: calc(10px + env(safe-area-inset-bottom));
-		z-index: 20;
-		width: max-content;
-		max-width: calc(100% - 140px);
-		padding: 6px 14px;
-		background: var(--background);
+		z-index: 30;
+		right: 8px;
+		top: calc(var(--button-size) + var(--padding) * 6 + env(safe-area-inset-top));
+		max-width: 240px;
+		margin: 0;
+		padding: 8px 12px;
+		border-radius: 10px;
+		background: var(--background-indent);
+		border: 1px solid var(--background-active);
 		color: var(--text);
-		border: 2px solid #c2571a;
-		border-radius: 999px;
 		font-size: 0.8rem;
-		text-align: center;
-		pointer-events: none;
 	}
 	.storage-warning {
 		position: fixed;
@@ -1537,5 +1561,90 @@
 		color: var(--text);
 		font-size: 1.3rem;
 		cursor: pointer;
+	}
+	/* phone top row: every icon gets the same slot, with one more slot while the no-wifi mark shows */
+	@media (max-width: 700px) and (min-height: 521px) {
+		:global(.grid .sidebar:not(.barFolded)) {
+			--slots: 7;
+			grid-template-columns: repeat(var(--slots), minmax(0, 1fr));
+			column-gap: 0;
+		}
+		:global(.grid .sidebar:not(.barFolded):has(> .tools > .no-wifi)) {
+			--slots: 8;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .header) {
+			grid-column: 1 / 4;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .header .buttons),
+		:global(.grid .sidebar:not(.barFolded) > .header .showButtons) {
+			width: 100%;
+			gap: 0;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .header .showButtons > *) {
+			flex: 1 1 0;
+			min-width: 0;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .header .showButtons button) {
+			width: 100% !important;
+			min-width: 0 !important;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .timer) {
+			grid-column: 4;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .timer .buttons) {
+			width: 100%;
+			justify-content: center;
+			gap: 0;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .timer .buttons > button) {
+			flex: 1 !important;
+			width: 100% !important;
+			justify-content: center;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .timer .mini:not(:has(button))) {
+			display: none;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .tools) {
+			grid-column: 5 / -1;
+			position: relative;
+			gap: 0;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .tools .vibe) {
+			display: contents;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .tools > button),
+		:global(.grid .sidebar:not(.barFolded) > .tools .vibe > button) {
+			flex: 1 1 0;
+			width: auto;
+			min-width: 0;
+			margin: 0;
+			padding-left: 0;
+			padding-right: 0;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .home) {
+			grid-column: 1;
+			justify-self: center;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .tabs) {
+			grid-column: 2 / -1;
+			padding-left: 4px;
+		}
+		/* an open clock takes its own row, so the top row has one slot fewer */
+		:global(.grid .sidebar:not(.barFolded):has(> .timer .timer)),
+		:global(.grid .sidebar:not(.barFolded):has(> .timer .mini button)) {
+			--slots: 6;
+		}
+		:global(.grid .sidebar:not(.barFolded):has(> .timer .timer):has(> .tools > .no-wifi)),
+		:global(.grid .sidebar:not(.barFolded):has(> .timer .mini button):has(> .tools > .no-wifi)) {
+			--slots: 7;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .timer:has(.timer)),
+		:global(.grid .sidebar:not(.barFolded) > .timer:has(.mini button)) {
+			grid-column: 1 / -1;
+		}
+		:global(.grid .sidebar:not(.barFolded):has(> .timer .timer) > .tools),
+		:global(.grid .sidebar:not(.barFolded):has(> .timer .mini button) > .tools) {
+			grid-column: 4 / -1;
+		}
 	}
 </style>
