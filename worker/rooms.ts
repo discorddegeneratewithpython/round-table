@@ -24,6 +24,10 @@ import { merge } from '../src/lib/models/merge';
 // Storage values are capped at 2 MB, so original files are kept in pieces.
 const CHUNK = 1_000_000;
 
+const CARD_IDLE = 6000;
+type CardClaim = { owner: string; box: string; until: number };
+type LineSeat = { id: string; name: string; preview?: boolean; lock?: boolean; card?: CardClaim };
+
 type Meta = { expires: number; teamCode: string; version: number; present?: string };
 
 // A partner drops off the list after 2 quiet minutes. After 15, their seat no longer
@@ -76,6 +80,55 @@ export class RoomObject extends DurableObject {
 			if (ws !== not && ws.deserializeAttachment()) this.send(ws, wire);
 	}
 
+	private lines() {
+		return this.ctx.getWebSockets().flatMap((socket) => {
+			const seat = socket.deserializeAttachment() as LineSeat | null;
+			return seat?.lock ? [{ socket, seat }] : [];
+		});
+	}
+
+	private cardWire(ws: WebSocket, message: object) {
+		const wire = JSON.stringify(message);
+		for (const { socket } of this.lines()) if (socket !== ws) this.send(socket, wire);
+	}
+
+	private clearCard(ws: WebSocket, who: LineSeat) {
+		if (!who.card) return;
+		const { owner, box, until } = who.card;
+		delete who.card;
+		ws.serializeAttachment(who);
+		if (until > Date.now()) this.cardWire(ws, { t: 'cardFree', owner, box, from: who.id });
+	}
+
+	private cardMessage(ws: WebSocket, who: LineSeat, m: Record<string, unknown>) {
+		if (!who.lock || !m.box || typeof m.box !== 'string' || typeof m.owner !== 'string' || !/^[-0-9a-f]{36}$/.test(m.owner)) return;
+		const { owner, box } = m;
+		const ref = { owner, box, from: who.id, name: who.name };
+		const mine = who.card?.owner === owner && who.card.box === box;
+		if (m.t === 'cardFree') {
+			if (mine) this.clearCard(ws, who);
+			return;
+		}
+		const lines = this.lines();
+		if (m.t === 'cardClaim' && !lines.some(({ seat }) => seat.id === owner))
+			return this.send(ws, { t: 'cardLegacy', owner, box });
+		// Attachments survive worker hibernation; an expired socket cannot renew a lease with text.
+		const held = lines.find(({ seat }) => seat.card?.owner === owner && seat.card.box === box && seat.card.until > Date.now());
+		if (held && held.socket !== ws)
+			return this.send(ws, { t: 'cardDenied', owner, box, from: held.seat.id, name: held.seat.name,
+				ms: Math.max(0, held.seat.card!.until - Date.now()) });
+		if (m.t === 'cardText') {
+			if (!held || held.socket !== ws || typeof m.text !== 'string' || m.text.length > 4000 ||
+				typeof m.was !== 'string' || m.was.length > 4000) return this.send(ws, { t: 'cardExpired', owner, box });
+		} else if (!mine) this.clearCard(ws, who);
+		ws.serializeAttachment({ ...who, card: { owner, box, until: Date.now() + CARD_IDLE } });
+		// A display update, not a save. The existing outbox remains authoritative.
+		this.cardWire(ws, m.t === 'cardText'
+			? { t: 'cardText', ...ref, ms: CARD_IDLE, text: m.text, was: m.was }
+			: { t: 'cardBusy', ...ref, ms: CARD_IDLE });
+		this.send(ws, { t: 'cardHeld', owner, box });
+	}
+
 	// Stops one seat from flooding the others. Memory only.
 	private pace = new WeakMap<WebSocket, { since: number; count: number }>();
 
@@ -91,20 +144,24 @@ export class RoomObject extends DurableObject {
 		} catch {
 			return ws.close(1003);
 		}
-		const who = ws.deserializeAttachment() as {
-			id: string;
-			name: string;
-			preview?: boolean;
-		} | null;
+		const who = ws.deserializeAttachment() as LineSeat | null;
 		if (!who) {
 			const meta = await this.meta();
 			const me = meta && typeof m?.token === 'string' && (await this.member(m.token));
 			if (!me || !me.team || !me.id || m.t !== 'hello') return ws.close(4001);
 			const preview = m.preview === 1;
-			ws.serializeAttachment({ id: me.id, name: me.name, preview });
-			return this.send(ws, { t: 'ready', preview });
+			const lock = m.lock === 1;
+			ws.serializeAttachment({ id: me.id, name: me.name, preview, lock });
+			this.send(ws, { t: 'ready', preview, ...(lock ? { lock, self: me.id } : {}) });
+			if (lock) for (const { seat } of this.lines()) {
+				const card = seat.card;
+				if (card && card.until > Date.now()) this.send(ws, { t: 'cardBusy', owner: card.owner,
+					box: card.box, from: seat.id, name: seat.name, ms: card.until - Date.now() });
+			}
+			return;
 		}
 		if (typeof m?.box !== 'string' || !/^[\w-]{0,64}$/.test(m.box)) return;
+		if (['cardClaim', 'cardFree', 'cardText'].includes(m.t)) return this.cardMessage(ws, who, m);
 		const from = { from: who.id, name: who.name, box: m.box };
 		if (m.t === 'draft') {
 			// A draft is a short, disposable hint, not an edit. Relay only to the
@@ -141,12 +198,11 @@ export class RoomObject extends DurableObject {
 	}
 
 	private hangUp(ws: WebSocket) {
-		const who = ws.deserializeAttachment() as {
-			id: string;
-			name: string;
-			preview?: boolean;
-		} | null;
-		if (who) this.tell({ t: 'at', from: who.id, name: who.name, box: '' }, ws);
+		const who = ws.deserializeAttachment() as LineSeat | null;
+		if (who) {
+			this.clearCard(ws, who);
+			this.tell({ t: 'at', from: who.id, name: who.name, box: '' }, ws);
+		}
 		try {
 			ws.close(1000);
 		} catch {
@@ -252,6 +308,30 @@ export class RoomObject extends DurableObject {
 				})),
 			...(have ? { mine: me.rev ?? 0 } : {})
 		};
+	}
+
+	// The lobby only keeps an expiring lookup for the beta's partner-code-only join.
+	// Normal joins still validate the actual partner code inside the selected room.
+	async rememberInvite(index: string, code: string, expires: number) {
+		const previous = await this.ctx.storage.get<{ code: string; expires: number }>(`invite:${index}`);
+		const now = Date.now();
+		if (previous && previous.expires > now) return;
+		const invites = await this.ctx.storage.list<{ expires: number }>({ prefix: 'invite:' });
+		for (const [key, entry] of invites) if (entry.expires <= now) await this.ctx.storage.delete(key);
+		await this.ctx.storage.put(`invite:${index}`, { code, expires });
+	}
+
+	async findInvite(index: string) {
+		const key = `invite:${index}`;
+		const entry = await this.ctx.storage.get<{ code: string; expires: number }>(key);
+		if (entry && entry.expires > Date.now()) return entry.code;
+		if (entry) await this.ctx.storage.delete(key);
+	}
+
+	async inviteUntil(token: string, teamCode: string) {
+		const meta = await this.meta();
+		const me = meta && await this.member(token);
+		return me?.team && meta?.teamCode === teamCode ? meta.expires : undefined;
 	}
 
 	async reserve(code: string, expires: number, who: Creator = {}): Promise<'ok' | 'full' | 'slow'> {
