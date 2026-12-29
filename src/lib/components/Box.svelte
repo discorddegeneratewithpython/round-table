@@ -40,7 +40,7 @@
 	import Lazy from '$lib/beta/Lazy.svelte';
 	import { engine, missed, stamp } from '$lib/beta/engine';
 	import { shift } from '$lib/models/marks';
-	import { answerTwoOver, points, splitInto } from '$lib/models/answers';
+	import { answerTwoOver, points, splitInto, startNumbering } from '$lib/models/answers';
 	import { picked, moving, togglePick, movePickedTo, clearPicked } from '$lib/models/selection';
 
 	export let id: BoxId | FlowId;
@@ -563,7 +563,19 @@
 	}
 
 	let editAlreadyPending: boolean = false;
-	function handleBeforeInput() {
+	function handleBeforeInput(event: InputEvent) {
+		const field = event.target;
+		if (engine && event.cancelable && !event.isComposing && event.inputType === 'insertText' &&
+			field instanceof HTMLTextAreaElement && typeof event.data === 'string' &&
+			field.selectionStart === field.selectionEnd && field.selectionEnd === field.value.length &&
+			(field.value === '' || field.value === '1.')) {
+			const marker = /^1\. (.*)$/.exec(field.value + event.data);
+			const boxId = checkIdBox($nodes, id);
+			if (marker && boxId && startNumbering(boxId, marker[1])) {
+				event.preventDefault();
+				return;
+			}
+		}
 		if (editAlreadyPending) return;
 		editAlreadyPending = true;
 		$pendingAction = {
