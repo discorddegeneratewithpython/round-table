@@ -109,7 +109,7 @@
 				{
 					title: 'Cards to Your Partner',
 					detail:
-						'tick, send, done. they drop them all into their speech at once. opponents never see it.',
+						'tick your cards, drag them into the exact spot in their speech, send. they just accept. opponents never see it.',
 					component: SharingScene
 				},
 				{
