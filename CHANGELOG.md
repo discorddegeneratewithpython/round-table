@@ -2,6 +2,11 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 29, 2026: tap two columns over to skip (beta)
+
+- Select a card with no answer yet and a second + shows up two columns over. Tap it to answer there
+- On phones the + sits at the right edge of the screen, no sideways scrolling needed
+
 ## December 29, 2026: smoother partner flows (beta)
 
 - Live edits no longer resize unchanged cards on your partner's flow
