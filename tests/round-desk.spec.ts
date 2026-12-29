@@ -247,6 +247,17 @@ test('partners can edit each other and neither side loses words', async ({ brows
 	const errors: string[] = [];
 	for (const page of [me, sam]) {
 		page.on('pageerror', (e) => errors.push(e.message));
+		// Keep this test on the pre-lock sync path. The beta lock has its own test.
+		await page.addInitScript(() => {
+			const send = WebSocket.prototype.send;
+			WebSocket.prototype.send = function (data) {
+				if (typeof data === 'string' && data.startsWith('{')) {
+					const frame = JSON.parse(data);
+					if (frame.t === 'hello') { delete frame.lock; data = JSON.stringify(frame); }
+				}
+				return send.call(this, data);
+			};
+		});
 		await page.goto(BASE + '/app');
 		await page.getByRole('button', { name: 'aff', exact: true }).click();
 		await page.locator('.flow textarea').first().click();

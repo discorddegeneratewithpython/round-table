@@ -389,6 +389,17 @@ test('partners see each other type live, and fall back when the line is blocked'
 	const seat = async (options = {}) => {
 		const page = await (await browser.newContext(options)).newPage();
 		page.on('pageerror', (e) => errors.push(e.message));
+		// Use the pre-lock wire protocol for this fallback regression.
+		await page.addInitScript(() => {
+			const send = WebSocket.prototype.send;
+			WebSocket.prototype.send = function (data) {
+				if (typeof data === 'string' && data.startsWith('{')) {
+					const frame = JSON.parse(data);
+					if (frame.t === 'hello') { delete frame.lock; data = JSON.stringify(frame); }
+				}
+				return send.call(this, data);
+			};
+		});
 		await page.goto(BASE + '/app');
 		await page.getByRole('button', { name: 'aff', exact: true }).click();
 		await page.locator('.flow textarea').first().click();
@@ -498,7 +509,7 @@ test('partners see each other type live, and fall back when the line is blocked'
 	await sam.keyboard.type('q');
 	await alex.waitForFunction((baseline) => baseline
 		? (document.querySelectorAll<HTMLTextAreaElement>('.flow textarea')[1]?.value.endsWith('q'))
-		: document.querySelector('.flow .draft-hints')?.textContent?.includes('q'), baseline);
+		: document.querySelector('.flow .draft-hints')?.textContent?.includes('q'), baseline, { timeout: 2500 });
 	const echoLag = Date.now() - echoStart;
 	console.log('partner first-key echo ms', echoLag);
 	if (!baseline) {
@@ -748,4 +759,69 @@ test('a phone tap in the blank third column adds a skipped answer without a menu
 	expect(end!.x - start!.x).toBeGreaterThan(start!.width * 1.8);
 	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/skip-tap-done.png` });
 	await phone.close();
+});
+
+test('only one live beta editor holds a card, with an inline update and a quiet-line timeout', async ({ browser }) => {
+	test.skip(!process.env.VITE_ENGINE, 'needs the app built with VITE_ENGINE=1');
+	test.setTimeout(60_000);
+	const phone = { viewport: { width: 390, height: 700 }, deviceScaleFactor: 2,
+		isMobile: true, hasTouch: true, colorScheme: 'dark' as const };
+	const ctx = await browser.newContext(phone);
+	const ac = await browser.newContext(phone);
+	const sam = await ctx.newPage();
+	const alex = await ac.newPage();
+	let cut = false;
+	await sam.routeWebSocket(/api\/round\/live/, (ws) => {
+		const server = ws.connectToServer();
+		ws.onMessage((m) => { if (!cut) server.send(m); });
+		server.onMessage((m) => { if (!cut) ws.send(m); });
+	});
+	for (const [page, name] of [[alex, 'Alex'], [sam, 'Sam']] as const) {
+		await page.goto(BASE + '/app');
+		await page.getByRole('button', { name: 'aff', exact: true }).tap();
+		await page.locator('.flow textarea').first().fill(`${name} case`);
+		await page.getByRole('button', { name: 'Round Table' }).tap();
+		await page.getByLabel('Display name').fill(name);
+	}
+	await alex.getByRole('button', { name: 'Create round' }).tap();
+	const code = await alex.locator('dialog code').nth(0).innerText();
+	const team = await alex.locator('dialog code').nth(1).innerText();
+	await alex.getByRole('button', { name: 'Close', exact: true }).tap();
+	await sam.getByLabel('Round code', { exact: true }).fill(code);
+	await sam.getByLabel('Partner code').fill(team);
+	await sam.getByRole('button', { name: 'Join round' }).tap();
+	await sam.getByRole('button', { name: 'Close', exact: true }).tap();
+	await sam.getByRole('group', { name: 'Whose flow' }).getByRole('button', { name: 'Alex' }).tap();
+	const mine = alex.locator('.flow textarea').first();
+	const theirs = sam.locator('.partner-board textarea').first();
+	const notice = (p: typeof alex) => p.locator('.card-edit-notice').first();
+	await theirs.tap();
+	await expect(notice(alex)).toHaveText('Sam');
+	if (process.env.SHOTS) await alex.screenshot({ path: `${process.env.SHOTS}/lock-tag.png` });
+	await sam.locator('.partner-board .speech-header').first().tap();
+	await expect(notice(alex)).toHaveCount(0, { timeout: 700 });
+	await theirs.tap();
+	await expect(notice(alex)).toHaveText('Sam');
+	await mine.tap();
+	await alex.keyboard.type(' BLOCKED');
+	await expect(notice(alex)).toHaveText('Sam is editing');
+	if (process.env.SHOTS) await alex.screenshot({ path: `${process.env.SHOTS}/lock-tapped.png` });
+	await expect(notice(alex)).toHaveText('Sam', { timeout: 3600 });
+	await expect(mine).toHaveValue('Alex case');
+	await theirs.press('End');
+	await sam.keyboard.type(' with Sam');
+	await expect(mine).toHaveValue('Alex case with Sam', { timeout: 650 });
+	await expect.poll(() => mine.evaluate((el) => el.scrollHeight <= el.clientHeight + 2)).toBe(true);
+	await expect(alex.locator('.draft-hints')).toHaveCount(0);
+	if (process.env.SHOTS) await alex.screenshot({ path: `${process.env.SHOTS}/lock-denied.png` });
+	// A half-open socket stops delivering frames, but doesn't fire its close handler.
+	cut = true;
+	await expect(notice(alex)).toHaveCount(0, { timeout: 10000 });
+	await expect(mine).toHaveValue('Alex case with Sam');
+	await mine.tap();
+	await mine.press('End');
+	await alex.keyboard.type(' then Alex');
+	await expect(mine).toHaveValue('Alex case with Sam then Alex');
+	await ctx.close();
+	await ac.close();
 });
