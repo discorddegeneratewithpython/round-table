@@ -15,7 +15,7 @@
 	let primaryFlow: DebateStyleFlow | null;
 	let secondaryFlow: DebateStyleFlow | null;
 	let templates: DebateStyleFlow[];
-	let hasSwitch: boolean;
+	export let hasSwitch = false;
 
 	onDestroy(
 		settings.subscribe(['any'], (key: string) => {
