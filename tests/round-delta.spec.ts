@@ -786,6 +786,7 @@ test('only one live beta editor holds a card, with an inline update and a quiet-
 		await page.getByLabel('Your display name').fill(name);
 	}
 	await alex.getByRole('button', { name: 'Create round' }).tap();
+	await alex.getByRole('button', { name: 'Speech drop' }).tap();
 	const code = await alex.locator('dialog code').nth(0).innerText();
 	const team = await alex.locator('dialog code').nth(1).innerText();
 	await alex.getByRole('button', { name: 'Close', exact: true }).tap();
