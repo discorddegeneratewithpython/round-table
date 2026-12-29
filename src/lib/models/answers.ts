@@ -2,7 +2,7 @@
 import { getNode, type BoxId, type FlowId, type Nodes } from './node';
 import { doActionBundle, type Action } from './nodeAction';
 import type { Box, Flow } from './node';
-import { nodes } from './store';
+import { frozen, nodes } from './store';
 import { resolvePendingAction } from './nodePendingAction';
 import { newBoxAction, newUpdateAction } from './nodeDecorateAction';
 import { get } from 'svelte/store';
@@ -23,7 +23,11 @@ export function answerTwoOver(card: BoxId): BoxId | null {
 		parent = add.id as BoxId;
 		actions.push(add);
 	}
-	const answer = newBoxAction(parent, flowId, spacer ? getNode(all, spacer).unwrap().children.length : 0);
+	const answer = newBoxAction(
+		parent,
+		flowId,
+		spacer ? getNode(all, spacer).unwrap().children.length : 0
+	);
 	actions.push(answer);
 	doActionBundle(actions, flowId);
 	return answer.id as BoxId;
@@ -43,6 +47,40 @@ export function points(text: string): { numbered: boolean; parts: string[] } | n
 		else parts[parts.length - 1] += ` ${line}`;
 	}
 	return parts.length < 2 ? null : { numbered: /^\(?\d/.test(lines[0]), parts };
+}
+
+// Treat a list marker as that group's numbering, not as part of the answer.
+// Leave other cards and already-numbered groups alone.
+export function startNumbering(card: BoxId, rest: string): boolean {
+	if (get(frozen)) return false;
+	const all = get(nodes);
+	const answer = all[card];
+	if (!answer || answer.value.empty || answer.value.isExtension) return false;
+	const parent = all[answer.parent];
+	if (
+		!parent ||
+		parent.value.tag !== 'box' ||
+		parent.value.numbered ||
+		parent.value.empty ||
+		parent.value.isExtension
+	)
+		return false;
+	const first = (parent.children as BoxId[]).find((id) => {
+		const value = all[id]?.value;
+		return value && !value.empty && !value.isExtension;
+	});
+	if (first !== card) return false;
+	resolvePendingAction(all);
+	const current = all[card]?.value;
+	if (!current) return false;
+	doActionBundle(
+		[
+			newUpdateAction(card, { ...current, content: rest, marks: undefined }),
+			newUpdateAction(answer.parent as BoxId, { ...parent.value, numbered: true })
+		],
+		current.flowId
+	);
+	return true;
 }
 
 // Fills the empty card with the first point and lays the rest out under it, as one undo step.
