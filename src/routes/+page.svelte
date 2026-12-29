@@ -95,6 +95,40 @@
 		}
 	];
 
+	// /revolution lists what's new there
+	const newHere = [
+		{
+			title: 'flow the revolution.',
+			features: [
+				{
+					title: 'The Speech Tab',
+					detail:
+						'your speech, laid out like the Verbatim file you cut it in. answers in flow order, cards under each, highlights kept.',
+					component: BuilderScene
+				},
+				{
+					title: 'Cards to Your Partner',
+					detail:
+						'tick, send, done. they tap the exact spot in their speech where it goes. opponents never see it.',
+					component: SharingScene
+				},
+				{
+					title: 'Ready to Read',
+					detail:
+						'R2R on is only the words you say. off is the whole card. put in your words per minute and the read time is yours.',
+					component: ListScene,
+					props: { rows: ['R2R', '175 wpm', 'about 6:40 to read', 'timer 0:00'] }
+				},
+				{
+					title: 'Fix It Where You Read It',
+					detail: 'reword an answer, add a line, or tap words on a card to highlight them.',
+					component: ListScene,
+					props: { rows: ['edit', 'highlight', 'add line', 'undo edit'] }
+				}
+			]
+		}
+	];
+
 	const groups = [
 		{
 			title: 'while you flow',
@@ -196,7 +230,7 @@
 		</div>
 		<p class="name">Round Table{beta ? ` ${track}` : ''}</p>
 		{#if beta}
-			<h1>flow the<br /><em>future.</em></h1>
+			<h1>flow the<br /><em>{track === 'revolution' ? 'revolution.' : 'future.'}</em></h1>
 		{:else}
 			<h1>debate flow,<br /><em>upgraded.</em></h1>
 		{/if}
@@ -222,8 +256,12 @@
 				</p>
 				<a class="button" href="/beta" data-sveltekit-reload>Try the Core beta</a>
 			</section>
+			<p class="teaser">
+				also cooking: Revolution, where your flow turns into your speech.
+				<a href="/revolution" data-sveltekit-reload>take a peek</a>
+			</p>
 		{/if}
-		{#each beta ? extras : groups as group}
+		{#each track === 'revolution' && beta ? newHere : beta ? extras : groups as group}
 			<h2 use:reveal>{group.title}</h2>
 			{#each group.features as feature}
 				<Benefit {...feature} />
@@ -231,7 +269,7 @@
 		{/each}
 		{#if beta}
 			<p class="fine" use:reveal>
-				it's a beta, so things can break. flows you make here are saved apart from the
+				it's {track === 'revolution' ? 'an early build' : 'a beta'}, so things can break. flows you make here are saved apart from the
 				<a href="/" data-sveltekit-reload>regular Round Table</a>, so download anything you care about.
 			</p>
 		{/if}
@@ -419,6 +457,16 @@
 		transition: opacity 0.6s ease, transform 0.6s ease;
 	}
 	.fine a {
+		color: var(--purple-text);
+		text-decoration: underline;
+	}
+	.teaser {
+		margin: 0;
+		text-align: center;
+		line-height: 1.7;
+		color: var(--text-weak);
+	}
+	.teaser a {
 		color: var(--purple-text);
 		text-decoration: underline;
 	}
