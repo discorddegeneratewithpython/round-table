@@ -63,6 +63,8 @@ export type Box = {
 	// Bold or highlight on parts of the text.
 	marks?: Mark[];
 	isExtension?: boolean;
+	// Its answers are shown numbered.
+	numbered?: boolean;
 	prep?: 'extend' | 'read' | 'drop';
 	// A comment pinned to this argument. Never read into a speech.
 	note?: string;

@@ -33,7 +33,7 @@ export function summarize(nodes: Nodes): Note[] {
 						!box.children.some((child) =>
 							Boolean(
 								nodes[child]?.value.content.trim() ||
-									(nodes[child]?.value.isExtension &&
+									((nodes[child]?.value.isExtension || nodes[child]?.value.empty) &&
 										nodes[child]?.children.some((grandchild) =>
 											nodes[grandchild]?.value.content.trim()
 										))
