@@ -142,12 +142,17 @@
 		border-radius: var(--border-radius);
 
 		width: 100%;
+		/* the name sits level with the trash can */
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
 		transition: background var(--transition-speed);
 	}
 	.text.focus {
 		background-color: var(--this-background-active);
 	}
 	.button {
-		padding: var(--padding) 0;
+		display: flex;
+		align-items: center;
 	}
 </style>

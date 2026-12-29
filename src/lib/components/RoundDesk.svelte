@@ -122,7 +122,7 @@
 	import { verbatimCards, spokenCard, wordCount, readOf } from '$lib/models/verbatim';
 	import { keep, recall, forget } from '$lib/models/speechStore';
 	import { speechBlocks, r2r, wpm, fullText, spokenDoc, type CardDoc, type Received } from '$lib/models/speechDoc';
-	import { cardBox, followCards, sendCards, finishCard, standing, type Incoming, type Outgoing } from '$lib/models/cards';
+	import { cardBox, followCards, placeCards, shareSpeech, lineId, lineLabel, finishCard, standing, type Incoming, type Outgoing } from '$lib/models/cards';
 	import { revolution } from '$lib/beta/track';
 	import SpeechOrder from './SpeechOrder.svelte';
 	import Seat13 from './Seat13.svelte';
@@ -224,6 +224,7 @@
 			};
 		})
 	);
+	$: if (revolution && restored && $cardBox.on) shareSpeech($speechBlocks);
 	// Sending needs a round and the partner code.
 	$: if (revolution) followCards(code, token && team ? token : '');
 	$: names = new Map(partners.map((p) => [p.id ?? '', p.name]));
@@ -266,24 +267,25 @@
 		const list = keys.map(outgoing).filter((c): c is Outgoing => !!c);
 		if (!list.length) return;
 		sendNote = '';
-		try {
-			await sendCards(to, seatName || 'Your partner', list);
-		} catch (e) {
-			sendNote = (e as Error).message;
-			window.alert(sendNote);
-		}
+		await placeCards(to, names.get(to) ?? 'your partner', seatName || 'Your partner', list);
 	}
-	// `after` is the block to put it under: '' for the top, null for the end
-	export function speechReceive(card: Incoming, after: string | null) {
+	// it goes where the sender chose; if that line is gone, at the end
+	export function speechReceive(card: Incoming) {
 		if (!received.some((r) => r.cid === card.cid)) {
-			const { cid, name, text, under, ready, doc } = card;
+			const { cid, name, text, under, ready, doc, after, afterLabel, batch, n } = card;
 			const words = doc && !ready ? ($r2r ? spokenDoc(doc) : fullText(doc)) : text;
 			const item: Item = { key: `r:${cid}`, kind: 'card', index: -1, source: words, text: words };
-			const found = after ? speech.findIndex((i) => i.key === after) : -1;
-			const at = after === '' ? 0 : found < 0 ? speech.length : found + 1;
+			let found = after ? speech.findIndex((i) => lineId(i.key) === after) : -1;
+			if (found < 0 && after)
+				found = $speechBlocks.findIndex((b) => lineLabel(b) === afterLabel);
+			let at = after === '' ? 0 : found < 0 ? speech.length : found + 1;
+			// behind the ones sent with it that come first
+			const before = (key?: string) =>
+				received.some((r) => `r:${r.cid}` === key && r.batch === batch && (r.n ?? 0) < (n ?? 0));
+			while (batch && before(speech[at]?.key)) at++;
 			speech = [...speech.slice(0, at), item, ...speech.slice(at)];
 			draft = '';
-			received = [...received, { cid, name, text, under, ready, doc }];
+			received = [...received, { cid, name, text, under, ready, doc, after, afterLabel, batch, n }];
 		}
 		void finishCard(card.cid, true);
 	}
@@ -1546,7 +1548,9 @@
 						{#each reachable as p (p.id)}<button type="button" on:click={() => speechSend(p.id ?? '', tickedKeys)}
 								>Send {tickedKeys.length === 1 ? 'the ticked card' : `${tickedKeys.length} ticked cards`} to {p.name}</button
 							>{/each}
-					</div>{:else if revolution && $cardBox.on && tickedKeys.length && partners.length}<p class="muted">
+					</div><p class="muted">
+						You choose where they go. Partners here can see each other's speech headings for that, opponents never.
+					</p>{:else if revolution && $cardBox.on && tickedKeys.length && partners.length}<p class="muted">
 						To send cards, your partner opens this round in Revolution too.
 					</p>{/if}
 				{#if revolution && tickedKeys.length && $cardBox.sent.length}{@const last = tickedKeys

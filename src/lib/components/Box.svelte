@@ -1,7 +1,7 @@
 <script lang="ts">
 	import DraftHint from './DraftHint.svelte';
 	import { inTeam, mergeText, myName, partners } from '$lib/models/partnerView';
-	import { cardBox, sendCards, standing } from '$lib/models/cards';
+	import { cardBox, placeCards, standing } from '$lib/models/cards';
 	import { revolution } from '$lib/beta/track';
 	import { releaseCard, requestCard, watchCard, keepFirstKey, type CardView } from '$lib/models/live';
 	import CardNotice from './CardNotice.svelte';
@@ -782,13 +782,10 @@
 		const above = node.parent && $nodes[node.parent]?.value;
 		const under = above && above.tag === 'box' ? above.content.trim() : '';
 		prepMenu.close();
-		try {
-			await sendCards(to, $myName || 'Your partner', [
-				{ key: `a:${String(boxId)}`, text, under, ready: false }
-			]);
-		} catch (e) {
-			alert((e as Error).message);
-		}
+		const who = $partners.find((p) => p.id === to)?.name ?? 'your partner';
+		await placeCards(to, who, $myName || 'Your partner', [
+			{ key: `a:${String(boxId)}`, text, under, ready: false }
+		]);
 	}
 	function requestResponses() {
 		const text = content?.trim();
