@@ -2,6 +2,11 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 29, 2026: see edits on your own cards sooner (beta)
+
+- When a partner types into one of your cards, a live preview appears below it as they type
+- Your cursor stays put. Edits still merge and save the usual way, including when the live connection drops
+
 ## December 29, 2026: skip a column and number answers (beta)
 
 - Use a card's menu to answer it two columns over, skipping a speech
