@@ -2,7 +2,7 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
-## 1.7 beta: ridiculously fast
+## 1.7: RIDICULOUSLY FAST
 
 - Saved flows are quicker to get around: a back arrow next to the folder name, swiping back or Esc walks out one level, a Flow button on each round opens it in one tap, and going back keeps your place. Main site too.
 - A new animated tutorial in six short steps: flowing, the table, your partner, the Speech builder, saved flows and playing through bad wifi. Main site too.
