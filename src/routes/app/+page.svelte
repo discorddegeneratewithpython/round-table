@@ -54,6 +54,7 @@
 	import type SpeechView from '$lib/components/SpeechView.svelte';
 	import { revolution } from '$lib/beta/track';
 	import CardInbox from '$lib/components/CardInbox.svelte';
+	import PlacePicker from '$lib/components/PlacePicker.svelte';
 	import { finishCard } from '$lib/models/cards';
 	import VibePicker from '$lib/components/VibePicker.svelte';
 	import { history } from '$lib/models/history';
@@ -917,9 +918,9 @@
 	/>
 {/if}
 {#if revolution}<CardInbox
-		on:add={(e) => roundDesk.speechReceive(e.detail.card, e.detail.after)}
+		on:add={(e) => roundDesk.speechReceive(e.detail)}
 		on:dismiss={(e) => finishCard(e.detail.cid, false)}
-	/>{/if}
+	/><PlacePicker />{/if}
 
 {#if Desk}<svelte:component this={Desk} bind:this={roundDesk} />{/if}
 
