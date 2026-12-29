@@ -3,6 +3,7 @@
 	// Everything moves with CSS only, and any tap or key skips it.
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
+	import { early } from '$lib/beta/track';
 
 	const angles = [0, 45, 90, 135, 180, 225, 270, 315];
 	const lines = ['big flows, quick.', 'partners, live.', 'notes, shared.'];
@@ -20,7 +21,7 @@
 			left = true;
 			location.replace(`${base}/app`);
 		};
-		if (base !== '/beta') return go();
+		if (!early) return go();
 		const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		const timer = setTimeout(go, calm ? 1600 : 6800);
 		return () => clearTimeout(timer);
@@ -28,7 +29,7 @@
 </script>
 
 <svelte:window on:keydown={() => go()} />
-<svelte:head><title>Welcome to the Round Table beta</title></svelte:head>
+<svelte:head><title>Welcome to Round Table {base === '/revolution' ? 'revolution' : 'beta'}</title></svelte:head>
 
 <button type="button" class="stage" on:click={() => go()} aria-label="Skip to the app">
 	<span class="glow" />
