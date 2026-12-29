@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { settings } from '$lib/models/settings';
+	import PartnerWindow from '$lib/beta/PartnerWindow.svelte';
+	import { engine } from '$lib/beta/engine';
 	import PartnerBox, { type Tree } from './PartnerBox.svelte';
 	import { sendEdit, type Board } from '$lib/models/partnerView';
 	export let board: Board;
@@ -42,18 +44,73 @@
 	$: tree = grow(board.boxes);
 
 	let boardEl: HTMLElement;
+	let treeEl: HTMLElement;
+	let rowObserver: IntersectionObserver | undefined;
+	// Decide on entry, not in the middle of an edit when a board crosses 80.
+	const windowed = engine && typeof IntersectionObserver !== 'undefined' && board.boxes.length >= 80;
+	const rows = new Map<HTMLElement, () => void>();
+	function watch(row: HTMLElement, show: () => void) {
+		rows.set(row, show);
+		rowObserver?.observe(row);
+		return () => { rowObserver?.unobserve(row); rows.delete(row); };
+	}
+	function includes(node: Tree, id: string): boolean {
+		return node.id === id || node.kids.some((kid) => includes(kid, id));
+	}
+	let lineHeight = 24, padding = 6, columnWidth = 180, glyph = 8;
+	function widthSample(width: number) {
+		const style = getComputedStyle(boardEl);
+		const px = parseFloat(style.fontSize) || 16;
+		columnWidth = width / Math.max(1, board.columns.length);
+		padding = parseFloat(style.paddingTop) || parseFloat(style.getPropertyValue('--padding')) || 6;
+		lineHeight = Math.max(16, px) * 1.45;
+		glyph = Math.max(16, px) * 0.52;
+	}
+	let geometry = '';
+	let sizes = new WeakMap<Tree, { height: number; editable: boolean }>();
+	function samples(roots: Tree[], width: number, font: number, pad: number, line: number) {
+		const key = `${width}/${font}/${pad}/${line}`;
+		if (key !== geometry) {
+			geometry = key;
+			sizes = new WeakMap();
+		}
+		const count = (text: string, chars: number) => text.split('\n').reduce((n, s) => n + Math.max(1, Math.ceil(s.length / chars)), 0);
+		const walk = (node: Tree): { height: number; editable: boolean } => {
+			const old = sizes.get(node);
+			if (old) return old;
+			const slots = Math.max(6, Math.floor((width - pad * 2 - (node.p ? 32 : 0)) / font));
+			const kids = node.kids.map(walk);
+			const own = node.e ? 10 : count(node.t, slots) * line + pad * 2 + 6 + (node.n ? count(node.n, slots) * line + 12 : 0);
+			const result = {
+				height: Math.max(own, kids.reduce((n, k) => n + k.height, 0)),
+				editable: (!node.e && !node.x && !!node.id) || !!node.n || kids.some(k => k.editable)
+			};
+			sizes.set(node, result);
+			return result;
+		};
+		return roots.map(walk);
+	}
+	$: estimates = windowed ? samples(tree, columnWidth, glyph, padding, lineHeight) : [];
+
 	let measure = 0;
 	onMount(() => {
 		let width = 0;
+		if (windowed) {
+			rowObserver = new IntersectionObserver((entries) => {
+				for (const entry of entries) if (entry.isIntersecting) rows.get(entry.target as HTMLElement)?.();
+			}, { root: treeEl, rootMargin: '420px 0px' });
+			for (const row of rows.keys()) rowObserver.observe(row);
+		}
 		const observer = new ResizeObserver(([entry]) => {
 			const next = entry.contentRect.width;
 			if (width === next) return;
 			width = next;
+			widthSample(width);
 			measure++;
 		});
 		observer.observe(boardEl);
-		const font = settings.subscribe(['fontSize'], () => measure++);
-		return () => { observer.disconnect(); font(); };
+		const font = settings.subscribe(['fontSize'], () => { if (width) widthSample(width); measure++; });
+		return () => { rowObserver?.disconnect(); observer.disconnect(); font(); };
 	});
 	$: palette = (i: number) => (!!(i % 2) === board.invert ? 'accent' : 'accent-secondary');
 </script>
@@ -80,18 +137,38 @@
 				/>
 			{/each}
 		</div>
-		<div class="tree">
-			{#each tree as node (node.id)}
-				<PartnerBox
-					{node}
-					{measure}
-					invert={board.invert}
-					{to}
-					{add}
-					{focusNext}
-					parent={board.id ?? ''}
-					columns={board.columns.length}
-				/>
+		<div class="tree" bind:this={treeEl}>
+			{#each tree as node, i (node.id)}
+				{#if windowed}
+					<PartnerWindow
+						eager={i < 6 || (!!focusNext && includes(node, focusNext))}
+						height={estimates[i]?.height ?? 0}
+						editable={estimates[i]?.editable ?? false}
+						{watch}
+					>
+						<PartnerBox
+							{node}
+							{measure}
+							invert={board.invert}
+							{to}
+							{add}
+							{focusNext}
+							parent={board.id ?? ''}
+							columns={board.columns.length}
+						/>
+					</PartnerWindow>
+				{:else}
+					<PartnerBox
+						{node}
+						{measure}
+						invert={board.invert}
+						{to}
+						{add}
+						{focusNext}
+						parent={board.id ?? ''}
+						columns={board.columns.length}
+					/>
+				{/if}
 			{/each}
 			{#if board.id}<button type="button" class="new-argument" on:click={() => add(board.id ?? '')}
 					>+ argument</button
