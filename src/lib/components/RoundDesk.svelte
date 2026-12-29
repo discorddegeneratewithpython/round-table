@@ -273,9 +273,16 @@
 			window.alert(sendNote);
 		}
 	}
-	export function speechReceive(card: Incoming) {
+	// `after` is the block to put it under: '' for the top, null for the end
+	export function speechReceive(card: Incoming, after: string | null) {
 		if (!received.some((r) => r.cid === card.cid)) {
 			const { cid, name, text, under, ready, doc } = card;
+			const words = doc && !ready ? ($r2r ? spokenDoc(doc) : fullText(doc)) : text;
+			const item: Item = { key: `r:${cid}`, kind: 'card', index: -1, source: words, text: words };
+			const found = after ? speech.findIndex((i) => i.key === after) : -1;
+			const at = after === '' ? 0 : found < 0 ? speech.length : found + 1;
+			speech = [...speech.slice(0, at), item, ...speech.slice(at)];
+			draft = '';
 			received = [...received, { cid, name, text, under, ready, doc }];
 		}
 		void finishCard(card.cid, true);
