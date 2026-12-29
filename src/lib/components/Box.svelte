@@ -1,4 +1,6 @@
 <script lang="ts">
+	import DraftHint from './DraftHint.svelte';
+	import { inTeam } from '$lib/models/partnerView';
 	import Text from './Text.svelte';
 	import Icon from './Icon.svelte';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
@@ -777,6 +779,7 @@
 						{/if}
 					{/if}
 				</div>
+				{#if engine && box && !box.empty && !box.isExtension && $inTeam}<DraftHint box={id} />{/if}
 				{#if box?.note && !box.empty}
 					<button type="button" class="note" title="Edit note" on:click={openNote}
 						>{box.note}</button

@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { runs, shift } from '$lib/models/marks';
 	import Icon from './Icon.svelte';
-	import { liveOpen } from '$lib/models/live';
+	import { liveOpen, sendDraft } from '$lib/models/live';
 	import { onDestroy, tick } from 'svelte';
 	import { sendEdit } from '$lib/models/partnerView';
 	export let to: string;
@@ -45,7 +45,9 @@
 	}
 	function typed() {
 		draft = draft.replace(/[\r\n]/g, '');
+		if (node.id && !composing) sendDraft(to, node.id, base, draft);
 		void grow();
+		if (composing) return;
 		clearTimeout(timer);
 		clearTimeout(word);
 		// With the line open, finished words go across without waiting for a pause.
@@ -53,6 +55,7 @@
 		timer = setTimeout(commit, $liveOpen ? 700 : 1200);
 	}
 	let word: ReturnType<typeof setTimeout> | undefined;
+	let composing = false;
 	onDestroy(commit);
 	const reply = () => {
 		commit();
@@ -140,6 +143,8 @@
 							bind:this={area}
 							bind:value={draft}
 							on:input={typed}
+							on:compositionstart={() => { composing = true; clearTimeout(timer); clearTimeout(word); }}
+							on:compositionend={() => { composing = false; typed(); }}
 							on:keydown={keys}
 							on:focus={() => (focused = true)}
 							on:blur={() => {
