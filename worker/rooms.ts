@@ -61,9 +61,9 @@ export class RoomObject extends DurableObject {
 		return new Response(null, { status: 101, webSocket: client });
 	}
 
-	private send(ws: WebSocket, message: object) {
+	private send(ws: WebSocket, message: object | string) {
 		try {
-			ws.send(JSON.stringify(message));
+			ws.send(typeof message === 'string' ? message : JSON.stringify(message));
 		} catch {
 			// Already gone.
 		}
@@ -71,8 +71,9 @@ export class RoomObject extends DurableObject {
 
 	// Everyone on the line who has shown a partner code.
 	private tell(message: object, not?: WebSocket) {
+		const wire = JSON.stringify(message);
 		for (const ws of this.ctx.getWebSockets())
-			if (ws !== not && ws.deserializeAttachment()) this.send(ws, message);
+			if (ws !== not && ws.deserializeAttachment()) this.send(ws, wire);
 	}
 
 	// Stops one seat from flooding the others. Memory only.
@@ -90,16 +91,42 @@ export class RoomObject extends DurableObject {
 		} catch {
 			return ws.close(1003);
 		}
-		const who = ws.deserializeAttachment() as { id: string; name: string } | null;
+		const who = ws.deserializeAttachment() as {
+			id: string;
+			name: string;
+			preview?: boolean;
+		} | null;
 		if (!who) {
 			const meta = await this.meta();
 			const me = meta && typeof m?.token === 'string' && (await this.member(m.token));
-			if (!me || !me.team || !me.id) return ws.close(4001);
-			ws.serializeAttachment({ id: me.id, name: me.name });
-			return this.send(ws, { t: 'ready' });
+			if (!me || !me.team || !me.id || m.t !== 'hello') return ws.close(4001);
+			const preview = m.preview === 1;
+			ws.serializeAttachment({ id: me.id, name: me.name, preview });
+			return this.send(ws, { t: 'ready', preview });
 		}
 		if (typeof m?.box !== 'string' || !/^[\w-]{0,64}$/.test(m.box)) return;
 		const from = { from: who.id, name: who.name, box: m.box };
+		if (m.t === 'draft') {
+			// A draft is a short, disposable hint, not an edit. Relay only to the
+			// named partner's compatible, authenticated sockets in this room.
+			if (
+				!who.preview ||
+				!m.box ||
+				typeof m.to !== 'string' ||
+				m.to === who.id ||
+				!/^[-0-9a-f]{36}$/.test(m.to) ||
+				typeof m.text !== 'string' ||
+				m.text.length > 160 ||
+				typeof m.cut !== 'boolean'
+			)
+				return;
+			const wire = JSON.stringify({ t: 'draft', ...from, text: m.text, cut: m.cut });
+			for (const target of this.ctx.getWebSockets()) {
+				const seat = target.deserializeAttachment();
+				if (seat?.preview && seat.id === m.to) this.send(target, wire);
+			}
+			return;
+		}
 		if (m.t === 'at') this.tell({ t: 'at', ...from }, ws);
 		else if (m.t === 'text' && m.box && typeof m.text === 'string' && m.text.length <= 4000)
 			this.tell({ t: 'text', ...from, text: m.text }, ws);
@@ -114,7 +141,11 @@ export class RoomObject extends DurableObject {
 	}
 
 	private hangUp(ws: WebSocket) {
-		const who = ws.deserializeAttachment() as { id: string; name: string } | null;
+		const who = ws.deserializeAttachment() as {
+			id: string;
+			name: string;
+			preview?: boolean;
+		} | null;
 		if (who) this.tell({ t: 'at', from: who.id, name: who.name, box: '' }, ws);
 		try {
 			ws.close(1000);
