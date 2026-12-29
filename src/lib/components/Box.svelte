@@ -38,10 +38,13 @@
 	import Lazy from '$lib/beta/Lazy.svelte';
 	import { engine, missed, stamp } from '$lib/beta/engine';
 	import { shift } from '$lib/models/marks';
+	import { answerTwoOver, points, splitInto } from '$lib/models/answers';
 	import { picked, moving, togglePick, movePickedTo, clearPicked } from '$lib/models/selection';
 
 	export let id: BoxId | FlowId;
 	export let parentIsEmpty = false;
+	// this card's place in a numbered answer, or 0
+	export let point = 0;
 
 	let consistentEnterBehaviour: boolean = settings.data['consistentEnterBehaviour']
 		.value as boolean;
@@ -165,6 +168,9 @@
 
 	const keyComboOptionsIndex: KeyComboOptionsIndex = {
 		'commandControl shift': {
+			Enter: {
+				handle: () => skipAnswer()
+			},
 			h: {
 				handle: () => {
 					const boxId = checkIdBox($nodes, id);
@@ -640,6 +646,41 @@
 		prepMenu.close();
 		if (text) analyticRequest.set(text);
 	}
+	function skipAnswer() {
+		const boxId = checkIdBox($nodes, id);
+		prepMenu?.close();
+		if (!engine || boxId == null || !box || box.empty || box.isExtension) return;
+		if (node.level + 2 > columnCount) return;
+		if ($folded.get(boxId)) unfold();
+		const answer = answerTwoOver(boxId);
+		void tick().then(() => ($focusId = answer));
+	}
+	function numberAnswers() {
+		const boxId = checkIdBox($nodes, id);
+		if (!boxId) return;
+		resolvePendingAction($nodes);
+		const current = $nodes[boxId]?.value as Box | undefined;
+		if (!current) return;
+		doActionBundle(newUpdateAction(boxId, { ...current, numbered: !current.numbered }), current.flowId);
+		prepMenu.close();
+	}
+	function handlePaste(event: ClipboardEvent) {
+		const boxId = checkIdBox($nodes, id);
+		if (!engine || boxId == null || box?.isExtension || content?.trim()) return;
+		const found = points(event.clipboardData?.getData('text/plain') ?? '');
+		if (!found) return;
+		event.preventDefault();
+		splitInto(boxId, found.parts, found.numbered);
+	}
+	// spacers hold a column, they are not points
+	$: ranks = box?.numbered
+		? node.children.reduce<number[]>((all, child) => {
+				const skip = $nodes[child]?.value;
+				const real = skip?.tag === 'box' && !skip.empty && !skip.isExtension;
+				all.push(real ? Math.max(0, ...all) + 1 : 0);
+				return all;
+		  }, [])
+		: [];
 	let updateTextHeight: (() => void) | undefined = undefined;
 </script>
 
@@ -703,8 +744,10 @@
 					class:hasPrep={box && !box.isExtension && !!content?.trim()}
 					class:crossed={box?.crossed}
 					class:bold={box?.bold}
+					class:pointed={point}
 					on:contextmenu={openPrep}
 				>
+					{#if point}<span class="point" aria-label={`Point ${point}`}>{point}</span>{/if}
 					{#if box != null}
 						<Text
 							on:keydown={handleKeydown}
@@ -714,6 +757,7 @@
 							bold={box.bold ? true : false}
 							marks={shift(box.marks, box.content, content ?? '')}
 							bind:this={textarea}
+							on:paste={handlePaste}
 							on:beforeinput={handleBeforeInput}
 							bind:autoHeight={updateTextHeight}
 							bind:textHeight={extensionIconSize}
@@ -812,6 +856,7 @@
 					focusParent={focusSelf}
 					dispatchSelfFocus={onChildFocus}
 					parentIsEmpty={box?.empty ?? false}
+					point={ranks[at] ?? 0}
 					on:saveFocus
 				/>
 			{/if}
@@ -847,12 +892,35 @@
 				on:keydown={(e) => e.key !== 'Escape' && e.stopPropagation()}
 			/>
 		</label>
+		{#if engine}
+			{#if node.level + 2 <= columnCount}<button type="button" on:click={skipAnswer}
+					>Answer two columns over</button
+				>{/if}
+			{#if node.level < columnCount}<button
+					type="button"
+					aria-pressed={box?.numbered}
+					on:click={numberAnswers}>{box?.numbered ? '✓ ' : ''}Number the answers</button
+				>{/if}
+		{/if}
 		<button type="button" on:click={requestResponses}>Generate analytics</button>
 		<button type="button" on:click={() => prepMenu.close()}>Done</button>
 	</dialog>
 {/if}
 
 <style>
+	.point {
+		position: absolute;
+		left: var(--padding-small);
+		top: var(--padding);
+		line-height: 1.5em;
+		font-size: 0.75em;
+		font-weight: var(--font-weight-bold);
+		color: var(--this-text-weak);
+		pointer-events: none;
+	}
+	.text.pointed {
+		padding-left: calc(var(--padding) + 1.4em);
+	}
 	.text.hasPrep {
 		padding-right: 30px;
 	}
