@@ -8,13 +8,9 @@
 
 	import { onDestroy, onMount } from 'svelte';
 	import {
-		giveGuestHostKey,
-		initGuestConnection,
 		parseConfirmLink,
-		parseJoinLink,
 		type Broadcast
 	} from '$lib/models/sharingConnection';
-	import Share from '$lib/components/Share.svelte';
 	import CloseWindow from '$lib/components/CloseWindow.svelte';
 	import Message from '$lib/components/Message.svelte';
 	import Popup from '$lib/components/Popup.svelte';
@@ -288,14 +284,9 @@
 
 	let closeWindow = false;
 	onMount(function () {
-		const hostKey = parseJoinLink();
 		const guestKey = parseConfirmLink();
 
-		if (hostKey != null) {
-			initGuestConnection();
-			giveGuestHostKey(hostKey);
-			openPopup(Share, 'Share');
-		} else if (guestKey != null) {
+		if (guestKey != null) {
 			const channel = new BroadcastChannel('guestKeySend');
 			const message: Broadcast = {
 				tag: 'guestKey',
