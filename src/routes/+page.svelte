@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { base } from '$app/paths';
 	import Benefit from '$lib/components/Benefit.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import RoundTable from '$lib/components/scenes/RoundTable.svelte';
@@ -45,6 +46,52 @@
 
 	let hover = false;
 	let hoverBottom = false;
+
+	// /beta has its own front page: the same table, and only what you get early here
+	const beta = base === '/beta';
+	const app = `${base}/app`;
+	const early = [
+		{
+			title: 'only in the beta',
+			features: [
+				{
+					title: 'Quick on Big Flows',
+					detail:
+						"our faster engine. in our test, a partner's flow with 1,440 arguments opened in about a tenth of a second, five times quicker than before.",
+					component: SpacingScene
+				},
+				{
+					title: 'Live Typing',
+					detail:
+						"in a round, watch your partner's words land as they type. one person holds a card at a time, so nobody types over anybody.",
+					component: SharingScene
+				},
+				{
+					title: 'Team Notes',
+					detail: 'one notes page for you and your partner. opponents never see it.',
+					component: ListScene,
+					props: { rows: ['their weak link', 'ask in cross', 'go for turns', 'save 2 min prep'] }
+				},
+				{
+					title: 'Your Own Format',
+					detail: 'type your own columns and speech times, for whatever your league made up.',
+					component: TabScene
+				},
+				{
+					title: 'Skips and Numbers',
+					detail:
+						'answer two columns over when nobody said anything in between. type "1." to start a numbered stack.',
+					component: KeyboardScene
+				},
+				{
+					title: 'Cloud Backup',
+					detail:
+						'no account. your flows are locked on your device before they leave, and you get a recovery key.',
+					component: DriveScene
+				}
+			]
+		}
+	];
 
 	const groups = [
 		{
@@ -145,39 +192,51 @@
 		<div class="art" aria-hidden="true">
 			<RoundTable {hover} size="var(--table)" />
 		</div>
-		<p class="name">Round Table</p>
-		<h1>debate flow,<br /><em>upgraded.</em></h1>
+		<p class="name">Round Table{beta ? ' beta' : ''}</p>
+		{#if beta}
+			<h1>flow the<br /><em>future.</em></h1>
+		{:else}
+			<h1>debate flow,<br /><em>upgraded.</em></h1>
+		{/if}
 		<a
-			href="./app"
+			href={app}
 			class="button try"
 			data-sveltekit-reload
 			on:mouseenter={() => (hover = true)}
 			on:mouseleave={() => (hover = false)}
 			on:focus={() => (hover = true)}
-			on:blur={() => (hover = false)}>Try it</a
+			on:blur={() => (hover = false)}>{beta ? 'Try the beta' : 'Try it'}</a
 		>
 		<a href="#features" class="more" aria-label="Scroll for more"><Icon name="arrowDown" size="2rem" /></a>
 	</header>
 
 	<div class="benefits" id="features">
-		<section class="core">
-			<h2>Core, in beta</h2>
-			<p>
-				our faster engine. in our test, a partner's flow with 1,440 arguments opened in about a tenth
-				of a second, five times quicker than before. still beta, so maybe don't debut it in finals.
-			</p>
-			<a class="button" href="/beta/app" data-sveltekit-reload>Try the Core beta</a>
-		</section>
-		{#each groups as group}
+		{#if !beta}
+			<section class="core">
+				<h2>Core, in beta</h2>
+				<p>
+					our faster engine. in our test, a partner's flow with 1,440 arguments opened in about a tenth
+					of a second, five times quicker than before. still beta, so maybe don't debut it in finals.
+				</p>
+				<a class="button" href="/beta/app" data-sveltekit-reload>Try the Core beta</a>
+			</section>
+		{/if}
+		{#each beta ? early : groups as group}
 			<h2 use:reveal>{group.title}</h2>
 			{#each group.features as feature}
 				<Benefit {...feature} />
 			{/each}
 		{/each}
+		{#if beta}
+			<p class="fine" use:reveal>
+				it's a beta, so things can break. flows you make here are saved apart from the
+				<a href="/" data-sveltekit-reload>regular Round Table</a>, so download anything you care about.
+			</p>
+		{/if}
 	</div>
 
 	<a
-		href="./app"
+		href={app}
 		class="seat"
 		use:reveal
 		data-sveltekit-reload
@@ -202,7 +261,7 @@
 
 <svelte:head>
 	<!-- hovering "Try it" fetches the app, so the click is instant on a laptop -->
-	{@html `<script type="speculationrules">{"prefetch":[{"source":"list","urls":["/app"],"eagerness":"moderate"}]}</scr` +
+	{@html `<script type="speculationrules">{"prefetch":[{"source":"list","urls":["${app}"],"eagerness":"moderate"}]}</scr` +
 		`ipt>`}
 </svelte:head>
 
@@ -348,6 +407,18 @@
 	main :global(.waiting) {
 		opacity: 0;
 		transform: translateY(30px);
+	}
+	.fine {
+		max-width: 32rem;
+		margin: 2rem auto 0;
+		text-align: center;
+		line-height: 1.7;
+		color: var(--text-weak);
+		transition: opacity 0.6s ease, transform 0.6s ease;
+	}
+	.fine a {
+		color: var(--purple-text);
+		text-decoration: underline;
 	}
 	.core {
 		display: flex;
