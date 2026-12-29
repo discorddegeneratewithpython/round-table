@@ -127,6 +127,21 @@
 
 	let childFocus: boolean = false;
 	let childFocusIds: Set<BoxId | FlowId> = new Set();
+	// Keeps the + in the middle of the part of its column you can see.
+	function centerInView(node: HTMLElement) {
+		const seen = new IntersectionObserver(
+			([e]) => {
+				if (!e.isIntersecting) return;
+				const hidden = e.boundingClientRect.right - e.intersectionRect.right;
+				node.style.paddingRight = hidden > 1 ? `${hidden}px` : '';
+				node.style.paddingLeft = hidden > 1 ? '0' : '';
+			},
+			{ threshold: Array.from({ length: 51 }, (_, i) => i / 50) }
+		);
+		seen.observe(node);
+		return { destroy: () => seen.disconnect() };
+	}
+
 	function onChildFocus(childId: BoxId | FlowId, childIsFocused: boolean) {
 		if (childIsFocused) {
 			childFocusIds.add(childId);
@@ -910,6 +925,7 @@
 						title="Skip a column"
 						on:click={skipAnswer}
 						on:mousedown={preventBlur}
+						use:centerInView
 					>
 						<Icon name="add" />
 					</button>
