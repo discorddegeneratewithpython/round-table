@@ -1,0 +1,14 @@
+{
+	"name": "round-table-revolution",
+	"main": "worker.js",
+	"compatibility_date": "2026-06-01",
+	"assets": { "directory": "../.svelte-kit-revolution/cloudflare", "binding": "ASSETS", "run_worker_first": true },
+	"routes": [
+		{ "pattern": "roundtabledebate.com/revolution", "zone_name": "roundtabledebate.com" },
+		{ "pattern": "roundtabledebate.com/revolution/*", "zone_name": "roundtabledebate.com" }
+	],
+	"workers_dev": false,
+	"services": [{ "binding": "MAIN", "service": "flower-round-desk" }],
+	"durable_objects": { "bindings": [{ "name": "CARDS", "class_name": "CardBox" }] },
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["CardBox"] }]
+}

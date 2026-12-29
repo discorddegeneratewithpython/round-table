@@ -1,0 +1,8 @@
+// Read only by the SvelteKit adapter for the /revolution build. Its worker is never deployed.
+{
+	"name": "round-table-revolution",
+	"main": "../.svelte-kit-revolution/cloudflare-worker/_worker.js",
+	"compatibility_date": "2026-06-01",
+	"compatibility_flags": ["nodejs_compat"],
+	"assets": { "directory": "../.svelte-kit-revolution/cloudflare", "binding": "ASSETS" }
+}
