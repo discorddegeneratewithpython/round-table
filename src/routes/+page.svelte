@@ -218,7 +218,7 @@
 					our faster engine. in our test, a partner's flow with 1,440 arguments opened in about a tenth
 					of a second, five times quicker than before. still beta, so maybe don't debut it in finals.
 				</p>
-				<a class="button" href="/beta/app" data-sveltekit-reload>Try the Core beta</a>
+				<a class="button" href="/beta" data-sveltekit-reload>Try the Core beta</a>
 			</section>
 		{/if}
 		{#each beta ? early : groups as group}
