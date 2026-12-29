@@ -91,3 +91,30 @@ const pace = () => {
 	return store;
 };
 export const wpm = typeof localStorage === 'undefined' ? writable(175) : pace();
+
+/** A paragraph as words and the spaces between them, each keeping its marks. */
+export const words = (para: Run[]): Run[] =>
+	para.flatMap((r) => r.t.split(/(\s+)/).filter(Boolean).map((t) => ({ ...r, t })));
+
+/** Highlights one word, or takes the highlight off. The wording never changes. */
+export function toggleWord(para: Run[], at: number): Run[] {
+	const list = words(para);
+	if (!list[at]) return para;
+	if (list[at].h) delete list[at].h;
+	else list[at].h = 1;
+	// a space is highlighted only between two highlighted words
+	list.forEach((r, i) => {
+		if (r.t.trim()) return;
+		if (list[i - 1]?.h && list[i + 1]?.h) r.h = 1;
+		else delete r.h;
+	});
+	return list.reduce<Run[]>((out, r) => {
+		const last = out[out.length - 1];
+		if (last && last.h === r.h && last.u === r.u && last.b === r.b) last.t += r.t;
+		else out.push({ ...r });
+		return out;
+	}, []);
+}
+
+/** The speech timer keeps running while I flip back to the flow. */
+export const speechClock = writable({ since: 0, held: 0 });

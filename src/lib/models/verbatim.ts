@@ -242,3 +242,10 @@ export const spokenCard = (c: Card) =>
 		: `${[c.tag, c.cite].filter(Boolean).join('\n')}\n\n${
 				c.read || '(nothing highlighted in this card)'
 		  }`;
+
+/** What gets read out from a card after its highlighting changes. */
+export const readOf = (body: Marked[][]) =>
+	body
+		.map((p) => spoken(readAloud(p.map((r) => ({ text: r.t, lit: !!r.h })))))
+		.filter(Boolean)
+		.join(' ');
