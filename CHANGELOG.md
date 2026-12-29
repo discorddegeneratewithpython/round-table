@@ -18,6 +18,7 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 - On a phone, a small arrow hides or shows the top toolbar. The table and your flow tabs stay.
 - With the toolbar hidden, the row is evenly spaced and the arrow no longer sits on top of + aff and + neg.
 - On a phone, the + that skips a column shows up again.
+- Beta: typing in your card right after your partner lets go of it no longer drops letters or kicks you out.
 - The file menu says what it does in plain words.
 - The Drops and Story buttons are gone for now. The red mark on dropped arguments is a setting, off unless you turn it on.
 - The front page's Core section is one plain box with one tested number.
