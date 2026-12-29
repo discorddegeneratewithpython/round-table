@@ -10,6 +10,9 @@ The first steps toward an all in one app. It is its own copy of the beta with it
 - R2R (ready to read): on shows only the words you say, off shows the whole card.
 - Send cards to your partner: tick them in the Speech builder and send. They add or dismiss, and you see which. Partner code only, and a card is deleted from the server once they've picked. Both of you need to be on /revolution.
 - Set your own words per minute and the read time follows it.
+- Edit in the speech itself: reword an answer or a tag, add a line, or tap words on a card to change what's highlighted.
+- Send a plain argument off your flow too: it's in the box's menu.
+- A speech timer at the top, and the screen stays awake while you're reading.
 
 ## Phone tab row
 
