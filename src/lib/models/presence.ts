@@ -22,7 +22,7 @@ if (typeof document !== 'undefined') {
 		const css = list
 			.filter((p) => /^[\w-]{1,64}$/.test(p.at))
 			.map((p) => {
-				const box = `[data-box="${p.at}"]`;
+				const box = `[data-box="${p.at}"]:not([data-edit-locked])`;
 				return `${box}{position:relative;outline:2px dashed var(--table-text);outline-offset:-2px}
 ${box}::after{content:${quoted(p.name.slice(0, 12))};position:absolute;top:-7px;right:4px;z-index:3;padding:0 6px;border-radius:6px;background:var(--brand);color:#fff;font-size:11px;line-height:15px;pointer-events:none}`;
 			})

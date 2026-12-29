@@ -35,6 +35,116 @@ function push(message: object) {
 		socket.send(JSON.stringify(message));
 }
 
+// Read-only rendering of a partner's confirmed typing. This must never set the
+// card's own value: the normal edit outbox is how the words get saved and merged.
+export type CardView = { from: string; name: string; until: number; preview?: { text: string; was: string } };
+const cardViews = new Map<string, CardView>();
+const cardTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const cardListeners = new Map<string, Set<() => void>>();
+let ownSeat = '';
+type QueuedKey = { field: HTMLTextAreaElement; text: string; pending: (input: InputEvent) => void };
+let claim: { owner: string; box: string; until: number; pending?: ReturnType<typeof setTimeout>; firstKeys?: QueuedKey } | undefined;
+const legacySeats = new Map<string, number>();
+const cardKey = (owner: string, box: string) => `${owner}/${box}`;
+const updateCard = (box: string) => cardListeners.get(box)?.forEach((fn) => fn());
+
+export function watchCard(box: string, to: string, fn: (view?: CardView) => void) {
+	const list = cardListeners.get(box) ?? new Set();
+	const read = () => fn(cardViews.get(cardKey(to || ownSeat, box)));
+	list.add(read);
+	cardListeners.set(box, list);
+	read();
+	return () => { list.delete(read); if (!list.size) cardListeners.delete(box); };
+}
+
+export function requestCard(box: string, to = ''): 'off' | 'held' | 'pending' | { name: string } {
+	const owner = to || ownSeat;
+	if (!open || !ownSeat || (legacySeats.get(owner) ?? 0) > Date.now()) return 'off';
+	const view = cardViews.get(cardKey(owner, box));
+	if (view && view.until > Date.now()) return { name: view.name };
+	if (claim?.owner === owner && claim.box === box) {
+		if (claim.until > Date.now()) return 'held';
+		if (claim.pending) return 'pending';
+	}
+	if (claim) releaseCard(claim.box, claim.owner);
+	const next: NonNullable<typeof claim> = { owner, box, until: 0 };
+	claim = next;
+	next.pending = setTimeout(() => {
+		if (claim === next && !next.until) socket?.close();
+	}, 1400);
+	push({ t: 'cardClaim', owner, box });
+	return 'pending';
+}
+
+// A letter can arrive before a round trip (especially after an idle expiry).
+// Keep plain typing locally until the room says yes, rather than dropping the
+// first key or exposing an unapproved edit. Never replay into a different field.
+export function keepFirstKey(event: InputEvent, pending: QueuedKey['pending'], box: string, to = '') {
+	if (!claim || !claim.pending || claim.box !== box || claim.owner !== (to || ownSeat) ||
+		!(event.target instanceof HTMLTextAreaElement) || !event.cancelable ||
+		event.isComposing || event.inputType !== 'insertText' || !event.data) return false;
+	const field = event.target;
+	if (!claim.firstKeys || claim.firstKeys.field !== field) claim.firstKeys = { field, pending, text: '' };
+	claim.firstKeys.text += event.data;
+	event.preventDefault();
+	return true;
+}
+
+function playFirstKeys(queued?: QueuedKey) {
+	if (!queued) return;
+	const { field, text, pending } = queued;
+	if (document.activeElement !== field || !field.isConnected || field.readOnly) return;
+	const options = { inputType: 'insertText', data: text, cancelable: true, bubbles: true };
+	const before = new InputEvent('beforeinput', options);
+	pending(before);
+	if (before.defaultPrevented) return;
+	const start = field.selectionStart;
+	const end = field.selectionEnd;
+	const cap = field.maxLength < 0 ? text.length : Math.max(0, field.maxLength - (field.value.length - end + start));
+	if (!cap) return;
+	field.setRangeText(text.slice(0, cap), start, end, 'end');
+	field.dispatchEvent(new InputEvent('input', { ...options, cancelable: false }));
+}
+
+export function releaseCard(box: string, to = '') {
+	const owner = to || ownSeat;
+	if (!claim || claim.owner !== owner || claim.box !== box) return;
+	if (sendTimer) clearTimeout(sendTimer);
+	drain(); // the last input on this lease goes before the release frame
+	clearTimeout(claim.pending);
+	claim = undefined;
+	push({ t: 'cardFree', owner, box });
+}
+
+// Some flow buttons deliberately keep the old textarea focused. A tap outside
+// the card should still end the lease, without changing what those buttons do.
+export function releaseAway(target: EventTarget | null) {
+	if (!claim || !(target instanceof Element)) return;
+	const area = target.closest<HTMLElement>('[data-box]');
+	if (area?.dataset.box !== claim.box) releaseCard(claim.box, claim.owner);
+}
+
+export function lineText(box: string, text: string, to = '', was = '') {
+	const owner = to || ownSeat;
+	if (!claim || claim.owner !== owner || claim.box !== box || claim.until <= Date.now()) return false;
+	enqueue(`card:${owner}:${box}`, { t: 'cardText', owner, box, text: text.slice(0, 4000), was: was.slice(0, 4000) });
+	return true;
+}
+
+function showCard(owner: string, box: string, view?: CardView) {
+	const key = cardKey(owner, box);
+	clearTimeout(cardTimers.get(key));
+	cardTimers.delete(key);
+	if (view) {
+		cardViews.set(key, view);
+		const delay = view.until - Date.now();
+		// Let the HTTP save catch up after release, without leaving the card locked.
+		cardTimers.set(key, setTimeout(() => showCard(owner, box,
+			delay > 0 && view.preview ? { ...view, until: 0 } : undefined), delay > 0 ? delay : 1800));
+	} else cardViews.delete(key);
+	updateCard(box);
+}
+
 function drain() {
 	sendTimer = undefined;
 	for (const message of queued.values()) push(message);
@@ -141,9 +251,40 @@ function hear(data: string) {
 	if (m.t === 'ready') {
 		open = true;
 		canPreview = m.preview === true;
+		ownSeat = m.lock === true ? m.self : '';
 		wait = 1000;
 		liveOpen.set(true);
 		if (at) push({ t: 'at', box: at });
+	} else if (m.t === 'cardHeld' || m.t === 'cardLegacy' || m.t === 'cardExpired' || m.t === 'cardDenied') {
+		if (claim && claim.owner === m.owner && claim.box === m.box) {
+			clearTimeout(claim.pending);
+			claim.pending = undefined;
+			const keys = claim.firstKeys;
+			claim.firstKeys = undefined;
+			if (m.t === 'cardHeld') {
+				claim.until = Date.now() + 4500;
+				playFirstKeys(keys);
+			} else {
+				claim = undefined;
+				if (m.t === 'cardLegacy') {
+					legacySeats.set(m.owner, Date.now() + 3000);
+					playFirstKeys(keys);
+				}
+			}
+		}
+		if (m.t === 'cardDenied') showCard(m.owner, m.box, { from: m.from, name: m.name, until: Date.now() + m.ms });
+	} else if (m.t === 'cardBusy' || m.t === 'cardText' || m.t === 'cardFree') {
+		const previous = cardViews.get(cardKey(m.owner, m.box));
+		if (m.t === 'cardFree') {
+			if (previous && previous.from === m.from) showCard(m.owner, m.box, previous.preview
+				? { ...previous, until: 0 } : undefined);
+		} else {
+			showCard(m.owner, m.box, { from: m.from, name: m.name, until: Date.now() + m.ms,
+				preview: m.t === 'cardText' ? { text: m.text, was: m.was } : previous && previous.from === m.from ? previous.preview : undefined });
+			if (m.t === 'cardText' && m.from === m.owner) {
+				liveText.update((all) => ({ ...all, [m.owner]: { ...all[m.owner], [m.box]: { t: m.text, when: Date.now() } } }));
+			}
+		}
 	} else if (m.t === 'changed') changed(Number(m.v));
 	else if (m.t === 'text') {
 		liveText.update((all) => ({
@@ -187,9 +328,19 @@ export function withLive(board: Board, typing?: Typing): Board {
 	};
 }
 
-function close() {
+function close(recoverInput = false) {
+	const keys = claim?.firstKeys;
 	open = false;
 	canPreview = false;
+	ownSeat = '';
+	clearTimeout(claim?.pending);
+	claim = undefined;
+	legacySeats.clear();
+	for (const timer of cardTimers.values()) clearTimeout(timer);
+	cardTimers.clear();
+	cardViews.clear();
+	for (const box of cardListeners.keys()) updateCard(box);
+	if (recoverInput) playFirstKeys(keys);
 	clearTimeout(sendTimer);
 	sendTimer = undefined;
 	queued.clear();
@@ -216,7 +367,7 @@ function dial(code: string, token: string) {
 	close();
 	clearTimeout(retry);
 	const again = () => {
-		close();
+		close(true);
 		clearTimeout(retry);
 		if (session !== token) return;
 		retry = setTimeout(() => dial(code, token), wait);
@@ -233,7 +384,7 @@ function dial(code: string, token: string) {
 		return;
 	}
 	heard = Date.now();
-	socket.onopen = () => socket?.send(JSON.stringify({ t: 'hello', token, preview: 1 }));
+	socket.onopen = () => socket?.send(JSON.stringify({ t: 'hello', token, preview: 1, lock: 1 }));
 	socket.onmessage = (e) => hear(String(e.data));
 	socket.onclose = again;
 	// A dead spot doesn't always close the line, so silence does.
