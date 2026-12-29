@@ -47,8 +47,10 @@
 	import { addNewFlow, replaceNodes } from '$lib/models/nodeDecorateAction';
 	import { getDebateStyleFlow, type DebateTemplateKey } from '$lib/models/debateStyle';
 	import { get } from 'svelte/store';
+	import { tick } from 'svelte';
 
 	export let tutorial: () => void;
+	const history_ = typeof window !== 'undefined' ? window.history : (undefined as unknown as History);
 
 	const colors = ['#8b5cf6', '#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#ec4899'];
 	const remembered = (key: string, fallback: string) =>
@@ -175,6 +177,10 @@
 			n + (typeof localStorage === 'undefined' ? 0 : localStorage.getItem(f.key)?.length ?? 0),
 		0
 	);
+	const latest = (list: { key: string; at: string | null; gone: boolean; data: SavedNodesData }[], id: string) =>
+		list
+			.filter((f) => f.at === id && !f.gone)
+			.sort((a, b) => new Date(b.data.modified).getTime() - new Date(a.data.modified).getTime())[0]?.key;
 	const count = (l: Library, id: string, list: { at: string | null; gone: boolean }[]) =>
 		list.filter((f) => f.at === id && (!f.gone || inTrash(l, id))).length +
 		Object.values(l.folders).filter((f) => f.parent === id && (!f.trashed || inTrash(l, id)))
@@ -218,12 +224,41 @@
 		picked = [];
 		selecting = false;
 	}
-	function go(id: string | null) {
+	let viewEl: HTMLDivElement;
+	const scrolls = new Map<string, number>();
+	const depth = (id: string | null) => (id ? folderPath($library, id).split(' / ').length : 0);
+	// Move to a folder. Going back up lands where you were scrolled to.
+	async function land(id: string | null) {
+		const from = here;
+		const way = depth(id) < depth(from) ? -1 : 1;
+		if (viewEl) scrolls.set(from ?? '', viewEl.scrollTop);
 		view = 'mine';
 		openFolder.set(id);
 		search = '';
 		reset();
+		await tick();
+		if (!viewEl || from === id) return;
+		viewEl.scrollTop = way < 0 ? scrolls.get(id ?? '') ?? 0 : 0;
+		if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+			viewEl.animate?.(
+				[{ opacity: 0.3, transform: `translateX(${way * 20}px)` }, { opacity: 1, transform: 'none' }],
+				{ duration: 130, easing: 'ease-out' }
+			);
 	}
+	// each step in is also a browser history step, so swiping back walks out
+	function go(id: string | null) {
+		if (id !== here) {
+			history_.replaceState({ ...history_.state, rtFolder: here }, '');
+			history_.pushState({ ...history_.state, rtFolder: id }, '');
+		}
+		void land(id);
+	}
+	function popped(event: PopStateEvent) {
+		if (!event.state || !('rtFolder' in event.state)) return;
+		const id = event.state.rtFolder;
+		void land(id && $library.folders[id] && !inTrash($library, id) ? id : null);
+	}
+	$: parent = here ? $library.folders[here]?.parent ?? null : null;
 	function show(which: typeof view) {
 		view = which;
 		search = '';
@@ -462,6 +497,7 @@
 	function keys(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
 			if (menu || naming || selecting) reset();
+			else if (here && view === 'mine' && searchBox?.offsetParent) go(parent);
 			return;
 		}
 		if (walk(event)) return;
@@ -499,6 +535,7 @@
 </script>
 
 <svelte:window
+	on:popstate={popped}
 	on:keydown={keys}
 	on:click={(e) =>
 		menu &&
@@ -521,7 +558,21 @@
 			{#if view !== 'mine'}<button type="button" class="back" on:click={() => go(here)}
 					>‹ Flows</button
 				>{/if}
-			<h1>{view === 'mine' ? 'saved flows' : view}</h1>
+			{#if view === 'mine' && here}
+				<button
+					type="button"
+					class="up"
+					aria-label="Back"
+					title="Back"
+					on:click={() => go(parent)}
+					><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"
+						><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" /></svg
+					></button
+				>
+				<h1 class="here">{$library.folders[here]?.name}</h1>
+			{:else}
+				<h1>{view === 'mine' ? 'saved flows' : view}</h1>
+			{/if}
 		</div>
 		{#if view === 'mine'}
 			<div class="make">
@@ -730,7 +781,7 @@
 		</div>
 	{/if}
 
-	<div class="view" class:list={layout === 'list'}>
+	<div class="view" class:list={layout === 'list'} bind:this={viewEl}>
 		{#if naming === 'new' || naming === 'new-tournament'}
 			{@const what = naming === 'new' ? 'Folder name' : 'Tournament name'}
 			<form class="card" on:submit|preventDefault={saveName}>
@@ -793,8 +844,14 @@
 									>Tournament</span
 								>{/if}{#if folder.docs?.some((d) => d.tag === 'rfd')}<span class="kind">RFD</span
 								>{/if}{#if $library.stars[id]}<span class="star" aria-label="Starred">★</span
-								>{/if}<small>{count($library, id, all)} inside</small>
+								>{/if}{#if folder.kind !== 'round'}<small>{count($library, id, all)} inside</small>{/if}
 						</button>
+						{#if folder.kind === 'round' && view !== 'trash' && !selecting && latest(all, id)}<button
+								type="button"
+								class="jump"
+								aria-label="Open the flow for {folder.name}"
+								on:click={() => open(latest(all, id) ?? '')}>Flow ›</button
+							>{/if}
 						<button
 							type="button"
 							class="more"
@@ -1293,7 +1350,47 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
+		min-width: 0;
 	}
+	/* just the chevron, lined up with the edge of the page like a phone's own back */
+	.title .up {
+		display: flex;
+		align-items: center;
+		flex: none;
+		position: relative;
+		width: 22px;
+		height: 44px;
+		margin: 0 -10px 0 -6px;
+		justify-content: center;
+		padding: 0;
+		border: 0;
+		background: none;
+		box-shadow: none;
+		color: var(--table-text);
+	}
+	/* a full-size thumb target without drawing one */
+	.title .up::after {
+		content: '';
+		position: absolute;
+		inset: 0 -12px;
+	}
+	.title .up:active {
+		opacity: 0.5;
+	}
+	h1.here {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-size: 1.5rem;
+	}
+	.jump {
+		flex: none;
+		min-height: 40px;
+		white-space: nowrap;
+		color: var(--table-text);
+		touch-action: manipulation;
+	}
+
 	.back {
 		background: none;
 		color: var(--table-text);
@@ -1904,5 +2001,11 @@
 		grid-column: 1 / -1;
 		color: var(--text-weak);
 		margin: 4px 0;
+	}
+	/* on a phone the back arrow and title already say where you are */
+	@media (max-width: 700px) {
+		header > nav {
+			display: none;
+		}
 	}
 </style>
