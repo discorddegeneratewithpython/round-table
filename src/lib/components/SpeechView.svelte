@@ -497,6 +497,7 @@
 		align-items: center;
 	}
 	.clock {
+		flex: none;
 		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
 		font-weight: 600;
@@ -543,5 +544,16 @@
 	.more {
 		width: 100%;
 		margin-top: 12px;
+	}
+	/* the narrowest phones: draw the header in so the running clock has its room */
+	@media (max-width: 360px) {
+		header {
+			gap: 0;
+			padding-inline: 6px;
+		}
+		header button {
+			padding: 0 6px;
+			min-width: 32px;
+		}
 	}
 </style>
