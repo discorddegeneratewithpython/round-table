@@ -551,6 +551,13 @@ export const settings: Settings = new Settings({
 			step: 1
 		}
 	},
+	droppedMarks: {
+		name: 'Red mark on dropped arguments',
+		type: 'toggle',
+		value: false,
+		auto: false,
+		visibilityCondition: () => engine
+	},
 	useTooltips: {
 		name: 'Use tooltips',
 		type: 'toggle',
@@ -758,7 +765,8 @@ export const settingsGroups: SettingsGroup[] = [
 			'columnWidth',
 			'transitionSpeed',
 			'useTooltips',
-			'showSideDoc'
+			'showSideDoc',
+			'droppedMarks'
 		]
 	},
 	{

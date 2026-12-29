@@ -1,10 +1,13 @@
 import { quadOut } from 'svelte/easing';
 import { quadIn } from 'svelte/easing';
 import { settings } from '../models/settings';
+import { quiet } from '$lib/beta/engine';
 
 export function boxIn(node: HTMLElement, { skip }: { skip: boolean }) {
 	// don't do transition if skip
-	if (skip || (settings.data.transitionSpeed.value as number) === 0) {
+	// cards being filled in by a jump or scroll aren't new, and measuring each one
+	// to animate it was most of the wait on a long flow
+	if (skip || performance.now() < quiet.until || (settings.data.transitionSpeed.value as number) === 0) {
 		return {
 			duration: 0,
 			css: () => ''
