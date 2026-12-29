@@ -8,6 +8,7 @@
 	import { drops, latestCol, story, type Drop, type Side } from '../../../beta/core/status';
 	import type { Doc } from '../../../beta/core/doc';
 	import { missed } from './engine';
+	import { settings } from '$lib/models/settings';
 
 	export let flowId: FlowId;
 
@@ -19,7 +20,10 @@
 		localStorage.setItem(sideKey, side);
 	}
 
+	// the Drops and Story buttons are off for now
+	const buttons: boolean = false;
 	let panel: 'drops' | 'story' | null = null;
+	let marking = false;
 	// the speech being given, once chosen; otherwise the latest one written in
 	let speech: number | null = null;
 	let doc: Doc | null = null;
@@ -41,9 +45,13 @@
 	};
 	// once typing pauses a moment, not on every change
 	$: waiting = $nodes;
-	$: waiting, (timer ||= window.setTimeout(read, doc ? 250 : 0));
+	// nothing shows drops unless asked for, so don't read the flow for them
+	$: waiting, (marking || buttons) && (timer ||= window.setTimeout(read, doc ? 250 : 0));
 
-	const later = () => (timer ||= window.setTimeout(read, 250));
+	const later = () => (marking || buttons) && (timer ||= window.setTimeout(read, 250));
+	onDestroy(
+		settings.subscribe(['droppedMarks'], () => (marking = !!settings.data.droppedMarks.value))
+	);
 
 	// the panel keeps showing the last card you were on after you click into it
 	$: at = ($focusId ?? $lastFocusIds[flowId] ?? null) as BoxId | null;
@@ -51,7 +59,7 @@
 	$: flow = doc?.flows.get(flowId);
 	$: now = speech ?? (doc ? latestCol(doc, flowId) : 0);
 	$: list = doc ? drops(doc, flowId, now) : [];
-	$: missed.set(new Set(list.map((d) => d.id)));
+	$: missed.set(new Set(marking ? list.map((d) => d.id) : []));
 	$: owed = side ? list.filter((d) => d.by === side) : list;
 	$: theirs = side ? list.filter((d) => d.by !== side) : [];
 	$: told = panel === 'story' && doc && at ? story(doc, at, now) : null;
@@ -77,6 +85,7 @@
 
 <svelte:window on:input={later} on:focusout={later} />
 
+{#if buttons}
 <div class="insights">
 	<div class="buttons">
 		<button
@@ -141,6 +150,7 @@
 		</aside>
 	{/if}
 </div>
+{/if}
 
 <style>
 	.insights {
