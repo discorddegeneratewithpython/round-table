@@ -1,25 +1,108 @@
 <script lang="ts">
 	// A quiet note that a partner sent cards. Nothing opens until it is tapped.
 	import { cardBox, type Incoming } from '$lib/models/cards';
-	import { createEventDispatcher } from 'svelte';
+	import { createEventDispatcher, onDestroy, tick } from 'svelte';
 	import { speechBlocks, type Block } from '$lib/models/speechDoc';
 
 	const out = createEventDispatcher<{
 		add: { card: Incoming; after: string | null };
 		dismiss: Incoming;
 	}>();
-	// the card waiting for me to pick its spot
+	// the card waiting for me to drag it into the speech
 	let placing = '';
-	// '' is the top of the speech, null the end
+	let done = false;
+	let timer: ReturnType<typeof setTimeout>;
+	// how many of the speech's pieces sit above it
+	let at = 0;
+	let dragging = false;
+	let list: HTMLOListElement;
 	function put(card: Incoming, after: string | null) {
+		drop();
 		placing = '';
 		out('add', { card, after });
+		done = true;
+		clearTimeout(timer);
+		timer = setTimeout(() => (done = false), 3500);
 	}
-	function add(card: Incoming) {
-		if ($speechBlocks.length) placing = card.cid;
-		else put(card, null);
+	async function add(card: Incoming) {
+		if (!$speechBlocks.length) return put(card, null);
+		// it starts under the answer theirs was under, or at the end
+		const same = $speechBlocks.findIndex((b) => matches(card, b));
+		at = same < 0 ? $speechBlocks.length : same + 1;
+		placing = card.cid;
+		await tick();
+		list?.querySelector('.new')?.scrollIntoView({ block: 'center' });
 	}
+	const confirm = () => held && put(held, at ? $speechBlocks[at - 1].key : '');
 	const label = (b: Block) => (b.doc && !b.edited ? b.doc.tag : b.text.split('\n')[0]) || '(empty line)';
+
+	// Pointer events, so a finger works like a mouse. Heard on the window: moving the
+	// row in the page would drop a captured pointer.
+	let y = 0;
+	let frame = 0;
+	function grab(event: PointerEvent) {
+		event.preventDefault();
+		const grip = event.currentTarget as HTMLElement;
+		if (grip.hasPointerCapture(event.pointerId)) grip.releasePointerCapture(event.pointerId);
+		dragging = true;
+		y = event.clientY;
+		window.addEventListener('pointermove', move);
+		window.addEventListener('pointerup', drop);
+		window.addEventListener('pointercancel', drop);
+		roll();
+	}
+	function move(event: PointerEvent) {
+		y = event.clientY;
+		settle();
+	}
+	function settle() {
+		if (!list) return;
+		const rows = Array.from(list.querySelectorAll('li:not(.new)'));
+		at = rows.filter((r) => {
+			const box = r.getBoundingClientRect();
+			return y > box.top + box.height / 2;
+		}).length;
+	}
+	// held near an edge, the list keeps scrolling
+	function roll() {
+		if (!dragging || !list) return;
+		const box = list.getBoundingClientRect();
+		const step = y < box.top + 56 ? -9 : y > box.bottom - 56 ? 9 : 0;
+		if (step) {
+			list.scrollTop += step;
+			settle();
+		}
+		frame = requestAnimationFrame(roll);
+	}
+	function drop() {
+		if (!dragging) return;
+		dragging = false;
+		cancelAnimationFrame(frame);
+		window.removeEventListener('pointermove', move);
+		window.removeEventListener('pointerup', drop);
+		window.removeEventListener('pointercancel', drop);
+	}
+	onDestroy(() => {
+		drop();
+		clearTimeout(timer);
+	});
+	async function arrows(event: KeyboardEvent) {
+		const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+		if (!step) return;
+		event.preventDefault();
+		at = Math.max(0, Math.min($speechBlocks.length, at + step));
+		await tick();
+		const row = list.querySelector<HTMLElement>('.new button');
+		row?.focus();
+		row?.scrollIntoView({ block: 'nearest' });
+	}
+	// said under the list, so letting go is never a guess
+	$: above = at ? $speechBlocks[at - 1] : null;
+	$: rows = [
+		...$speechBlocks.slice(0, at),
+		null,
+		...$speechBlocks.slice(at)
+	] as (Block | null)[];
 	let open = false;
 	$: inbox = $cardBox.inbox;
 	$: if (!inbox.length) open = false;
@@ -30,33 +113,49 @@
 	$: names = [...new Set(inbox.map((c) => c.name))].join(' and ');
 </script>
 
+{#if done && !inbox.length}
+	<p class="done" role="status">In your speech. It's in the Speech tab.</p>
+{/if}
+
 {#if inbox.length}
 	<div class="inbox" class:open>
 		{#if open && held}
 			<div class="place" role="group" aria-label="Where it goes">
 				<div class="hand">
-					<small>Placing {held.name}'s card</small>
-					<strong>{held.doc?.tag ?? held.text.split('\n')[0]}</strong>
+					<strong>Drag {held.name}'s card to where you'll read it</strong>
+					<small>Hold the highlighted card and slide it up or down. The rest of your speech stays put.</small>
 				</div>
-				<div class="speech">
-					<button type="button" class="gap" aria-label="Put it at the top" on:click={() => held && put(held, '')}
-						><span>here</span></button
-					>
-					{#each $speechBlocks as b (b.key)}
-						<p class={b.kind}>{label(b)}</p>
-						<button
-							type="button"
-							class="gap"
-							class:theirs={matches(held, b)}
-							aria-label="Put it under {label(b)}"
-							on:click={() => held && put(held, b.key)}
-							><span>{matches(held, b) ? 'here, same answer as theirs' : 'here'}</span></button
-						>
+				<ol bind:this={list} aria-label="Your speech">
+					{#each rows as b (b ? b.key : 'new')}
+						{#if b}
+							<li class={b.kind}>
+								<span class="mark" aria-hidden="true">{b.kind === 'card' ? '↳' : '•'}</span>
+								<span class="text">{label(b)}</span>
+								{#if matches(held, b)}<small>their answer</small>{/if}
+							</li>
+						{:else}
+							<li class="new" class:dragging>
+								<button
+									type="button"
+									aria-label="Drag {held.name}'s card. Arrow keys move it."
+									on:pointerdown={grab}
+									on:keydown={arrows}
+								>
+									<span class="mark" aria-hidden="true">⠿</span>
+									<span class="text">{held.doc?.tag ?? held.text.split('\n')[0]}</span>
+								</button>
+							</li>
+						{/if}
 					{/each}
-				</div>
+				</ol>
+				<p class="says" aria-live="polite">
+					{#if above}You'll read it right after <b>{label(above)}</b>{:else}You'll read it first{/if}
+				</p>
+				<button type="button" class="here" on:click={confirm}>Put it here</button>
 			</div>
 		{:else if open}
 			<ul>
+				<li class="how">Add, then drag it into your speech. Your opponents never see these.</li>
 				{#each inbox as card (card.cid)}
 					<li>
 						<strong>{card.doc?.tag ?? card.text.split('\n')[0]}</strong>
@@ -138,54 +237,137 @@
 		gap: 2px;
 		padding-bottom: 6px;
 	}
-	.speech {
-		overflow-y: auto;
-		border-top: 1px solid var(--background-active);
-		padding: 4px 0;
-	}
-	.speech p {
+	ol {
+		list-style: none;
 		margin: 0;
-		padding: 2px 4px;
+		padding: 6px 0;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		overflow-y: auto;
+		min-height: 0;
+		overscroll-behavior: contain;
+		border-top: 1px solid var(--background-active);
+	}
+	.place li {
+		flex: none;
+		flex-direction: row;
+		align-items: center;
+		gap: 6px;
+		min-height: 40px;
+		padding: 0 10px;
+		border: 1px solid var(--background-active);
+		border-radius: 8px;
+		background: var(--background);
 		font-size: 0.9rem;
+		user-select: none;
+		-webkit-user-select: none;
+	}
+	.place li.card {
+		background: var(--background-indent);
+		margin-left: 14px;
+	}
+	.place li.answer {
+		font-weight: 700;
+	}
+	.text {
+		flex: 1;
+		min-width: 0;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
-		opacity: 0.75;
+		text-align: left;
 	}
-	.speech p.answer {
-		font-weight: 700;
-	}
-	.speech p.card {
-		padding-left: 18px;
-	}
-	/* the space between two blocks is the thing to tap */
-	button.gap {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		width: 100%;
-		min-height: 34px;
-		padding: 0 4px;
-		background: none;
-		font-size: 0.75rem;
-		font-weight: 600;
+	.mark {
+		width: 1.1em;
+		flex: none;
+		text-align: center;
 		color: var(--table-text);
 	}
-	.gap::before,
-	.gap::after {
-		content: '';
-		flex: 1;
-		border-top: 1px dashed currentColor;
-		opacity: 0.45;
+	/* theirs is the one thing that moves */
+	.place li.new {
+		padding: 0;
+		margin-left: 14px;
+		border: 2px solid var(--table-text);
+		background: var(--background-active);
 	}
-	.gap:hover::before,
-	.gap:hover::after,
-	.gap:focus-visible::before,
-	.gap:focus-visible::after,
-	.gap.theirs::before,
-	.gap.theirs::after {
-		border-top: 2px solid currentColor;
-		opacity: 1;
+	li.new button {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		width: 100%;
+		min-height: 48px;
+		padding: 0 9px;
+		background: transparent;
+		font-weight: 700;
+		cursor: grab;
+		touch-action: none;
+		-webkit-touch-callout: none;
+	}
+	li.new.dragging {
+		box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+		scale: 1.02;
+	}
+	.says {
+		margin: 0;
+		padding: 6px 2px 2px;
+		font-size: 0.85rem;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		flex: none;
+	}
+	li.how {
+		font-size: 0.85rem;
+		opacity: 0.75;
+		padding: 8px 0 6px;
+	}
+	.done {
+		position: fixed;
+		z-index: 70;
+		left: 50%;
+		bottom: calc(14px + env(safe-area-inset-bottom));
+		transform: translateX(-50%);
+		width: max-content;
+		max-width: calc(100vw - 24px);
+		box-sizing: border-box;
+		margin: 0;
+		padding: 11px 18px;
+		border-radius: 18px;
+		background: var(--background-indent);
+		color: var(--text);
+		font-weight: 600;
+		font-size: 0.9rem;
+		box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+		pointer-events: none;
+	}
+	/* a small tug when the list opens: this one moves */
+	li.new {
+		animation: tug 1s ease-in-out 0.35s;
+	}
+	@keyframes tug {
+		25% {
+			translate: 0 -7px;
+		}
+		55% {
+			translate: 0 5px;
+		}
+		80% {
+			translate: 0 -2px;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		li.new {
+			animation: none;
+		}
+	}
+	.here {
+		flex: none;
+		margin-top: 4px;
+		background: var(--table-text);
+		color: var(--background);
+		font-weight: 700;
+		min-height: 44px;
 	}
 	button {
 		border: 0;
