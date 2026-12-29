@@ -121,6 +121,9 @@
 		analyticsTarget = '';
 	import { verbatimCards, spokenCard, wordCount } from '$lib/models/verbatim';
 	import { keep, recall, forget } from '$lib/models/speechStore';
+	import { speechBlocks, r2r, wpm, fullText, spokenDoc, type CardDoc, type Received } from '$lib/models/speechDoc';
+	import { cardBox, followCards, sendCards, finishCard, standing, type Incoming, type Outgoing } from '$lib/models/cards';
+	import { revolution } from '$lib/beta/track';
 	import SpeechOrder from './SpeechOrder.svelte';
 	import Seat13 from './Seat13.svelte';
 	import { opensTheChair } from '$lib/models/seatCode';
@@ -137,6 +140,7 @@
 	import {
 		answersOf,
 		syncItems,
+		move,
 		composeSpeech,
 		type Answer,
 		type Card,
@@ -147,7 +151,7 @@
 	// Verbatim files mark their own cards and the words to read; see verbatim.ts
 	let verbatim =
 		typeof localStorage === 'undefined' || localStorage.getItem('rt-verbatim') !== 'off';
-	let cardInfo: { where: string; read: number; analytic: boolean; search: string }[] = [],
+	let cardInfo: { where: string; read: number; analytic: boolean; search: string; doc?: CardDoc }[] = [],
 		blockNote = '',
 		blockFile: File | null = null;
 	function setVerbatim() {
@@ -179,15 +183,113 @@
 		removed = new Set<string>(),
 		cardTarget = '';
 	$: answers = answersOf($nodes);
-	$: cards = [...selected]
-		.filter((i) => blocks[i] !== undefined)
-		.map((i) => ({
-			key: `b:${blockName}:${i}`,
-			index: i,
-			text: blocks[i],
-			section: cardInfo[i]?.where
-		}));
+	// cards partners sent that I added
+	let received: Received[] = [];
+	$: cards = [
+		...[...selected]
+			.filter((i) => blocks[i] !== undefined)
+			.map((i) => ({
+				key: `b:${blockName}:${i}`,
+				index: i,
+				text: wholeCard(i, $r2r) ?? blocks[i],
+				section: cardInfo[i]?.where,
+				under: undefined as string | undefined
+			})),
+		...received.map((r) => ({
+			key: `r:${r.cid}`,
+			index: -1,
+			text: r.doc && !r.ready && !$r2r ? fullText(r.doc) : r.text,
+			section: undefined,
+			under: r.under
+		}))
+	];
+	// R2R off brings the whole card into the speech, not just the words read out
+	function wholeCard(i: number, ready: boolean) {
+		const doc = cardInfo[i]?.doc;
+		return revolution && !ready && doc ? fullText(doc) : null;
+	}
 	$: refresh(answers, cards, removed);
+	$: speechBlocks.set(
+		speech.map((i) => {
+			const sent = i.key.startsWith('r:') ? received.find((r) => `r:${r.cid}` === i.key) : undefined;
+			return {
+				key: i.key,
+				kind: i.kind,
+				text: i.text,
+				edited: i.text !== i.source,
+				flow: i.flow,
+				doc: sent ? sent.doc : i.kind === 'card' ? cardInfo[i.index ?? -1]?.doc : undefined,
+				from: sent?.name,
+				ready: sent?.ready
+			};
+		})
+	);
+	// Sending needs a round and the partner code.
+	$: if (revolution) followCards(code, token && team ? token : '');
+	$: names = new Map(partners.map((p) => [p.id ?? '', p.name]));
+	$: reachable = partners.filter((p) => p.id && $cardBox.here.includes(p.id));
+	let sendNote = '';
+	// What goes to a partner follows my R2R switch: read words only, or the whole card.
+	function outgoing(key: string): Outgoing | null {
+		const at = speech.findIndex((i) => i.key === key);
+		const item = speech[at];
+		if (item && item.kind !== 'card') return null;
+		const index = item?.index ?? (key.startsWith(`b:${blockName}:`) ? Number(key.split(':').pop()) : -1);
+		const got = received.find((r) => `r:${r.cid}` === key);
+		const doc = got ? got.doc : cardInfo[index]?.doc;
+		const edited = item && item.text !== item.source;
+		const ready = $r2r || !!got?.ready;
+		const text = edited
+			? item.text
+			: doc
+			? ready
+				? spokenDoc(doc)
+				: fullText(doc)
+			: got?.text ?? blocks[index];
+		if (!text) return null;
+		const answer = item && speech.slice(0, at).reverse().find((i) => i.kind === 'answer');
+		return {
+			key,
+			text,
+			under: answers.find((a) => a.key === answer?.key)?.text ?? '',
+			ready,
+			// reworded cards go as the words on screen
+			doc: doc && !edited ? (ready ? { ...doc, cite: [], body: [] } : doc) : undefined
+		};
+	}
+	export async function speechSend(to: string, keys: string[]) {
+		const list = keys.map(outgoing).filter((c): c is Outgoing => !!c);
+		if (!list.length) return;
+		sendNote = '';
+		try {
+			await sendCards(to, seatName || 'Your partner', list);
+		} catch (e) {
+			sendNote = (e as Error).message;
+			window.alert(sendNote);
+		}
+	}
+	export function speechReceive(card: Incoming) {
+		if (!received.some((r) => r.cid === card.cid)) {
+			const { cid, name, text, under, ready, doc } = card;
+			received = [...received, { cid, name, text, under, ready, doc }];
+		}
+		void finishCard(card.cid, true);
+	}
+	$: tickedKeys = [...selected].filter((i) => blocks[i] !== undefined).map((i) => `b:${blockName}:${i}`);
+	/** The Speech tab reorders and removes through here, so there is one speech. */
+	export function speechMove(key: string, step: -1 | 1) {
+		const from = speech.findIndex((i) => i.key === key);
+		if (from >= 0) speech = move(speech, from, from + step);
+		draft = '';
+	}
+	export function speechRemove(key: string) {
+		const item = speech.find((i) => i.key === key);
+		if (item) removeItem(item);
+	}
+	export function showBuilder() {
+		tab = 'prep';
+		open();
+	}
 	function refresh(a: Answer[], c: Card[], hidden: Set<string>) {
 		// Until a flow is open again after a reload, saved answers have nothing to match.
 		if ($nodes.root.children.length) awaitingFlows = false;
@@ -204,7 +306,13 @@
 		blockNote: string;
 		blockFile: File | null;
 	};
-	type KeptSpeech = { selected: number[]; speech: Item[]; removed: string[]; cardTarget: string };
+	type KeptSpeech = {
+		selected: number[];
+		speech: Item[];
+		removed: string[];
+		cardTarget: string;
+		received?: Received[];
+	};
 	async function restore() {
 		const file = await recall<KeptFile>('file');
 		const kept = await recall<KeptSpeech>('speech');
@@ -217,6 +325,7 @@
 				speech = kept.speech;
 				removed = new Set(kept.removed);
 				selected = new Set(kept.selected);
+				received = kept.received ?? [];
 			}
 		}
 		restored = true;
@@ -225,7 +334,7 @@
 	function keepFile(..._changed: unknown[]) {
 		if (blockName) void keep('file', { blockName, blocks, cardInfo, blockNote, blockFile });
 	}
-	$: if (restored) keepSoon(speech, selected, removed, cardTarget);
+	$: if (restored) keepSoon(speech, selected, removed, cardTarget, received);
 	function keepSoon(..._changed: unknown[]) {
 		clearTimeout(saveTimer);
 		saveTimer = setTimeout(keepSpeech, 300);
@@ -233,7 +342,13 @@
 	function keepSpeech() {
 		clearTimeout(saveTimer);
 		if (restored)
-			void keep('speech', { selected: [...selected], speech, removed: [...removed], cardTarget });
+			void keep('speech', {
+				selected: [...selected],
+				speech,
+				removed: [...removed],
+				cardTarget,
+				received
+			});
 	}
 	function clearBuilder() {
 		if (!confirm('Clear the block file and speech from this device? Your flows stay.')) return;
@@ -244,6 +359,7 @@
 		blockNote = '';
 		blockSearch = '';
 		selected = new Set();
+		received = [];
 		removed = new Set();
 		speech = [];
 		cardTarget = '';
@@ -272,7 +388,8 @@
 		draft = '';
 	}
 	function removeItem(item: Item) {
-		if (item.kind === 'card' && item.index !== undefined) toggleBlock(item.index);
+		if (item.key.startsWith('r:')) received = received.filter((r) => `r:${r.cid}` !== item.key);
+		else if (item.kind === 'card' && item.index !== undefined) toggleBlock(item.index);
 		else if (item.kind === 'line') speech = speech.filter((i) => i.key !== item.key);
 		else removed = new Set([...removed, item.key]);
 		draft = '';
@@ -287,8 +404,17 @@
 				(cardInfo[i]?.search ?? blocks[i].toLowerCase()).includes(blockSearch.trim().toLowerCase())
 		);
 	// headings and the (AR): labels in the outline are not said out loud
+	// whole cards are on screen, but only the highlighted words are said
+	$: said = composeSpeech(
+		speech.map((i) => {
+			if (i.kind !== 'card' || i.text !== i.source) return i;
+			const got = received.find((r) => `r:${r.cid}` === i.key);
+			const read = got ? (got.doc ? spokenDoc(got.doc) : got.text) : blocks[i.index ?? -1];
+			return read ? { ...i, text: read } : i;
+		})
+	);
 	$: speechWords = wordCount(
-		(draft || localOutline).replace(
+		(draft || said).replace(
 			/^SPEECH DRAFT.*$|^Extend:|\(nothing highlighted in this card\)/gm,
 			''
 		)
@@ -813,7 +939,8 @@
 						where: c.where,
 						read: c.read ? wordCount(c.read) : 0,
 						analytic: c.analytic !== null,
-						search: c.full.toLowerCase()
+						search: c.full.toLowerCase(),
+						doc: c.doc
 					}));
 					blockName = file.name;
 					selected = new Set();
@@ -1335,7 +1462,10 @@
 					class="check"
 					><input type="checkbox" bind:checked={verbatim} on:change={setVerbatim} /> Verbatim formatting
 					(.docx): use its cards and highlighting</label
-				><label
+				>{#if revolution}<label class="check"
+						><input type="checkbox" bind:checked={$r2r} /> R2R (ready to read): bring in only the
+						highlighted words</label
+					>{/if}<label
 					>Upload a block file (.docx, .txt or .md)<input
 						type="file"
 						accept=".pdf,.docx,.txt,.md"
@@ -1366,6 +1496,18 @@
 							}}>Untick all</button
 						>
 					</div>{/if}
+				{#if revolution && $cardBox.on && tickedKeys.length && reachable.length}<div class="row">
+						{#each reachable as p (p.id)}<button type="button" on:click={() => speechSend(p.id ?? '', tickedKeys)}
+								>Send {tickedKeys.length === 1 ? 'the ticked card' : `${tickedKeys.length} ticked cards`} to {p.name}</button
+							>{/each}
+					</div>{:else if revolution && $cardBox.on && tickedKeys.length && partners.length}<p class="muted">
+						To send cards, your partner opens this round in Revolution too.
+					</p>{/if}
+				{#if revolution && tickedKeys.length && $cardBox.sent.length}{@const last = tickedKeys
+						.map((k) => standing(k, names, $cardBox.sent))
+						.filter(Boolean)}{#if last.length}<p class="muted" role="status">
+							{[...new Set(last)].join(' · ')}{last.length > 1 ? ` (${last.length} cards)` : ''}
+						</p>{/if}{/if}
 				{#if blockName && !speech.length}<button type="button" class="swap" on:click={clearBuilder}
 						>Clear builder</button
 					>{/if}
@@ -1427,8 +1569,10 @@
 					{/if}
 					<textarea aria-label="Speech draft" rows="10" value={draft || localOutline} readonly />
 					<p class="muted">
-						About {speechWords.toLocaleString()} words to say. {clock(speechWords / 150)} at a slow 150
-						a minute, {clock(speechWords / 200)} at a quick 200.
+						About {speechWords.toLocaleString()} words to say. {#if revolution}{clock(speechWords / $wpm)} at
+							your {$wpm} a minute.{:else}{clock(speechWords / 150)} at a slow 150 a minute, {clock(
+								speechWords / 200
+							)} at a quick 200.{/if}
 					</p>
 					<div class="row">
 						<button on:click={() => copy(draft || localOutline)}>Copy draft</button><button
