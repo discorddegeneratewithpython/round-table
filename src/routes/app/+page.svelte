@@ -85,6 +85,7 @@
 	// The Speech tab. Its speech is the builder's, so the panel's code has to be in first.
 	let speaking = false;
 	let SpeechPage: typeof SpeechView;
+	let speechPage: SpeechView | undefined;
 	async function openSpeech() {
 		if (!roundDesk && !(await loadDesk()))
 			return window.alert("Couldn't load your speech. Reload the page and try again.");
@@ -903,6 +904,11 @@
 {#if speaking && SpeechPage}
 	<svelte:component
 		this={SpeechPage}
+		bind:this={speechPage}
+		on:edit={(e) => roundDesk.speechEdit(e.detail.key, e.detail.text)}
+		on:reset={(e) => roundDesk.speechReset(e.detail)}
+		on:line={(e) => speechPage?.write(roundDesk.speechLineAfter(e.detail))}
+		on:marks={(e) => roundDesk.speechMarks(e.detail.key, e.detail.body)}
 		on:close={() => (speaking = false)}
 		on:build={() => roundDesk.showBuilder()}
 		on:move={(e) => roundDesk.speechMove(e.detail.key, e.detail.step)}
