@@ -3,7 +3,8 @@
 	// Everything moves with CSS only, and any tap or key skips it.
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
-	import { early } from '$lib/beta/track';
+	import { early, revolution } from '$lib/beta/track';
+	import RevolutionOpening from '$lib/components/RevolutionOpening.svelte';
 
 	const angles = [0, 45, 90, 135, 180, 225, 270, 315];
 	const lines = ['big flows, quick.', 'partners, live.', 'notes, shared.'];
@@ -23,14 +24,17 @@
 		};
 		if (!early) return go();
 		const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		const timer = setTimeout(go, calm ? 1600 : 6800);
+		const timer = setTimeout(go, calm ? 1600 : revolution ? 7200 : 6800);
 		return () => clearTimeout(timer);
 	});
 </script>
 
-<svelte:window on:keydown={() => go()} />
+<svelte:window on:keydown={() => !revolution && go()} />
 <svelte:head><title>Welcome to Round Table {base === '/revolution' ? 'revolution' : 'beta'}</title></svelte:head>
 
+{#if revolution}
+	<RevolutionOpening on:skip={() => go()} />
+{:else}
 <button type="button" class="stage" on:click={() => go()} aria-label="Skip to the app">
 	<span class="glow" />
 	<span class="table">
@@ -59,6 +63,7 @@
 	</span>
 	<span class="skip">tap to skip</span>
 </button>
+{/if}
 
 <style>
 	.stage {
