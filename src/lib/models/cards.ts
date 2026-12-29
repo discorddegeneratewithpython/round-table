@@ -1,7 +1,7 @@
 // Sending cards to a partner in the round, and hearing about the ones they send.
 import { writable, get } from 'svelte/store';
 import { base } from '$app/paths';
-import type { CardDoc, Received } from './speechDoc';
+import type { Block, CardDoc, Received } from './speechDoc';
 
 export type Incoming = Received & { from: string; key: string };
 export type Receipt = { cid: string; to: string; key: string; state: 'sent' | 'added' | 'dismissed' };
@@ -11,7 +11,34 @@ export type Outgoing = {
 	under: string;
 	ready: boolean;
 	doc?: CardDoc;
+	/** Where I want it in their speech: a line's id, '' for the top, null for the end. */
+	after?: string | null;
+	afterLabel?: string;
+	batch?: string;
+	n?: number;
 };
+/** One heading of a speech: all a partner ever sees of it. */
+export type Line = { id: string; kind: Block['kind']; label: string };
+
+export const lineLabel = (b: Block) =>
+	((b.doc && !b.edited ? b.doc.tag : b.text.split('\n')[0]) || '(empty line)').slice(0, 100);
+/** A line's name between partners, without giving away my file names. */
+export function lineId(key: string) {
+	let a = 0x811c9dc5;
+	let b = 0x01000193;
+	for (let i = 0; i < key.length; i++) {
+		a = Math.imul(a ^ key.charCodeAt(i), 0x01000193);
+		b = Math.imul(b ^ key.charCodeAt(i), 0x5bd1e995);
+	}
+	return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+
+/** Cards waiting for me to choose their spots before they go. */
+export type Placing = { to: string; who: string; from: string; cards: Outgoing[]; close: () => void };
+export const placingCards = writable<Placing | null>(null);
+export const placeCards = (to: string, who: string, from: string, cards: Outgoing[]) =>
+	new Promise<void>((close) => placingCards.set({ to, who, from, cards, close }));
+
 type Box = {
 	/** Connected to the round's card box. */
 	on: boolean;
@@ -43,8 +70,7 @@ function listen() {
 	ws.onmessage = () => void poll();
 }
 
-async function ask(data: object) {
-	const at = token;
+async function post(data: object) {
 	const res = await fetch(`${base}/api/cards`, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json', 'x-round-token': token },
@@ -53,10 +79,37 @@ async function ask(data: object) {
 	});
 	const value = await res.json();
 	if (!res.ok) throw new Error(value.error || "That didn't send. Try again.");
+	return value;
+}
+
+async function ask(data: object) {
+	const at = token;
+	const value = await post(data);
 	if (at !== token) return;
 	// a reply already on its way can't bring back a card I've just dealt with
 	const inbox = (value.inbox as Incoming[]).filter((c) => !gone.has(c.cid));
 	cardBox.set({ on: true, here: value.here, inbox, sent: value.sent });
+}
+
+/** Their speech's headings, or null if their phone hasn't said yet. */
+export const theirSpeech = async (of: string): Promise<Line[] | null> =>
+	(await post({ action: 'speech', of })).lines;
+
+let shared = '';
+let sharing: ReturnType<typeof setTimeout> | undefined;
+/** Keep my speech's headings where a partner can place cards against them. */
+export function shareSpeech(blocks: Block[]) {
+	const lines: Line[] = blocks
+		.slice(0, 200)
+		.map((b) => ({ id: lineId(b.key), kind: b.kind, label: lineLabel(b) }));
+	const next = token + JSON.stringify(lines);
+	if (!token || next === shared) return;
+	shared = next;
+	clearTimeout(sharing);
+	sharing = setTimeout(
+		() => ask({ action: 'outline', lines }).catch(() => (shared = '')),
+		400
+	);
 }
 
 async function poll() {

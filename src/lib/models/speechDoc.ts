@@ -62,6 +62,11 @@ export type Received = {
 	/** Sent with R2R on: only the words to read came over. */
 	ready: boolean;
 	doc?: CardDoc;
+	/** The sender's choice of spot, and their order among cards sent together. */
+	after?: string | null;
+	afterLabel?: string;
+	batch?: string;
+	n?: number;
 };
 
 export const spokenDoc = (d: CardDoc) =>
