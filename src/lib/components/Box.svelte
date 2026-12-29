@@ -701,7 +701,7 @@
 <div
 	style={`--speech-hue:var(--${palette}-hue); --column-width: var(--w${
 		node.level - 1
-	}, var(--base-width)); --next-width: var(--w${node.level}, var(--base-width))`}
+	}, var(--base-width)); --next-width: var(--w${node.level}, var(--base-width)); --skip-width: var(--w${node.level + 1}, var(--base-width))`}
 	class={`box top palette-${palette}`}
 	class:childless={node.children.length == 0}
 	class:empty={box?.empty}
@@ -832,6 +832,18 @@
 				>
 					<Icon name="add" />
 				</button>
+				{#if engine && box && !box.isExtension && node.level + 2 <= columnCount}
+					<button
+						type="button"
+						class={`add skip-add palette-${palette}`}
+						aria-label="Add a skipped answer"
+						title="Skip a column"
+						on:click={skipAnswer}
+						on:mousedown={preventBlur}
+					>
+						<Icon name="add" />
+					</button>
+				{/if}
 			{/if}
 			{#if isFolded}
 				<button
@@ -1174,6 +1186,33 @@
 		box-sizing: border-box;
 		height: calc(1em + var(--padding) * 2);
 		color: var(--this-text);
+	}
+
+	.skip-add {
+		transform: translateX(calc(var(--column-width) + var(--next-width)));
+		width: calc(var(--skip-width) - var(--padding) * 2);
+	}
+	.skip-add:focus-visible {
+		opacity: 1;
+	}
+	/* phones only fit two columns and a sliver: keep the + in the part you can see */
+	@media (max-width: 700px) {
+		.skip-add {
+			display: flex;
+			align-items: center;
+			justify-content: flex-start;
+			padding-left: 2px;
+		}
+		/* only a sliver shows at 375px, so give a finger a little more than that */
+		.skip-add::after {
+			content: '';
+			position: absolute;
+			inset: -3px 0 -3px -6px;
+		}
+		/* the icon centres itself with auto margins, which would push it off screen */
+		.skip-add > :global(svg) {
+			margin: 0;
+		}
 	}
 
 	.unfoldButton {
