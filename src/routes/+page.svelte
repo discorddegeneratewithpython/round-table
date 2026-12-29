@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
+	import { early } from '$lib/beta/track';
 	import Benefit from '$lib/components/Benefit.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import RoundTable from '$lib/components/scenes/RoundTable.svelte';
@@ -48,9 +49,10 @@
 	let hoverBottom = false;
 
 	// /beta has its own front page: the same table, and only what you get early here
-	const beta = base === '/beta';
+	const beta = early;
+	const track = base === '/revolution' ? 'revolution' : 'beta';
 	const app = `${base}/app`;
-	const early = [
+	const extras = [
 		{
 			title: 'only in the beta',
 			features: [
@@ -192,7 +194,7 @@
 		<div class="art" aria-hidden="true">
 			<RoundTable {hover} size="var(--table)" />
 		</div>
-		<p class="name">Round Table{beta ? ' beta' : ''}</p>
+		<p class="name">Round Table{beta ? ` ${track}` : ''}</p>
 		{#if beta}
 			<h1>flow the<br /><em>future.</em></h1>
 		{:else}
@@ -205,7 +207,7 @@
 			on:mouseenter={() => (hover = true)}
 			on:mouseleave={() => (hover = false)}
 			on:focus={() => (hover = true)}
-			on:blur={() => (hover = false)}>{beta ? 'Try the beta' : 'Try it'}</a
+			on:blur={() => (hover = false)}>{beta ? `Try the ${track}` : 'Try it'}</a
 		>
 		<a href="#features" class="more" aria-label="Scroll for more"><Icon name="arrowDown" size="2rem" /></a>
 	</header>
@@ -221,7 +223,7 @@
 				<a class="button" href="/beta" data-sveltekit-reload>Try the Core beta</a>
 			</section>
 		{/if}
-		{#each beta ? early : groups as group}
+		{#each beta ? extras : groups as group}
 			<h2 use:reveal>{group.title}</h2>
 			{#each group.features as feature}
 				<Benefit {...feature} />
