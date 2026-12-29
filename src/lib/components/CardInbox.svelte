@@ -1,5 +1,6 @@
 <script lang="ts">
-	// A quiet note that a partner sent cards. Nothing opens until it is tapped.
+	// A quiet note that a partner sent cards. Tapping it shows the speech with every
+	// card already in a likely spot: drag or tap to change, then put them all in.
 	import { cardBox, type Incoming } from '$lib/models/cards';
 	import { createEventDispatcher, onDestroy, tick } from 'svelte';
 	import { speechBlocks, type Block } from '$lib/models/speechDoc';
@@ -8,77 +9,170 @@
 		add: { card: Incoming; after: string | null };
 		dismiss: Incoming;
 	}>();
-	// the card waiting for me to drag it into the speech
-	let placing = '';
+	let open = false;
 	let done = '';
 	let timer: ReturnType<typeof setTimeout>;
-	// how many of the speech's pieces sit above it
-	let at = 0;
-	let dragging = false;
+	// the speech top to bottom as ids: b:<block> for mine, c:<card> for theirs
+	let order: string[] = [];
+	// the card a tapped line moves
+	let picked = '';
+	let dragging = '';
 	let list: HTMLOListElement;
-	function put(card: Incoming, after: string | null) {
-		drop();
-		placing = '';
-		out('add', { card, after });
-		done = `Done. ${card.name}'s card is in your speech.`;
-		clearTimeout(timer);
-		timer = setTimeout(() => (done = ''), 3500);
-	}
-	async function add(card: Incoming) {
-		if (!$speechBlocks.length) return put(card, null);
-		// it starts under the answer theirs was under, or at the end
-		const same = $speechBlocks.findIndex((b) => matches(card, b));
-		at = same < 0 ? $speechBlocks.length : same + 1;
-		placing = card.cid;
-		await tick();
-		list?.querySelector('.new')?.scrollIntoView({ block: 'center' });
-	}
-	const confirm = () => held && put(held, at ? $speechBlocks[at - 1].key : '');
-	const label = (b: Block) => (b.doc && !b.edited ? b.doc.tag : b.text.split('\n')[0]) || '(empty line)';
 
-	// Pointer events, so a finger works like a mouse. Heard on the window: moving the
-	// row in the page would drop a captured pointer.
+	$: inbox = $cardBox.inbox;
+	$: blocks = new Map($speechBlocks.map((b) => [b.key, b]));
+	$: cards = new Map(inbox.map((c) => [c.cid, c]));
+	$: if (!inbox.length) open = false;
+	$: if (open) keep(blocks, cards);
+	$: names = [...new Set(inbox.map((c) => c.name))].join(' and ');
+	$: rows = order.map((id) => ({
+		id,
+		block: id[0] === 'b' ? blocks.get(id.slice(2)) : undefined,
+		card: id[0] === 'c' ? cards.get(id.slice(2)) : undefined
+	}));
+	$: selected = order.includes(`c:${picked}`) ? picked : inbox[0]?.cid ?? '';
+	$: above = order
+		.slice(0, order.indexOf(`c:${selected}`))
+		.reverse()
+		.map((id) => (id[0] === 'b' ? label(blocks.get(id.slice(2))) : title(cards.get(id.slice(2)))))[0];
+
+	const matches = (card: Incoming, b?: Block) =>
+		!!card.under && b?.kind === 'answer' && b.text.endsWith(card.under);
+	const label = (b?: Block) =>
+		b ? (b.doc && !b.edited ? b.doc.tag : b.text.split('\n')[0]) || '(empty line)' : '';
+	const title = (card?: Incoming) => card?.doc?.tag ?? card?.text.split('\n')[0] ?? '';
+
+	/** Drop what's gone; a new card starts under the answer theirs was under, or at the end. */
+	function keep(mine: Map<string, Block>, theirs: Map<string, Incoming>) {
+		const next = order.filter((id) => (id[0] === 'b' ? mine : theirs).has(id.slice(2)));
+		for (const key of mine.keys()) if (!next.includes(`b:${key}`)) next.push(`b:${key}`);
+		for (const card of theirs.values()) {
+			if (next.includes(`c:${card.cid}`)) continue;
+			let at = next.findIndex((id) => id[0] === 'b' && matches(card, mine.get(id.slice(2))));
+			if (at < 0) at = next.length;
+			else {
+				at++;
+				while (next[at]?.[0] === 'c') at++;
+			}
+			next.splice(at, 0, `c:${card.cid}`);
+		}
+		if (next.join() !== order.join()) order = next;
+	}
+	async function show() {
+		order = [];
+		picked = '';
+		keep(blocks, cards);
+		open = true;
+		await tick();
+		list?.querySelector('li.new')?.scrollIntoView({ block: 'center' });
+	}
+	function confirm() {
+		drop();
+		// top down, so each card can go right under the one before it
+		let after = '';
+		let count = 0;
+		let who = '';
+		for (const { block, card } of rows) {
+			if (block) after = block.key;
+			else if (card) {
+				out('add', { card, after });
+				after = `r:${card.cid}`;
+				who = card.name;
+				count++;
+			}
+		}
+		open = false;
+		say(count === 1 ? `Done. ${who}'s card is in your speech.` : `Done. ${count} cards are in your speech.`);
+	}
+	function say(text: string) {
+		done = text;
+		clearTimeout(timer);
+		timer = setTimeout(() => (done = ''), 3000);
+	}
+	/** Put a card so that `index` of the other rows are above it. */
+	function move(cid: string, index: number) {
+		const rest = order.filter((id) => id !== `c:${cid}`);
+		rest.splice(Math.max(0, Math.min(rest.length, index)), 0, `c:${cid}`);
+		if (rest.join() !== order.join()) order = rest;
+	}
+	async function under(id: string) {
+		const cid = selected;
+		move(cid, order.filter((o) => o !== `c:${cid}`).indexOf(id) + 1);
+		await tick();
+		list.querySelector(`[data-id="c:${cid}"]`)?.scrollIntoView({ block: 'nearest' });
+	}
+	async function arrows(event: KeyboardEvent, cid: string) {
+		const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+		if (!step) return;
+		event.preventDefault();
+		picked = cid;
+		move(cid, order.indexOf(`c:${cid}`) + step);
+		await tick();
+		const row = list.querySelector<HTMLElement>(`[data-id="c:${cid}"] button`);
+		row?.focus();
+		row?.scrollIntoView({ block: 'nearest' });
+	}
+
+	// Pointer events, so a finger works like a mouse. The row stays under the finger
+	// and the rest make room. Heard on the window: moving a row in the page would
+	// drop a captured pointer.
 	let y = 0;
+	let hold = 0;
 	let frame = 0;
-	function grab(event: PointerEvent) {
+	const row = () => list?.querySelector<HTMLElement>(`[data-id="c:${dragging}"]`);
+	function grab(event: PointerEvent, cid: string) {
+		if (dragging) return;
 		event.preventDefault();
 		const grip = event.currentTarget as HTMLElement;
 		if (grip.hasPointerCapture(event.pointerId)) grip.releasePointerCapture(event.pointerId);
-		dragging = true;
+		picked = dragging = cid;
 		y = event.clientY;
-		window.addEventListener('pointermove', move);
+		hold = y - grip.getBoundingClientRect().top;
+		window.addEventListener('pointermove', drag);
 		window.addEventListener('pointerup', drop);
 		window.addEventListener('pointercancel', drop);
 		roll();
 	}
-	function move(event: PointerEvent) {
+	function follow() {
+		const node = row();
+		if (!node || !dragging) return;
+		const home = list.getBoundingClientRect().top + list.clientTop + node.offsetTop - list.scrollTop;
+		node.style.transform = `translateY(${y - hold - home}px)`;
+	}
+	function drag(event: PointerEvent) {
 		y = event.clientY;
 		settle();
+		follow();
 	}
 	function settle() {
-		if (!list) return;
-		const rows = Array.from(list.querySelectorAll('li:not(.new)'));
-		at = rows.filter((r) => {
-			const box = r.getBoundingClientRect();
-			return y > box.top + box.height / 2;
-		}).length;
+		if (!list || !dragging) return;
+		const others = Array.from(list.children).filter(
+			(r) => (r as HTMLElement).dataset.id !== `c:${dragging}`
+		) as HTMLElement[];
+		const top = list.getBoundingClientRect().top + list.clientTop - list.scrollTop;
+		const before = order.join();
+		move(dragging, others.filter((r) => y > top + r.offsetTop + r.offsetHeight / 2).length);
+		if (order.join() !== before) void tick().then(follow);
 	}
-	// held near an edge, the list keeps scrolling
+	// held near an edge, the list keeps scrolling, faster the closer to it
 	function roll() {
 		if (!dragging || !list) return;
 		const box = list.getBoundingClientRect();
-		const step = y < box.top + 56 ? -9 : y > box.bottom - 56 ? 9 : 0;
-		if (step) {
-			list.scrollTop += step;
+		const near = Math.max(box.top + 70 - y, 0) || -Math.max(y - (box.bottom - 70), 0);
+		if (near) {
+			list.scrollTop -= Math.sign(near) * Math.min(26, 4 + Math.abs(near) / 3);
 			settle();
+			follow();
 		}
 		frame = requestAnimationFrame(roll);
 	}
 	function drop() {
 		if (!dragging) return;
-		dragging = false;
+		const node = row();
+		if (node) node.style.transform = '';
+		dragging = '';
 		cancelAnimationFrame(frame);
-		window.removeEventListener('pointermove', move);
+		window.removeEventListener('pointermove', drag);
 		window.removeEventListener('pointerup', drop);
 		window.removeEventListener('pointercancel', drop);
 	}
@@ -86,108 +180,82 @@
 		drop();
 		clearTimeout(timer);
 	});
-	async function under(b: Block) {
-		at = $speechBlocks.findIndex((o) => o.key === b.key) + 1;
-		await tick();
-		list.querySelector('.new')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-	}
-	const title = (card: Incoming) => card.doc?.tag ?? card.text.split('\n')[0];
-	async function arrows(event: KeyboardEvent) {
-		const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
-		if (!step) return;
-		event.preventDefault();
-		at = Math.max(0, Math.min($speechBlocks.length, at + step));
-		await tick();
-		const row = list.querySelector<HTMLElement>('.new button');
-		row?.focus();
-		row?.scrollIntoView({ block: 'nearest' });
-	}
-	// said under the list, so letting go is never a guess
-	$: above = at ? $speechBlocks[at - 1] : null;
-	$: rows = [
-		...$speechBlocks.slice(0, at),
-		null,
-		...$speechBlocks.slice(at)
-	] as (Block | null)[];
-	let open = false;
-	$: inbox = $cardBox.inbox;
-	$: if (!inbox.length) open = false;
-	$: if (!open || !inbox.some((c) => c.cid === placing)) placing = '';
-	$: held = inbox.find((c) => c.cid === placing);
-	const matches = (card: Incoming, b: Block) =>
-		!!card.under && b.kind === 'answer' && b.text.endsWith(card.under);
-	$: names = [...new Set(inbox.map((c) => c.name))].join(' and ');
 </script>
 
-{#if done && !inbox.length}
-	<p class="done" role="status">{done}</p>
+{#if done && !open}
+	<p class="done" class:raised={inbox.length} role="status">{done}</p>
 {/if}
 
 {#if inbox.length}
 	<div class="inbox" class:open>
-		{#if open && held}
-			<div class="place" role="group" aria-label="Where it goes">
+		{#if open}
+			<div class="place" role="group" aria-label="Where they go">
 				<div class="hand">
-					<strong>Where should {held.name}'s card go?</strong>
-					<small>Drag it there, or just tap the line you want it to follow.</small>
+					{#if inbox.length === 1}
+						<strong>Where should {names}'s card go?</strong>
+						<small>Drag it, or tap the line it should follow.</small>
+					{:else}
+						<strong>Where should these {inbox.length} cards go?</strong>
+						<small>Drag each one. Or tap a card, then the line it should follow.</small>
+					{/if}
 				</div>
 				<ol bind:this={list} aria-label="Your speech">
-					{#each rows as b (b ? b.key : 'new')}
-						{#if b}
-							<li class={b.kind}>
-								<button type="button" class="row" on:click={() => b && under(b)}>
-									<span class="text">{label(b)}</span>
-									{#if matches(held, b)}<small>{held.name} answered this one too</small>
-									{:else if b.doc?.short}<small>{b.doc.short}</small>{/if}
+					{#each rows as r (r.id)}
+						{#if r.block}
+							<li class={r.block.kind} data-id={r.id}>
+								<button type="button" class="row" on:click={() => under(r.id)}>
+									<span class="text">{label(r.block)}</span>
+									{#if inbox.some((c) => matches(c, r.block))}<small>{names} answered this one too</small>
+									{:else if r.block.doc?.short}<small>{r.block.doc.short}</small>{/if}
 								</button>
 							</li>
-						{:else}
-							<li class="new" class:dragging>
+						{:else if r.card}
+							<li
+								class="new"
+								class:dragging={dragging === r.card.cid}
+								class:picked={inbox.length > 1 && selected === r.card.cid}
+								data-id={r.id}
+							>
 								<button
 									type="button"
 									class="card-in-hand"
-									aria-label="Drag {held.name}'s card. Arrow keys move it."
-									on:pointerdown={grab}
-									on:keydown={arrows}
+									aria-label="Drag {r.card.name}'s card: {title(r.card)}. Arrow keys move it."
+									on:pointerdown={(e) => r.card && grab(e, r.card.cid)}
+									on:keydown={(e) => r.card && arrows(e, r.card.cid)}
+									on:click={() => r.card && (picked = r.card.cid)}
 								>
-									<span class="words">
-										<span class="who">{held.name}'s card</span>
-										<span class="text">{title(held)}</span>
-									</span>
 									<span class="grip" aria-hidden="true">⠿</span>
+									<span class="words">
+										<span class="who"
+											>{[`${r.card.name}'s card`, r.card.doc?.short].filter(Boolean).join(' · ')}</span
+										>
+										<span class="text">{title(r.card)}</span>
+									</span>
 								</button>
+								<button
+									type="button"
+									class="no"
+									aria-label="No thanks: {title(r.card)}"
+									on:click={() => r.card && out('dismiss', r.card)}>×</button
+								>
 							</li>
 						{/if}
 					{/each}
 				</ol>
 				<p class="says" aria-live="polite">
-					{#if above}You'll say it right after <b>“{label(above)}”</b>{:else}You'll open with it{/if}
+					{#if above}You'll say it right after <b>“{above}”</b>{:else}You'll open with it{/if}
 				</p>
-				<button type="button" class="here" on:click={confirm}>Put it here</button>
+				<button type="button" class="here" on:click={confirm}
+					>{inbox.length === 1 ? 'Put it here' : `Put all ${inbox.length} in`}</button
+				>
 			</div>
-		{:else if open}
-			<ul>
-				<li class="how">You choose where it goes. Only your team can see this.</li>
-				{#each inbox as card (card.cid)}
-					<li>
-						<strong>{card.doc?.tag ?? card.text.split('\n')[0]}</strong>
-						<small>{[card.doc?.short, `from ${card.name}`].filter(Boolean).join(' · ')}</small>
-						<div>
-							<button type="button" class="add" on:click={() => add(card)}>Add to my speech</button>
-							<button type="button" on:click={() => out('dismiss', card)}>No thanks</button>
-						</div>
-					</li>
-				{/each}
-			</ul>
 		{/if}
 		<button
 			type="button"
 			class="note"
 			aria-expanded={open}
-			on:click={() => (held ? (placing = '') : (open = !open))}
-			>{held
-				? 'Not yet, go back'
-				: open
+			on:click={() => (open ? ((open = false), drop()) : show())}
+			>{open
 				? 'Decide later'
 				: `${names} sent you ${inbox.length === 1 ? 'a card' : `${inbox.length} cards`}`}</button
 		>
@@ -215,25 +283,6 @@
 		width: min(30rem, calc(100vw - 24px));
 		align-items: stretch;
 	}
-	ul {
-		list-style: none;
-		margin: 0;
-		padding: 6px 16px 0;
-		max-height: 60vh;
-		overflow-y: auto;
-	}
-	li {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		padding: 10px 0;
-		border-bottom: 1px solid var(--background-active);
-	}
-	li div {
-		display: flex;
-		gap: 8px;
-		margin-top: 4px;
-	}
 	small {
 		opacity: 0.7;
 	}
@@ -253,6 +302,7 @@
 		font-size: 1.15rem;
 	}
 	ol {
+		position: relative;
 		list-style: none;
 		margin: 0;
 		padding: 8px 4px;
@@ -309,20 +359,39 @@
 		-webkit-line-clamp: 2;
 		overflow: hidden;
 	}
-	/* theirs is the one solid thing on the screen */
-	li.new {
+	/* theirs are the solid things on the screen */
+	.place li.new {
+		display: flex;
+		align-items: stretch;
 		margin-left: 14px;
+		border-radius: 12px;
+		background: var(--purple, #7340bf);
+		color: #fff;
+		box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3);
+	}
+	li.new.picked {
+		outline: 2px solid #fff;
+		outline-offset: -2px;
+	}
+	button.no {
+		flex: none;
+		width: 44px;
+		padding: 0;
+		background: transparent;
+		color: #fff;
+		font-size: 1.3rem;
 	}
 	button.card-in-hand {
+		flex: 1;
+		min-width: 0;
 		align-items: center;
 		gap: 10px;
 		min-height: 62px;
-		background: var(--purple, #7340bf);
+		background: transparent;
 		color: #fff;
 		cursor: grab;
 		touch-action: none;
 		-webkit-touch-callout: none;
-		box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3);
 	}
 	.words {
 		flex: 1;
@@ -342,10 +411,11 @@
 		font-size: 1.5rem;
 		flex: none;
 	}
-	li.new.dragging button {
-		cursor: grabbing;
-		box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
-		scale: 1.025;
+	.place li.new.dragging {
+		position: relative;
+		z-index: 2;
+		box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+		will-change: transform;
 	}
 	.says {
 		margin: 0;
@@ -357,11 +427,6 @@
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
 		overflow: hidden;
-	}
-	li.how {
-		font-size: 0.85rem;
-		opacity: 0.75;
-		padding: 8px 0 6px;
 	}
 	.done {
 		position: fixed;
@@ -382,25 +447,8 @@
 		box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
 		pointer-events: none;
 	}
-	/* a small tug when the list opens: this one moves */
-	li.new {
-		animation: tug 1s ease-in-out 0.35s;
-	}
-	@keyframes tug {
-		25% {
-			translate: 0 -7px;
-		}
-		55% {
-			translate: 0 5px;
-		}
-		80% {
-			translate: 0 -2px;
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		li.new {
-			animation: none;
-		}
+	.done.raised {
+		bottom: calc(70px + env(safe-area-inset-bottom));
 	}
 	.here {
 		flex: none;
