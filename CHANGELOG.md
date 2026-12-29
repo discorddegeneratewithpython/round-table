@@ -13,6 +13,8 @@ The first steps toward an all in one app. It is its own copy of the beta with it
 - Edit in the speech itself: reword an answer or a tag, add a line, or tap words on a card to change what's highlighted.
 - Send a plain argument off your flow too: it's in the box's menu.
 - A speech timer at the top, and the screen stays awake while you're reading.
+- When your partner sends a card, you tap the exact spot in your speech where it goes.
+- Its own opening animation, features list and line: flow the revolution. The main site's front page points to it.
 
 ## Phone tab row
 
