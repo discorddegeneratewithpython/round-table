@@ -22,9 +22,10 @@
 <script lang="ts">
 	import { runs, shift } from '$lib/models/marks';
 	import Icon from './Icon.svelte';
-	import { liveOpen, sendDraft } from '$lib/models/live';
-	import { onDestroy, tick } from 'svelte';
-	import { sendEdit } from '$lib/models/partnerView';
+	import CardNotice from './CardNotice.svelte';
+	import { liveOpen, sendDraft, requestCard, releaseCard, keepFirstKey, lineText, watchCard, type CardView } from '$lib/models/live';
+	import { onDestroy, onMount, tick } from 'svelte';
+	import { sendEdit, mergeText } from '$lib/models/partnerView';
 	export let to: string;
 	export let parent: string;
 	export let columns: number;
@@ -36,6 +37,41 @@
 	export let measure = 0;
 	$: palette = !!((node.d - 1) % 2) === invert ? 'accent' : 'accent-secondary';
 
+	let cardView: CardView | undefined;
+	let blocked = false;
+	let blockedTimer: ReturnType<typeof setTimeout>;
+	function blockedTap() {
+		blocked = true;
+		clearTimeout(blockedTimer);
+		blockedTimer = setTimeout(() => (blocked = false), 1200);
+	}
+	onDestroy(() => clearTimeout(blockedTimer));
+	let lockNotice = '';
+	$: locked = !!cardView?.until;
+	$: if (!locked) blocked = false;
+	$: shown = cardView?.preview
+		? cardView.from === to ? cardView.preview.text : mergeText(draft, cardView.preview.was, cardView.preview.text)
+		: draft;
+	onMount(() => { if (node.id) return watchCard(node.id, to, (view) => {
+		cardView = view;
+		if (view?.until) lockNotice = '';
+	}); });
+	function tryCard(show = true) {
+		if (!node.id) return true;
+		const state = requestCard(node.id, to);
+		if (typeof state === 'object') {
+
+			return false;
+		}
+		if (show) lockNotice = state === 'pending' ? 'Getting this card ready. Try again in a moment.' : '';
+		return state !== 'pending';
+	}
+	function stopEdit() {
+		commit();
+		if (node.id) releaseCard(node.id, to);
+		focused = false;
+		lockNotice = '';
+	}
 	let area: HTMLTextAreaElement | undefined;
 	let focused = false;
 	let draft = node.t;
@@ -43,7 +79,7 @@
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	$: follow(node.t);
 	let lastSize: { area?: HTMLTextAreaElement; value: string; bold?: 1; measure: number };
-	$: size(area, draft, node.b, measure);
+	$: size(area, cardView?.preview ? shown : draft, node.b, measure);
 	// Show their newest text unless I am in the middle of changing it.
 	function follow(t: string) {
 		if (!focused || draft === base) {
@@ -65,7 +101,7 @@
 	}
 	function typed() {
 		draft = draft.replace(/[\r\n]/g, '');
-		if (node.id && !composing) sendDraft(to, node.id, base, draft);
+		if (node.id && !composing && !lineText(node.id, draft, to, base)) sendDraft(to, node.id, base, draft);
 		if (composing) return;
 		clearTimeout(timer);
 		clearTimeout(word);
@@ -75,7 +111,7 @@
 	}
 	let word: ReturnType<typeof setTimeout> | undefined;
 	let composing = false;
-	onDestroy(commit);
+	onDestroy(stopEdit);
 	const reply = () => {
 		commit();
 		if (node.id && node.d < columns) add(node.id);
@@ -111,11 +147,18 @@
 		area?.blur();
 	}
 	function keys(e: KeyboardEvent) {
+		if (locked) {
+			if (e.key !== 'Tab' && e.key !== 'Escape' && !((e.ctrlKey || e.metaKey) && ['a', 'c'].includes(e.key.toLowerCase()))) {
+				e.preventDefault();
+			}
+			return;
+		}
 		if (e.key === 'Enter') {
 			e.preventDefault();
 			if (e.shiftKey) reply();
 			else below();
 		} else if (e.key === 'Backspace' && !draft && !node.kids.length) {
+			if (!tryCard()) { e.preventDefault(); return; }
 			e.preventDefault();
 			// The box may still hold text on their side until my last change lands.
 			commit();
@@ -141,6 +184,8 @@
 		<div
 			class="content"
 			data-box={node.id}
+			data-edit-locked={locked ? '' : undefined}
+			on:click={() => { if (locked) blockedTap(); }}
 			class:left={node.kids.length > 0}
 			class:right={first && node.d > 1}
 		>
@@ -153,7 +198,11 @@
 					class:crossed={node.c}
 					class:bold={node.b}
 				>
-					{#if node.x || !node.id}{node.t}{:else}
+					{#if node.x || !node.id}{node.t}
+					{:else if locked || (cardView?.preview && shown !== draft)}
+						<textarea rows="1" readonly aria-label="Partner's argument" bind:this={area}
+							value={shown} on:keydown={keys} />
+					{:else}
 						<textarea
 							rows="1"
 							maxlength="4000"
@@ -162,14 +211,15 @@
 							bind:this={area}
 							bind:value={draft}
 							on:input={typed}
+							on:beforeinput={(e) => {
+								if (tryCard(false)) lockNotice = '';
+								else if (!node.id || !keepFirstKey(e, () => {}, node.id, to)) { tryCard(); e.preventDefault(); }
+							}}
 							on:compositionstart={() => { composing = true; clearTimeout(timer); clearTimeout(word); }}
 							on:compositionend={() => { composing = false; typed(); }}
 							on:keydown={keys}
-							on:focus={() => (focused = true)}
-							on:blur={() => {
-								commit();
-								focused = false;
-							}}
+							on:focus={() => { focused = true; tryCard(false); }}
+							on:blur={stopEdit}
 							use:focusIfNew
 							class:under={node.m && !focused}
 						/>
@@ -183,6 +233,9 @@
 							title={`Speech prep: ${node.p}`}>{node.p[0].toUpperCase()}</span
 						>{/if}
 				</div>
+				{#if locked && cardView}<CardNotice name={cardView.name} attempted={blocked} />
+				{:else if cardView?.preview && shown !== draft}<CardNotice text="Saving the last edit…" />
+				{:else if lockNotice}<CardNotice text={lockNotice} attempted={true} />{/if}
 				{#if noting}
 					<textarea
 						class="note"
@@ -200,7 +253,7 @@
 				{/if}
 				<div class="line" />
 			</div>
-			{#if focused}
+			{#if focused && !locked}
 				<!-- pointerdown is cancelled so the box keeps focus and the keyboard stays up -->
 				<div
 					class="actions"

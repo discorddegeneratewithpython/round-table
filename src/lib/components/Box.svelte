@@ -1,6 +1,8 @@
 <script lang="ts">
 	import DraftHint from './DraftHint.svelte';
-	import { inTeam } from '$lib/models/partnerView';
+	import { inTeam, mergeText } from '$lib/models/partnerView';
+	import { releaseCard, requestCard, watchCard, keepFirstKey, type CardView } from '$lib/models/live';
+	import CardNotice from './CardNotice.svelte';
 	import Text from './Text.svelte';
 	import Icon from './Icon.svelte';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
@@ -134,6 +136,42 @@
 		childFocus = childFocusIds.size > 0;
 	}
 
+	let cardView: CardView | undefined;
+	let blocked = false;
+	let blockedTimer: ReturnType<typeof setTimeout>;
+	function blockedTap() {
+		blocked = true;
+		clearTimeout(blockedTimer);
+		blockedTimer = setTimeout(() => (blocked = false), 1200);
+	}
+	onDestroy(() => clearTimeout(blockedTimer));
+	let lockNotice = '';
+	$: if (!cardView?.until) blocked = false;
+	$: locked = !!cardView?.until;
+	$: remoteText = cardView?.preview
+		? mergeText(content ?? '', cardView.preview.was, cardView.preview.text) : content;
+	function tryCard(show = true) {
+		if (!engine || !$inTeam || !box || box.isExtension) return true;
+		const state = requestCard(id);
+		if (typeof state === 'object') {
+
+			return false;
+		}
+		if (show) lockNotice = state === 'pending' ? 'Getting this card ready. Try again in a moment.' : '';
+		return state !== 'pending';
+	}
+	function guardCardKey(event: KeyboardEvent) {
+		if (locked) {
+			if (event.key !== 'Tab' && event.key !== 'Escape') {
+				if (!((event.ctrlKey || event.metaKey) && ['a', 'c'].includes(event.key.toLowerCase()))) {
+					event.preventDefault();
+				}
+			}
+			return;
+		}
+		if (event.key === 'Backspace' && !tryCard()) { event.preventDefault(); return; }
+		handleKeydown(event);
+	}
 	let mounted = false;
 	let lastFocus = $focusId;
 	function focusChange() {
@@ -151,6 +189,10 @@
 	onMount(() => {
 		mounted = true;
 		focusChange();
+		if (engine && box && !box.isExtension) return watchCard(id, '', (view) => {
+			cardView = view;
+			if (view?.until) lockNotice = '';
+		});
 	});
 	onDestroy(() => {
 		dispatchSelfFocus(id, false);
@@ -158,11 +200,14 @@
 	$: $focusId, focusChange();
 
 	function handleBlur() {
+		if (engine) releaseCard(id);
+		lockNotice = '';
 		if ($focusId == id) {
 			$focusId = null;
 		}
 	}
 	function handleFocus() {
+		tryCard(false);
 		if ($focusId != id) {
 			$focusId = id;
 		}
@@ -564,7 +609,15 @@
 
 	let editAlreadyPending: boolean = false;
 	function handleBeforeInput(event: InputEvent) {
-		const field = event.target;
+		if (!tryCard(false)) {
+			if (!keepFirstKey(event, (before) => prepareInput(before, event.target), id)) tryCard();
+			event.preventDefault();
+			return;
+		}
+		lockNotice = '';
+		prepareInput(event, event.target);
+	}
+	function prepareInput(event: InputEvent, field: EventTarget | null) {
 		if (engine && event.cancelable && !event.isComposing && event.inputType === 'insertText' &&
 			field instanceof HTMLTextAreaElement && typeof event.data === 'string' &&
 			field.selectionStart === field.selectionEnd && field.selectionEnd === field.value.length &&
@@ -619,6 +672,7 @@
 	let prepOpen = false;
 	let prepMenu: HTMLDialogElement;
 	function openPrep(event: MouseEvent) {
+		if (locked) { event.preventDefault(); return; }
 		if (!box || box.isExtension || box.empty || !(content?.trim() || box.note)) return;
 		event.preventDefault();
 		resolvePendingAction($nodes);
@@ -679,6 +733,7 @@
 		prepMenu.close();
 	}
 	function handlePaste(event: ClipboardEvent) {
+		if (!tryCard()) { event.preventDefault(); return; }
 		const boxId = checkIdBox($nodes, id);
 		if (!engine || boxId == null || box?.isExtension || content?.trim()) return;
 		const found = points(event.clipboardData?.getData('text/plain') ?? '');
@@ -720,6 +775,8 @@
 			class="content"
 			class:root={box == null}
 			data-box={box == null ? undefined : id}
+			data-edit-locked={locked ? '' : undefined}
+			on:click={() => { if (locked) blockedTap(); }}
 			style={`--this-background: none`}
 			class:picked={$picked.has(asBox(id))}
 			class:missed={engine && $missed.has(id)}
@@ -763,8 +820,12 @@
 				>
 					{#if point}<span class="point" aria-label={`Point ${point}`}>{point}</span>{/if}
 					{#if box != null}
+						{#if locked || (cardView?.preview && remoteText !== content)}
+							<Text value={remoteText} readonly={true} liveRead={true} on:keydown={guardCardKey}
+								bold={!!box.bold} marks={shift(box.marks, box.content, remoteText ?? '')} />
+						{:else}
 						<Text
-							on:keydown={handleKeydown}
+							on:keydown={guardCardKey}
 							on:blur={handleBlur}
 							on:focus={handleFocus}
 							bind:value={content}
@@ -778,7 +839,8 @@
 							placeholder={box.placeholder ?? (node.level == 1 && index() == 0 ? 'type here' : '')}
 							readonly={box?.isExtension ?? false}
 						/>
-						{#if !box.isExtension && content?.trim()}
+						{/if}
+						{#if !locked && !box.isExtension && content?.trim()}
 							<button
 								type="button"
 								class="prep-button"
@@ -791,7 +853,10 @@
 						{/if}
 					{/if}
 				</div>
-				{#if engine && box && !box.empty && !box.isExtension && $inTeam}<DraftHint box={id} />{/if}
+				{#if locked && cardView}<CardNotice name={cardView.name} attempted={blocked} />
+				{:else if cardView?.preview && remoteText !== content}<CardNotice text="Saving the last edit…" />
+				{:else if lockNotice}<CardNotice text={lockNotice} attempted={true} />
+				{:else if engine && !cardView?.preview && box && !box.empty && !box.isExtension && $inTeam}<DraftHint box={id} />{/if}
 				{#if box?.note && !box.empty}
 					<button type="button" class="note" title="Edit note" on:click={openNote}
 						>{box.note}</button

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import { settings } from '$lib/models/settings';
 	import { runs, type Mark } from '$lib/models/marks';
 
@@ -8,6 +8,8 @@
 	export let nowrap: boolean = false;
 	export let strikethrough: boolean = false;
 	export let readonly: boolean = false;
+	export let liveRead = false;
+	$: if (liveRead) { value; void tick().then(() => autoHeight()); }
 	export let bold: boolean | undefined = undefined;
 
 	export let marks: Mark[] | undefined = undefined;

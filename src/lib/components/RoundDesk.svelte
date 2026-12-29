@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { nodes } from '$lib/models/store';
 	import { selectedFlowId, focusId } from '$lib/models/focus';
 	import { newBoxId, newFlowId } from '$lib/models/node';
@@ -74,6 +74,7 @@
 	$: if ($outbox.length) void flush();
 	import TableMark from './TableMark.svelte';
 	import Chair from './Chair.svelte';
+	import RoundInvite from './RoundInvite.svelte';
 	let dialog: HTMLDialogElement;
 	let joining: '' | 'create' | 'join' = '';
 	let tab: 'room' | 'partner' | 'prep' | 'analytics' | 'seat' = 'room';
@@ -83,6 +84,11 @@
 		joinCode = '',
 		joinTeam = '',
 		name = '';
+	let partnerReady = false;
+	let inviteOpen: '' | 'round' | 'partner' = '';
+	let roomBody: HTMLDivElement;
+	let gotInvite: '' | 'round' | 'partner' = '';
+	let inviteError = false;
 	let docs: Doc[] = [],
 		partners: Partner[] = [];
 	let ownIds = new Set<string>();
@@ -439,6 +445,29 @@
 			sending = false;
 		}
 	}
+	function readInvite() {
+		const fields = new URLSearchParams(location.hash.slice(1));
+		const round = fields.get('round') ?? '';
+		const partner = fields.get('partner') ?? '';
+		const valid = (s: string) => /^[0-9A-F]{20}$/.test(s);
+		if (valid(partner) && !round) { joinTeam = partner; gotInvite = 'partner'; }
+		else if (valid(round) && !partner) { joinCode = round; gotInvite = 'round'; }
+		else return;
+		// Invite secrets stay in the fragment and out of request URLs and referrers.
+		history.replaceState(history.state, '', location.pathname + location.search);
+		tab = 'room';
+		open();
+	}
+	async function registerInvite() {
+		const seat = token;
+		inviteError = false;
+		try {
+			await api('partner-invite', { teamCode: team });
+			if (token === seat) partnerReady = true;
+		} catch {
+			if (token === seat) inviteError = true;
+		}
+	}
 	async function join(create: boolean) {
 		busy = true;
 		roomError = '';
@@ -448,14 +477,18 @@
 			const result = await api(create ? 'create' : 'join', {
 				name,
 				code: joinCode,
+				...(engine ? { invite: true } : {}),
 				teamCode: joinTeam.replace(/[\s-]/g, '').toUpperCase()
 			});
 			code = result.code ?? '';
 			token = result.token ?? '';
 			team = result.teamCode ?? '';
+			partnerReady = !!team;
+			gotInvite = '';
 			seatName = name.trim().slice(0, 30);
 			apply(result);
 			for (const doc of docs) seen.add(doc.id);
+			if (engine) { await tick(); if (roomBody) roomBody.scrollTop = 0; }
 		} catch (e) {
 			roomError = navigator.onLine
 				? (e as Error).message
@@ -497,9 +530,11 @@
 		if (!(el instanceof HTMLTextAreaElement) || el.closest('.partner-board')) return;
 		const box = el.closest<HTMLElement>('[data-box]')?.dataset.box;
 		if (!box) return;
-		live.sendText(box, el.value.replace(/[\r\n]/g, ''));
+		const text = el.value.replace(/[\r\n]/g, '');
+		if (!live.lineText(box, text)) live.sendText(box, text);
 	}
 	const moved = () => setTimeout(() => live.sendPlace(myPlace()), 0);
+	const tapAway = (event: MouseEvent) => live.releaseAway(event.target);
 	async function tickRoom() {
 		if (!token || polling || busy) return;
 		// A hidden page only calls the server if a partner is following its flow.
@@ -616,6 +651,9 @@
 		}
 	}
 	function reset() {
+		partnerReady = false;
+		inviteOpen = '';
+		inviteError = false;
 		code = '';
 		token = '';
 		version = '';
@@ -662,7 +700,8 @@
 		if (Date.now() - lastTick >= 1500) void tickRoom();
 	}
 	onMount(() => {
-		void resume();
+		void resume().then(() => { if (engine && team && token) void registerInvite(); });
+		if (engine) readInvite();
 		void restore();
 		window.addEventListener('pagehide', keepSpeech);
 		const timer = setInterval(pace, 500);
@@ -678,11 +717,13 @@
 		window.addEventListener('online', back);
 		if (engine) {
 			document.addEventListener('input', typing, true);
+			document.addEventListener('click', tapAway);
 			document.addEventListener('focusin', moved);
 			document.addEventListener('focusout', moved);
 		}
 		return () => {
 			document.removeEventListener('input', typing, true);
+			document.removeEventListener('click', tapAway);
 			document.removeEventListener('focusin', moved);
 			document.removeEventListener('focusout', moved);
 			live.follow('', '', heard);
@@ -963,13 +1004,18 @@
 				><Chair />13th chair</button
 			>{/if}
 	</nav>
-	<div class="body">
+	<div class="body" bind:this={roomBody}>
 		{#if tab === 'room'}
 			{#if !code}
+				{#if engine}
+					<p>round code: see dropped speeches. partner code: see the speeches and edit each other's flows.</p>
+					{#if gotInvite}<p class="hint" role="status">{gotInvite === 'partner' ? 'Partner invite' : 'Round invite'}. Enter your name, then join below.</p>{/if}
+				{:else}
 				<p>
 					One table per round. Everyone with the round code can read dropped speeches. Partners who
 					also enter the partner code see and edit each other's flows.
 				</p>
+				{/if}
 				<h3>Take a seat</h3>
 				<label
 					>Your display name <input
@@ -990,13 +1036,13 @@
 					</p>{/if}
 				<h3>Pull up a chair</h3>
 				<div class="card join">
-					<p class="hint">Join a round someone else made. Enter their codes.</p>
+					<p class="hint">{engine ? "Enter one code. Use the round code for speeches or the partner code for team access." : "Join a round someone else made. Enter their codes."}</p>
 					<label>Round code <input bind:value={joinCode} maxlength="28" /></label><label
 						>Partner code <small>(team only)</small><input
 							bind:value={joinTeam}
 							maxlength="28"
 						/></label
-					><button disabled={busy || !name.trim() || !joinCode.trim()} on:click={() => join(false)}
+					><button disabled={busy || !name.trim() || (!joinCode.trim() && (!engine || !joinTeam.trim()))} on:click={() => join(false)}
 						>Join round</button
 					>{#if joinTeam.trim() && joinTeam.replace(/[\s-]/g, '').toUpperCase() === joinCode
 								.replace(/[\s-]/g, '')
@@ -1010,6 +1056,15 @@
 					</p>{/if}
 			{:else}
 				<h3>Your table</h3>
+				{#if engine}
+					{#if gotInvite}<p class="hint" role="status">You're already in a round. Leave it first to use the new invite.</p>{/if}
+					<div class="invite-list">
+						{#key code}<RoundInvite kind="round" {code} bind:active={inviteOpen} />{/key}
+						{#if team}{#key team}<RoundInvite kind="partner" code={team} ready={partnerReady} bind:active={inviteOpen} />{/key}
+							{#if inviteError}<p class="hint">Couldn't prepare the partner invite. <button on:click={registerInvite}>Try again</button></p>{/if}
+						{/if}
+					</div>
+				{:else}
 				<div class="card">
 					<div class="row codes">
 						<strong>Round code</strong><code>{code}</code><button
@@ -1025,6 +1080,7 @@
 						</div>
 						<small>Keep the partner code within your team.</small>{/if}
 				</div>
+				{/if}
 				<div class="card">
 					<h3>Drop a speech</h3>
 					{#if dropMode === 'file'}
@@ -1738,6 +1794,7 @@
 	code {
 		overflow-wrap: anywhere;
 	}
+	.invite-list > :global(section + section) { border-top: 1px solid var(--background-active); }
 	.codes {
 		flex-wrap: nowrap;
 		font-size: 0.86rem;
