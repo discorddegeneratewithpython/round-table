@@ -917,7 +917,7 @@
 	/>
 {/if}
 {#if revolution}<CardInbox
-		on:add={(e) => roundDesk.speechReceive(e.detail)}
+		on:add={(e) => roundDesk.speechReceive(e.detail.card, e.detail.after)}
 		on:dismiss={(e) => finishCard(e.detail.cid, false)}
 	/>{/if}
 
