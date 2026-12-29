@@ -563,3 +563,66 @@ test('the open line refuses strangers and opponents', async ({ page, request }) 
 	const elsewhere = await request.get(`${BASE}/api/round/live?code=${room.code}`);
 	expect(elsewhere.status()).toBe(400);
 });
+
+test('an answer can skip a column, and a pasted list becomes numbered answers', async ({
+	browser
+}) => {
+	test.skip(!process.env.VITE_ENGINE, 'needs the app built with VITE_ENGINE=1');
+	const shots = process.env.SHOTS;
+	const context = await browser.newContext(
+		shots
+			? {
+					viewport: { width: 390, height: 664 },
+					deviceScaleFactor: 2,
+					isMobile: true,
+					hasTouch: true,
+					colorScheme: 'dark'
+				}
+			: {}
+	);
+	const page = await context.newPage();
+	const errors: string[] = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'aff', exact: true }).click();
+	const cards = page.locator('.flow textarea');
+	const values = () => cards.evaluateAll((all) => all.map((a) => (a as HTMLTextAreaElement).value));
+	await cards.first().click();
+	await cards.first().fill('econ adv');
+	await page.getByRole('button', { name: 'Speech prep options' }).click();
+	await page.getByRole('button', { name: 'Answer two columns over' }).click();
+	await page.keyboard.type('still true in final focus');
+	await expect.poll(values).toEqual(['econ adv', 'still true in final focus']);
+	// the answer sits two columns to the right of the card
+	const x = async (i: number) => (await cards.nth(i).boundingBox())!.x;
+	const width = (await cards.first().boundingBox())!.width;
+	expect((await x(1)) - (await x(0))).toBeGreaterThan(width * 1.8);
+	// removing the answer takes its spacer with it, and undo brings both back
+	await page.keyboard.press('Control+Backspace');
+	await expect.poll(values).toEqual(['econ adv']);
+	await page.keyboard.press('Control+z');
+	await expect.poll(values).toEqual(['econ adv', 'still true in final focus']);
+	if (shots) await page.screenshot({ path: `${shots}/skip.png` });
+
+	await page.getByRole('button', { name: 'aff', exact: true }).first().click();
+	const card = page.locator('.flow textarea').first();
+	await card.click();
+	await card.fill('their DA');
+	await page.keyboard.press('Shift+Enter');
+	await page.locator('textarea:focus').evaluate((el) => {
+		const data = new DataTransfer();
+		data.setData('text/plain', '1. no link\n2. non unique\n3) turn, it helps\n4. no impact');
+		el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, cancelable: true }));
+	});
+	await expect.poll(values).toEqual(['their DA', 'no link', 'non unique', 'turn, it helps', 'no impact']);
+	await expect(page.locator('.flow .point')).toHaveText(['1', '2', '3', '4']);
+	await page.locator('.flow textarea').last().evaluate((e) => (e as HTMLElement).blur());
+	if (shots) await page.screenshot({ path: `${shots}/points.png` });
+	await page.waitForTimeout(800);
+	await page.reload();
+	// the app opens on the first flow, so go back to the second
+	await expect(cards.first()).toHaveValue('econ adv');
+	await page.getByRole('button', { name: 'no name' }).nth(1).click();
+	await expect(page.locator('.flow .point')).toHaveText(['1', '2', '3', '4']);
+	expect(errors).toEqual([]);
+});
