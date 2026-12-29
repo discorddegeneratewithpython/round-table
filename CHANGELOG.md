@@ -4,6 +4,7 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 ## 1.7 beta: ridiculously fast
 
+- A new animated tutorial in six short steps: flowing, the table, your partner, the Speech builder, saved flows and playing through bad wifi. Main site too.
 - The old Share button (join links for editing inside someone's flow) is gone. Partner flow in Round Table does that job. Main site too.
 - The icons across the top of a phone screen are evenly spaced. Main site too.
 - The beta's saved flows footer shows what you've used out of what your browser allows.
