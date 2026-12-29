@@ -4,6 +4,7 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 ## 1.7 beta: ridiculously fast
 
+- Saved flows: the Trash and Tutorial bar stays at the bottom and only the list scrolls. On a computer, New folder, New tournament and Open file are their own buttons.
 - Typing in a card right after your partner finished in it no longer knocks you out of it.
 - The Speech builder turns PDFs away and says what it needs: a .docx with Verbatim formatting.
 - Large partner flows open without building every card up front. The rest appear as you scroll or tab to them; edits and notes still save the same way.
