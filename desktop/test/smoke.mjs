@@ -51,7 +51,7 @@ if (step === 'write') {
 	note('saves past the browser storage limit');
 	await home();
 	const lib = page.locator('.library');
-	await lib.getByRole('button', { name: '+ Tournament' }).click();
+	await lib.getByRole('button', { name: '+ New tournament' }).click();
 	await page.getByLabel('Tournament name').fill('Smoke Open');
 	await page.getByRole('button', { name: 'Create', exact: true }).click();
 	await page.getByLabel('Paste text').fill('A very long case. '.repeat(20000));
