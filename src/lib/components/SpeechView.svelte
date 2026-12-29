@@ -228,6 +228,7 @@
 							rows="1"
 							bind:value={typed}
 							use:grow
+							on:input={() => typed.trim() && out('edit', { key: block.key, text: typed })}
 							on:blur={finishEdit}
 						/>
 					{:else if marking === block.key && block.doc}
@@ -496,6 +497,7 @@
 		align-items: center;
 	}
 	.clock {
+		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
 		font-weight: 600;
 	}
