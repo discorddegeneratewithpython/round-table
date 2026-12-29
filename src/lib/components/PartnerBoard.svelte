@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { settings } from '$lib/models/settings';
 	import PartnerBox, { type Tree } from './PartnerBox.svelte';
 	import { sendEdit, type Board } from '$lib/models/partnerView';
 	export let board: Board;
@@ -11,22 +13,52 @@
 		sendEdit(to, { oid: crypto.randomUUID(), k: 'add', id, parent, after });
 	}
 
+	let previous = new Map<string, Tree>();
+	function sameCard(a: Tree, b: Board['boxes'][number]) {
+		return a.d === b.d && a.t === b.t && a.e === b.e && a.x === b.x && a.c === b.c &&
+			a.b === b.b && a.p === b.p && a.n === b.n && (a.m === b.m ||
+				(a.m?.length === b.m?.length && a.m?.every(([from, end, kind], i) => {
+					const mark = b.m?.[i];
+					return mark && mark[0] === from && mark[1] === end && mark[2] === kind;
+				})));
+	}
 	function grow(boxes: Board['boxes']) {
+		const next = new Map<string, Tree>();
+		let i = 0;
+		const branch = (box: Board['boxes'][number]): Tree => {
+			const kids: Tree[] = [];
+			while (i < boxes.length && boxes[i].d > box.d) kids.push(branch(boxes[i++]));
+			const old = box.id ? previous.get(box.id) : undefined;
+			const node = old && sameCard(old, box) && old.kids.length === kids.length &&
+				kids.every((kid, at) => kid === old.kids[at]) ? old : { ...box, kids };
+			if (box.id) next.set(box.id, node);
+			return node;
+		};
 		const roots: Tree[] = [];
-		const path: Tree[] = [];
-		for (const box of boxes) {
-			const node: Tree = { ...box, kids: [] };
-			path.length = Math.min(path.length, box.d - 1);
-			(path.length ? path[path.length - 1].kids : roots).push(node);
-			path.push(node);
-		}
+		while (i < boxes.length) roots.push(branch(boxes[i++]));
+		previous = next;
 		return roots;
 	}
 	$: tree = grow(board.boxes);
+
+	let boardEl: HTMLElement;
+	let measure = 0;
+	onMount(() => {
+		let width = 0;
+		const observer = new ResizeObserver(([entry]) => {
+			const next = entry.contentRect.width;
+			if (width === next) return;
+			width = next;
+			measure++;
+		});
+		observer.observe(boardEl);
+		const font = settings.subscribe(['fontSize'], () => measure++);
+		return () => { observer.disconnect(); font(); };
+	});
 	$: palette = (i: number) => (!!(i % 2) === board.invert ? 'accent' : 'accent-secondary');
 </script>
 
-<div class="partner-board" style={`--column-count:${board.columns.length}`}>
+<div class="partner-board" bind:this={boardEl} style={`--column-count:${board.columns.length}`}>
 	<div class="headers">
 		{#each board.columns as column, i}
 			<div
@@ -52,6 +84,7 @@
 			{#each tree as node (node.id)}
 				<PartnerBox
 					{node}
+					{measure}
 					invert={board.invert}
 					{to}
 					{add}

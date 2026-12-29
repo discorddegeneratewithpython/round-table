@@ -1,6 +1,22 @@
 <script context="module" lang="ts">
 	import type { BoardBox } from '$lib/models/partnerView';
 	export type Tree = BoardBox & { kids: Tree[] };
+
+	// Group layout writes before reads, including when the font or width affects
+	// every card. For an ordinary keystroke only one textarea gets queued.
+	const pending = new Set<HTMLTextAreaElement>();
+	function fit(area?: HTMLTextAreaElement) {
+		if (!area) return;
+		if (!pending.size) queueMicrotask(() => {
+			const areas = [...pending].filter((a) => a.isConnected);
+			pending.clear();
+			for (const a of areas) a.style.height = '0px';
+			const heights = areas.map((a) => a.scrollHeight);
+			areas.forEach((a, i) => (a.style.height = `${heights[i]}px`));
+		});
+		pending.add(area);
+	}
+
 </script>
 
 <script lang="ts">
@@ -17,6 +33,7 @@
 	export let node: Tree;
 	export let invert: boolean;
 	export let first = false;
+	export let measure = 0;
 	$: palette = !!((node.d - 1) % 2) === invert ? 'accent' : 'accent-secondary';
 
 	let area: HTMLTextAreaElement | undefined;
@@ -25,16 +42,19 @@
 	let base = node.t; // the text my next change is measured against
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	$: follow(node.t);
+	let lastSize: { area?: HTMLTextAreaElement; value: string; bold?: 1; measure: number };
+	$: size(area, draft, node.b, measure);
 	// Show their newest text unless I am in the middle of changing it.
 	function follow(t: string) {
-		if (!focused || draft === base) draft = base = t;
-		void grow();
+		if (!focused || draft === base) {
+			base = t;
+			if (draft !== t) draft = t;
+		}
 	}
-	async function grow() {
-		await tick();
-		if (!area) return;
-		area.style.height = '0px';
-		area.style.height = area.scrollHeight + 'px';
+	function size(area: HTMLTextAreaElement | undefined, value: string, bold: 1 | undefined, measure: number) {
+		if (lastSize?.area === area && lastSize?.value === value && lastSize.bold === bold && lastSize.measure === measure) return;
+		lastSize = { area, value, bold, measure };
+		fit(area);
 	}
 	function commit() {
 		clearTimeout(timer);
@@ -46,7 +66,6 @@
 	function typed() {
 		draft = draft.replace(/[\r\n]/g, '');
 		if (node.id && !composing) sendDraft(to, node.id, base, draft);
-		void grow();
 		if (composing) return;
 		clearTimeout(timer);
 		clearTimeout(word);
@@ -203,6 +222,7 @@
 	<div class="children">
 		{#each node.kids as kid, i (kid.id)}
 			<svelte:self
+				{measure}
 				node={kid}
 				{invert}
 				first={i === 0 && !node.e}
