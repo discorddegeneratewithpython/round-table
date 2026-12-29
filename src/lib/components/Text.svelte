@@ -56,6 +56,7 @@
 	bind:this={textarea}
 	on:load
 	on:input={() => requestAnimationFrame(() => autoHeight())}
+	on:input
 	on:beforeinput
 	on:keydown
 	on:paste

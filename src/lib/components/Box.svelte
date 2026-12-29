@@ -151,6 +151,17 @@
 		childFocus = childFocusIds.size > 0;
 	}
 
+	// Declared before the card preview, which compares against it: Svelte can't see
+	// the assignment inside the function, so the order here is what keeps it fresh.
+	$: box, syncNodesToContent();
+	let content: string;
+	function syncNodesToContent() {
+		if (box == null) return;
+		if (content != box.content) {
+			content = box.content;
+		}
+	}
+
 	let cardView: CardView | undefined;
 	let blocked = false;
 	let blockedTimer: ReturnType<typeof setTimeout>;
@@ -180,6 +191,32 @@
 		if (show) lockNotice = state === 'pending' ? 'Getting this card ready. Try again in a moment.' : '';
 		return state !== 'pending';
 	}
+	// their words are on screen until the saved copy lands
+	$: showing = locked || !!(cardView?.preview && remoteText !== content);
+	function takeInput(event: Event) {
+		if (!showing) content = (event.target as HTMLTextAreaElement).value;
+	}
+	// typed in that gap after they let go: hold it, then put it in
+	let held = '';
+	// While it shows their words the card isn't "mine": their edit can land right away
+	let caretField: HTMLTextAreaElement | undefined;
+	$: if (showing && $focusId == id) $focusId = null;
+	$: if (!showing) void takeBack();
+	async function takeBack() {
+		await tick();
+		if (!caretField || document.activeElement !== caretField || caretField.readOnly) return;
+		if ($focusId != id) handleFocus();
+		const text = held;
+		held = '';
+		if (!text) return;
+		const heldField = caretField;
+		const options = { inputType: 'insertText', data: text, cancelable: true, bubbles: true };
+		const before = new InputEvent('beforeinput', options);
+		heldField.dispatchEvent(before);
+		if (before.defaultPrevented) return;
+		heldField.setRangeText(text, heldField.selectionStart, heldField.selectionEnd, 'end');
+		heldField.dispatchEvent(new InputEvent('input', options));
+	}
 	function guardCardKey(event: KeyboardEvent) {
 		if (locked) {
 			if (event.key !== 'Tab' && event.key !== 'Escape') {
@@ -187,6 +224,18 @@
 					event.preventDefault();
 				}
 			}
+			return;
+		}
+		// a read-only box ignores Home and End, so move the cursor ourselves
+		if (showing && !event.shiftKey && (event.key === 'Home' || event.key === 'End')) {
+			const field = event.target as HTMLTextAreaElement;
+			const to = event.key === 'End' ? field.value.length : 0;
+			field.setSelectionRange(to, to);
+		}
+		if (showing && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+			held += event.key;
+			caretField = event.target as HTMLTextAreaElement;
+			event.preventDefault();
 			return;
 		}
 		if (event.key === 'Backspace' && !tryCard()) { event.preventDefault(); return; }
@@ -220,13 +269,16 @@
 	$: $focusId, focusChange();
 
 	function handleBlur() {
+		held = '';
 		if (engine) releaseCard(id);
 		lockNotice = '';
 		if ($focusId == id) {
 			$focusId = null;
 		}
 	}
-	function handleFocus() {
+	function handleFocus(event?: Event) {
+		if (event) caretField = event.target as HTMLTextAreaElement;
+		if (showing) return;
 		tryCard(false);
 		if ($focusId != id) {
 			$focusId = id;
@@ -618,15 +670,6 @@
 		e.preventDefault();
 	}
 
-	$: box, syncNodesToContent();
-	let content: string;
-	function syncNodesToContent() {
-		if (box == null) return;
-		if (content != box.content) {
-			content = box.content;
-		}
-	}
-
 	let editAlreadyPending: boolean = false;
 	function handleBeforeInput(event: InputEvent) {
 		if (!tryCard(false)) {
@@ -753,6 +796,7 @@
 		prepMenu.close();
 	}
 	function handlePaste(event: ClipboardEvent) {
+		if (showing) { event.preventDefault(); return; }
 		if (!tryCard()) { event.preventDefault(); return; }
 		const boxId = checkIdBox($nodes, id);
 		if (!engine || boxId == null || box?.isExtension || content?.trim()) return;
@@ -840,26 +884,24 @@
 				>
 					{#if point}<span class="point" aria-label={`Point ${point}`}>{point}</span>{/if}
 					{#if box != null}
-						{#if locked || (cardView?.preview && remoteText !== content)}
-							<Text value={remoteText} readonly={true} liveRead={true} on:keydown={guardCardKey}
-								bold={!!box.bold} marks={shift(box.marks, box.content, remoteText ?? '')} />
-						{:else}
+						<!-- one textarea whether it shows their words or takes mine, so the cursor stays put -->
 						<Text
+							value={showing ? remoteText : content}
+							liveRead={showing}
+							on:input={takeInput}
 							on:keydown={guardCardKey}
 							on:blur={handleBlur}
 							on:focus={handleFocus}
-							bind:value={content}
 							bold={box.bold ? true : false}
-							marks={shift(box.marks, box.content, content ?? '')}
+							marks={shift(box.marks, box.content, (showing ? remoteText : content) ?? '')}
 							bind:this={textarea}
 							on:paste={handlePaste}
 							on:beforeinput={handleBeforeInput}
 							bind:autoHeight={updateTextHeight}
 							bind:textHeight={extensionIconSize}
 							placeholder={box.placeholder ?? (node.level == 1 && index() == 0 ? 'type here' : '')}
-							readonly={box?.isExtension ?? false}
+							readonly={showing || (box?.isExtension ?? false)}
 						/>
-						{/if}
 						{#if !locked && !box.isExtension && content?.trim()}
 							<button
 								type="button"
@@ -875,6 +917,7 @@
 				</div>
 				{#if locked && cardView}<CardNotice name={cardView.name} attempted={blocked} />
 				{:else if cardView?.preview && remoteText !== content}<CardNotice text="Saving the last edit…" />
+				{:else if showing}<CardNotice text="Saving the last edit…" />
 				{:else if lockNotice}<CardNotice text={lockNotice} attempted={true} />
 				{:else if engine && !cardView?.preview && box && !box.empty && !box.isExtension && $inTeam}<DraftHint box={id} />{/if}
 				{#if box?.note && !box.empty}

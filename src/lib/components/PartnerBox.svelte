@@ -48,6 +48,8 @@
 	onDestroy(() => clearTimeout(blockedTimer));
 	let lockNotice = '';
 	$: locked = !!cardView?.until;
+	// above the preview, which reads the draft this updates
+	$: follow(node.t);
 	$: if (!locked) blocked = false;
 	$: shown = cardView?.preview
 		? cardView.from === to ? cardView.preview.text : mergeText(draft, cardView.preview.was, cardView.preview.text)
@@ -84,7 +86,6 @@
 	let draft = node.t;
 	let base = node.t; // the text my next change is measured against
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	$: follow(node.t);
 	let lastSize: { area?: HTMLTextAreaElement; value: string; bold?: 1; measure: number };
 	$: size(area, cardView?.preview ? shown : draft, node.b, measure);
 	// Show their newest text unless I am in the middle of changing it.
