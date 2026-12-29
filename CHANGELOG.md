@@ -2,6 +2,16 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 29, 2026: two ways to share a round (beta)
+
+- Show a QR or copy a ready-to-send text invite. Use Round code for opponents and Partner code for teammates.
+- A partner can join with just the partner code. Opponents can see dropped speeches, not team flows.
+
+## December 29, 2026: one editor per card (beta)
+
+- On the live line, one person edits a card at a time. Partners see who is typing, and the words show up in the card itself.
+- The card opens again when the editor leaves or stops typing. If the live line drops, edits still go through the usual save and merge path.
+
 ## December 29, 2026: tap two columns over to skip (beta)
 
 - Select a card with no answer yet and a second + shows up two columns over. Tap it to answer there
