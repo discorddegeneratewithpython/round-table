@@ -10,7 +10,7 @@
 	}>();
 	// the card waiting for me to drag it into the speech
 	let placing = '';
-	let done = false;
+	let done = '';
 	let timer: ReturnType<typeof setTimeout>;
 	// how many of the speech's pieces sit above it
 	let at = 0;
@@ -20,9 +20,9 @@
 		drop();
 		placing = '';
 		out('add', { card, after });
-		done = true;
+		done = `Done. ${card.name}'s card is in your speech.`;
 		clearTimeout(timer);
-		timer = setTimeout(() => (done = false), 3500);
+		timer = setTimeout(() => (done = ''), 3500);
 	}
 	async function add(card: Incoming) {
 		if (!$speechBlocks.length) return put(card, null);
@@ -86,6 +86,12 @@
 		drop();
 		clearTimeout(timer);
 	});
+	async function under(b: Block) {
+		at = $speechBlocks.findIndex((o) => o.key === b.key) + 1;
+		await tick();
+		list.querySelector('.new')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+	}
+	const title = (card: Incoming) => card.doc?.tag ?? card.text.split('\n')[0];
 	async function arrows(event: KeyboardEvent) {
 		const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
 		if (!step) return;
@@ -114,7 +120,7 @@
 </script>
 
 {#if done && !inbox.length}
-	<p class="done" role="status">In your speech. It's in the Speech tab.</p>
+	<p class="done" role="status">{done}</p>
 {/if}
 
 {#if inbox.length}
@@ -122,47 +128,53 @@
 		{#if open && held}
 			<div class="place" role="group" aria-label="Where it goes">
 				<div class="hand">
-					<strong>Drag {held.name}'s card to where you'll read it</strong>
-					<small>Hold the highlighted card and slide it up or down. The rest of your speech stays put.</small>
+					<strong>Where should {held.name}'s card go?</strong>
+					<small>Drag it there, or just tap the line you want it to follow.</small>
 				</div>
 				<ol bind:this={list} aria-label="Your speech">
 					{#each rows as b (b ? b.key : 'new')}
 						{#if b}
 							<li class={b.kind}>
-								<span class="mark" aria-hidden="true">{b.kind === 'card' ? '↳' : '•'}</span>
-								<span class="text">{label(b)}</span>
-								{#if matches(held, b)}<small>their answer</small>{/if}
+								<button type="button" class="row" on:click={() => b && under(b)}>
+									<span class="text">{label(b)}</span>
+									{#if matches(held, b)}<small>{held.name} answered this one too</small>
+									{:else if b.doc?.short}<small>{b.doc.short}</small>{/if}
+								</button>
 							</li>
 						{:else}
 							<li class="new" class:dragging>
 								<button
 									type="button"
+									class="card-in-hand"
 									aria-label="Drag {held.name}'s card. Arrow keys move it."
 									on:pointerdown={grab}
 									on:keydown={arrows}
 								>
-									<span class="mark" aria-hidden="true">⠿</span>
-									<span class="text">{held.doc?.tag ?? held.text.split('\n')[0]}</span>
+									<span class="words">
+										<span class="who">{held.name}'s card</span>
+										<span class="text">{title(held)}</span>
+									</span>
+									<span class="grip" aria-hidden="true">⠿</span>
 								</button>
 							</li>
 						{/if}
 					{/each}
 				</ol>
 				<p class="says" aria-live="polite">
-					{#if above}You'll read it right after <b>{label(above)}</b>{:else}You'll read it first{/if}
+					{#if above}You'll say it right after <b>“{label(above)}”</b>{:else}You'll open with it{/if}
 				</p>
 				<button type="button" class="here" on:click={confirm}>Put it here</button>
 			</div>
 		{:else if open}
 			<ul>
-				<li class="how">Add, then drag it into your speech. Your opponents never see these.</li>
+				<li class="how">You choose where it goes. Only your team can see this.</li>
 				{#each inbox as card (card.cid)}
 					<li>
 						<strong>{card.doc?.tag ?? card.text.split('\n')[0]}</strong>
 						<small>{[card.doc?.short, `from ${card.name}`].filter(Boolean).join(' · ')}</small>
 						<div>
-							<button type="button" class="add" on:click={() => add(card)}>Add</button>
-							<button type="button" on:click={() => out('dismiss', card)}>Dismiss</button>
+							<button type="button" class="add" on:click={() => add(card)}>Add to my speech</button>
+							<button type="button" on:click={() => out('dismiss', card)}>No thanks</button>
 						</div>
 					</li>
 				{/each}
@@ -174,9 +186,9 @@
 			aria-expanded={open}
 			on:click={() => (held ? (placing = '') : (open = !open))}
 			>{held
-				? 'Back'
+				? 'Not yet, go back'
 				: open
-				? 'Later'
+				? 'Decide later'
 				: `${names} sent you ${inbox.length === 1 ? 'a card' : `${inbox.length} cards`}`}</button
 		>
 	</div>
@@ -228,94 +240,123 @@
 	.place {
 		display: flex;
 		flex-direction: column;
-		max-height: 70vh;
-		padding: 12px 16px 0;
+		max-height: min(80vh, 80dvh);
+		padding: 16px 14px 0;
 	}
 	.hand {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		padding-bottom: 6px;
+		gap: 4px;
+		padding: 0 4px 10px;
+	}
+	.hand strong {
+		font-size: 1.15rem;
 	}
 	ol {
 		list-style: none;
 		margin: 0;
-		padding: 6px 0;
+		padding: 8px 4px;
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
 		overflow-y: auto;
+		overflow-x: hidden;
 		min-height: 0;
 		overscroll-behavior: contain;
 		border-top: 1px solid var(--background-active);
+		border-bottom: 1px solid var(--background-active);
 	}
 	.place li {
+		display: block;
 		flex: none;
-		flex-direction: row;
-		align-items: center;
-		gap: 6px;
-		min-height: 40px;
-		padding: 0 10px;
-		border: 1px solid var(--background-active);
-		border-radius: 8px;
-		background: var(--background);
-		font-size: 0.9rem;
+		padding: 0;
+		border: 0;
 		user-select: none;
 		-webkit-user-select: none;
 	}
-	.place li.card {
-		background: var(--background-indent);
+	li.card,
+	li.line {
 		margin-left: 14px;
 	}
-	.place li.answer {
-		font-weight: 700;
-	}
-	.text {
-		flex: 1;
-		min-width: 0;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		text-align: left;
-	}
-	.mark {
-		width: 1.1em;
-		flex: none;
-		text-align: center;
-		color: var(--table-text);
-	}
-	/* theirs is the one thing that moves */
-	.place li.new {
-		padding: 0;
-		margin-left: 14px;
-		border: 2px solid var(--table-text);
-		background: var(--background-active);
-	}
-	li.new button {
+	button.row,
+	button.card-in-hand {
 		display: flex;
-		align-items: center;
-		gap: 6px;
 		width: 100%;
-		min-height: 48px;
-		padding: 0 9px;
-		background: transparent;
+		text-align: left;
+		border-radius: 12px;
+		padding: 9px 12px;
+		line-height: 1.35;
+	}
+	button.row {
+		flex-direction: column;
+		justify-content: center;
+		gap: 1px;
+		min-height: 46px;
+		background: var(--background);
+		font-size: 0.9rem;
+	}
+	li.answer button.row {
 		font-weight: 700;
+	}
+	.row small {
+		font-size: 0.75rem;
+		font-weight: 400;
+	}
+	/* two lines, so a tag can actually be recognised */
+	.text {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		overflow: hidden;
+	}
+	/* theirs is the one solid thing on the screen */
+	li.new {
+		margin-left: 14px;
+	}
+	button.card-in-hand {
+		align-items: center;
+		gap: 10px;
+		min-height: 62px;
+		background: var(--purple, #7340bf);
+		color: #fff;
 		cursor: grab;
 		touch-action: none;
 		-webkit-touch-callout: none;
+		box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3);
 	}
-	li.new.dragging {
-		box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
-		scale: 1.02;
+	.words {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.who {
+		font-size: 0.75rem;
+		opacity: 0.85;
+	}
+	.words .text {
+		font-weight: 700;
+	}
+	.grip {
+		font-size: 1.5rem;
+		flex: none;
+	}
+	li.new.dragging button {
+		cursor: grabbing;
+		box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+		scale: 1.025;
 	}
 	.says {
 		margin: 0;
-		padding: 6px 2px 2px;
-		font-size: 0.85rem;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		padding: 10px 4px 2px;
+		font-size: 0.9rem;
+		line-height: 1.4;
 		flex: none;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		overflow: hidden;
 	}
 	li.how {
 		font-size: 0.85rem;
@@ -363,11 +404,13 @@
 	}
 	.here {
 		flex: none;
-		margin-top: 4px;
-		background: var(--table-text);
-		color: var(--background);
+		margin-top: 8px;
+		background: var(--purple, #7340bf);
+		color: #fff;
 		font-weight: 700;
-		min-height: 44px;
+		font-size: 1rem;
+		min-height: 50px;
+		border-radius: 14px;
 	}
 	button {
 		border: 0;
