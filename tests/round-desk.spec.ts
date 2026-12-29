@@ -1104,7 +1104,6 @@ test('the home screen files flows into folders without losing any', async ({ pag
 	const home = page.getByRole('button', { name: 'Home', exact: true });
 	const lib = page.locator('.prelude');
 	await home.click();
-	await lib.getByRole('button', { name: 'Add a folder, tournament or file' }).click();
 	await lib.getByRole('button', { name: 'New folder' }).click();
 	await lib.getByLabel('Folder name').fill('Spring');
 	await lib.getByLabel('Folder name').press('Enter');
@@ -1247,7 +1246,6 @@ test('a tournament keeps rounds, their RFDs and its own files', async ({ page })
 	await page.locator('.flow textarea').first().fill('seed');
 	await page.getByRole('button', { name: 'Home' }).click();
 	const lib = page.locator('.library');
-	await lib.getByRole('button', { name: 'Add a folder, tournament or file' }).click();
 	await lib.getByRole('button', { name: 'New tournament' }).click();
 	await page.getByLabel('Tournament name').fill('Harvard');
 	await page.getByRole('button', { name: 'Create', exact: true }).click();
