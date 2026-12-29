@@ -825,3 +825,61 @@ test('only one live beta editor holds a card, with an inline update and a quiet-
 	await ctx.close();
 	await ac.close();
 });
+
+test('typing right after your partner in the same card keeps you in it', async ({ browser }) => {
+	test.skip(!process.env.VITE_ENGINE, 'needs the app built with VITE_ENGINE=1');
+	test.setTimeout(60_000);
+	const seat = async (name: string) => {
+		const page = await (await browser.newContext()).newPage();
+		await page.goto(BASE + '/app');
+		await page.getByRole('button', { name: 'aff', exact: true }).click();
+		await page.locator('.flow textarea').first().click();
+		await page.locator('textarea:focus').fill(`${name} case`);
+		await page.getByRole('button', { name: 'Round Table' }).click();
+		await page.getByLabel('Display name').fill(name);
+		return page;
+	};
+	const [alex, sam] = [await seat('Alex'), await seat('Sam')];
+	await alex.getByRole('button', { name: 'Create round' }).click();
+	const code = await alex.locator('dialog code').nth(0).innerText();
+	const team = await alex.locator('dialog code').nth(1).innerText();
+	await alex.getByRole('button', { name: 'Close', exact: true }).click();
+	await sam.getByLabel('Round code', { exact: true }).fill(code);
+	await sam.getByLabel('Partner code').fill(team);
+	await sam.getByRole('button', { name: 'Join round' }).click();
+	await sam.getByRole('button', { name: 'Close', exact: true }).click();
+	await alex.getByRole('group', { name: 'Whose flow' }).getByRole('button', { name: 'Sam' }).click();
+
+	const own = sam.locator('.flow textarea').first();
+	const theirs = alex.locator('.partner-board textarea').first();
+	await expect(theirs).toHaveValue('Sam case');
+	const takeOver = async (from: typeof own, to: typeof own, first: string, next: string) => {
+		await from.click();
+		await from.press('End');
+		await from.pressSequentially(first);
+		await expect(to).toHaveValue(new RegExp(first + '$'));
+		await from.blur();
+		await to.page().waitForTimeout(700); // saved, but their live preview is still around
+		await to.page().evaluate(() => {
+			(window as any).ev = [];
+			for (const n of ['focusin', 'focusout', 'keydown'])
+				document.addEventListener(n, (e: any) => (window as any).ev.push([n, e.key, e.target.tagName, e.target.value, e.target.readOnly, Math.round(performance.now()), document.querySelector('.draft-hints, [role=status]')?.textContent]), true);
+		});
+		await to.click();
+		await to.press('End');
+		console.log('before', first, await to.evaluate((e: HTMLTextAreaElement) => [e.value, e.readOnly, document.activeElement === e]));
+		setTimeout(async () => console.log('ev', JSON.stringify(await to.page().evaluate(() => (window as any).ev))), 700);
+		await to.page().waitForTimeout(0);
+		// one key at a time, so a box that drops focus cannot be refocused for us
+		for (const key of next) {
+			await to.page().keyboard.press(key);
+			await to.page().waitForTimeout(80);
+			await to.page().waitForTimeout(400); await expect(to).toBeFocused({ timeout: 50 });
+		}
+		await expect(from).toHaveValue(new RegExp(first + next + '$'), { timeout: 3000 });
+		await to.blur();
+		await to.page().waitForTimeout(600);
+	};
+	await takeOver(own, theirs, 'zz', 'ab');
+	await takeOver(theirs, own, 'yy', 'cd');
+});
