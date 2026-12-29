@@ -46,17 +46,6 @@
 	let hover = false;
 	let hoverBottom = false;
 
-	const core = {
-		title: 'Core',
-		spotlight: true,
-		tag: 'new, in beta',
-		detail:
-			"our new engine. it keeps up while they spread, and an 800 argument monster of a flow opened in under a second when we tried it, about twice as quick as the main app. still in beta, so maybe don't debut it in finals.",
-		component: ListScene,
-		props: { rows: ['800 arguments', 'open already', 'keep typing', 'no waiting'] },
-		link: { href: '/beta/app', text: 'Try the Core beta' }
-	};
-
 	const groups = [
 		{
 			title: 'while you flow',
@@ -171,7 +160,14 @@
 	</header>
 
 	<div class="benefits" id="features">
-		<Benefit {...core} />
+		<section class="core">
+			<h2>Core, in beta</h2>
+			<p>
+				our faster engine. in our test, a partner's flow with 1,440 arguments opened in about a tenth
+				of a second, five times quicker than before. still beta, so maybe don't debut it in finals.
+			</p>
+			<a class="button" href="/beta/app" data-sveltekit-reload>Try the Core beta</a>
+		</section>
 		{#each groups as group}
 			<h2 use:reveal>{group.title}</h2>
 			{#each group.features as feature}
@@ -352,6 +348,25 @@
 	main :global(.waiting) {
 		opacity: 0;
 		transform: translateY(30px);
+	}
+	.core {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 1rem;
+		text-align: center;
+		padding: 2rem 1.5rem;
+		border: 1px solid var(--purple-tint);
+		border-radius: 20px;
+	}
+	.core h2 {
+		margin: 0;
+		font-size: 1.6rem;
+	}
+	.core p {
+		max-width: 32rem;
+		line-height: 1.7;
+		color: var(--text-weak);
 	}
 	.seat {
 		display: flex;
