@@ -523,6 +523,15 @@
 				{:else}
 					<button type="button" class="new" on:click={() => create('primary')}>+ New flow</button>
 				{/if}
+				<button type="button" class="direct" on:click={() => startNaming('new', '')}
+					>+ New folder</button
+				>
+				{#if !kind}<button
+						type="button"
+						class="direct"
+						on:click={() => startNaming('new-tournament', '')}>+ New tournament</button
+					>{/if}
+				<button type="button" class="direct" on:click={upload}>Open file</button>
 				<div class="card adder">
 					<button
 						type="button"
@@ -1067,23 +1076,25 @@
 					: 'This folder is empty.'}
 			</p>
 		{/if}
-		<div class="foot">
-			{#if view === 'mine'}
+	</div>
+	<div class="bottom">
+		{#if view === 'mine'}
+			<div class="foot">
 				<button type="button" on:click={() => show('trash')}
 					>Trash{binned ? ` (${binned})` : ''}</button
 				>
 				<button type="button" on:click={tutorial}>Tutorial</button>
-			{/if}
-		</div>
+			</div>
+		{/if}
 		<p class="note">
-			{view === 'trash'
-				? 'Trash keeps things until you delete them for good.'
-				: 'Kept in this browser until you delete them. Clearing site data erases them, so download the ones that matter.'}
-			Flows use {size(used)}{desktop
-				? ', with room for as much as your disk holds'
-				: engine
-				? ''
-				: ' of about 5 MB'}.
+			{#if view === 'trash'}
+				Kept until you delete them for good.
+			{:else}
+				<span>Saved only in this browser</span>
+				<span
+					>{size(used)}{desktop ? ' used' : engine ? ' used' : ' of 5 MB used'}</span
+				>
+			{/if}
 		</p>
 	</div>
 	{#if done}
@@ -1160,7 +1171,7 @@
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
 		align-content: start;
 		gap: 8px;
-		padding: 4px 12px 72px;
+		padding: 4px 12px 12px;
 	}
 	button,
 	input,
@@ -1316,22 +1327,47 @@
 		cursor: pointer;
 		font-size: 16px;
 	}
-	.foot {
-		grid-column: 1 / -1;
+	.bottom {
+		flex: none;
 		display: flex;
-		justify-content: center;
-		gap: 6px;
-		margin-top: 8px;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 4px 12px;
+		border-top: 1px solid var(--background-indent);
 	}
-	.foot:empty {
-		display: none;
+	.foot {
+		display: flex;
+		flex: none;
+		gap: 2px;
 	}
 	.foot button {
 		background: none;
 		color: var(--table-text);
+		padding: 6px 8px;
 	}
 	.note {
-		grid-column: 1 / -1;
+		display: flex;
+		flex-direction: column;
+		margin: 0 0 0 auto;
+		text-align: right;
+		font-size: 0.72em;
+		line-height: 1.35;
+		opacity: 0.7;
+	}
+	.direct {
+		display: none;
+	}
+	@media (min-width: 701px) {
+		.direct {
+			display: block;
+			flex: none;
+			border: 1px solid var(--brand);
+			padding: 7px 14px;
+		}
+		.make .adder {
+			display: none;
+		}
 	}
 	.view.list {
 		grid-template-columns: 1fr;
@@ -1393,7 +1429,7 @@
 		position: absolute;
 		left: 12px;
 		right: 12px;
-		bottom: 12px;
+		bottom: 60px;
 		display: flex;
 		align-items: center;
 		gap: 8px;
@@ -1496,7 +1532,7 @@
 		}
 		.toast {
 			position: fixed;
-			bottom: calc(12px + env(safe-area-inset-bottom));
+			bottom: calc(60px + env(safe-area-inset-bottom));
 		}
 	}
 	/* a sideways phone has no room to pin the header, so the whole panel scrolls there */
@@ -1849,13 +1885,9 @@
 			animation: none !important;
 		}
 	}
-	.empty,
-	.note {
+	.empty {
 		grid-column: 1 / -1;
 		color: var(--text-weak);
 		margin: 4px 0;
-	}
-	.note {
-		font-size: 0.8rem;
 	}
 </style>
