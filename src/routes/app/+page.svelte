@@ -621,6 +621,17 @@
 		return () => phoneQuery?.removeEventListener('change', watch);
 	});
 	$: locked = lockedIn && !phone && (!atHome || !!$viewing);
+	// Beta on a phone: an arrow tucks the toolbar away. The table and tabs always stay.
+	let barHidden = false;
+	onMount(() => {
+		barHidden = localStorage.getItem('rt-toolbar-hidden') === '1';
+	});
+	function toggleBar() {
+		barHidden = !barHidden;
+		localStorage.setItem('rt-toolbar-hidden', barHidden ? '1' : '');
+	}
+	$: canFold = engine && phone && (!atHome || !!$viewing);
+	$: barFolded = canFold && barHidden;
 
 	function fixScroll(event: Event) {
 		const el = event.currentTarget as HTMLDivElement;
@@ -692,7 +703,7 @@
 		</div>
 	{/if}
 	<div class="grid" class:showPrelude={atHome}>
-		<div class="sidebar">
+		<div class="sidebar" class:canFold class:barFolded>
 			<div class="header">
 				<ButtonBar
 					resize
@@ -739,8 +750,18 @@
 				<button class="round-desk" type="button" on:click={openDesk} aria-label="Round Table"
 					><img src="{base}/favicon.png?v=3" alt="" width="34" height="34" /></button
 				>
-				<VibePicker />
+				{#if !barFolded}<VibePicker />{/if}
 			</div>
+			{#if canFold}
+				<button
+					type="button"
+					class="bar-toggle"
+					aria-label={barHidden ? 'Show toolbar' : 'Hide toolbar'}
+					aria-expanded={!barHidden}
+					on:mousedown|preventDefault
+					on:click={toggleBar}><Icon name={barHidden ? 'arrowDown' : 'arrowUp'} /></button
+				>
+			{/if}
 			<button class="home" type="button" aria-label="Home" class:current={atHome} on:click={goHome}
 				><Icon name="home" /><span>Home</span></button
 			>
@@ -1172,6 +1193,46 @@
 		}
 		.tabs {
 			grid-column: 2 / -1;
+		}
+		.bar-toggle {
+			position: relative;
+			z-index: 1;
+			grid-column: 4;
+			grid-row: 2;
+			justify-self: end;
+			display: grid;
+			place-items: center;
+			width: 34px;
+			height: 34px;
+			padding: 0;
+			border: 0;
+			border-radius: var(--border-radius);
+			background: none;
+			color: var(--text-weak);
+			cursor: pointer;
+		}
+		.bar-toggle :global(svg) {
+			margin: 0;
+		}
+		/* the arrow sits at the end of the tab row */
+		.canFold .tabs {
+			padding-right: 36px;
+		}
+		:global(.grid .sidebar.barFolded > .header),
+		:global(.grid .sidebar.barFolded > .timer:not(:has(.timer)):not(:has(.mini button))) {
+			display: none;
+		}
+		/* the board takes over the row the toolbar left (overhaul.css allows 252px for it) */
+		:global(.grid:has(> .sidebar.barFolded) > .flow) {
+			--view-height: calc(100dvh - 196px - env(safe-area-inset-bottom));
+		}
+		:global(.grid .sidebar.barFolded > .tools) {
+			grid-column: 3;
+			grid-row: 2;
+		}
+		:global(.grid .sidebar.barFolded > .tabs) {
+			grid-column: 2;
+			padding-right: 0;
 		}
 		/* whole selectors are global: the style compiler mangles :has() otherwise */
 		/* tighter buttons, so the menu, clock and theme all fit on one line */
