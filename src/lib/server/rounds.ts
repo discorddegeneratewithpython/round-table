@@ -59,6 +59,9 @@ export type View = State | { unchanged: true; at?: Peer[] };
 export type Creator = { ip?: string; device?: string };
 
 export interface RoomStub {
+	rememberInvite(index: string, code: string, expires: number): Promise<void>;
+	findInvite(index: string): Promise<string | undefined>;
+	inviteUntil(token: string, teamCode: string): Promise<number | undefined>;
 	reserve(code: string, expires: number, who?: Creator): Promise<'ok' | 'full' | 'slow'>;
 	create(expires: number, teamCode: string, token: string, name: string): Promise<Joined>;
 	join(token: string, name: string, teamCode: string): Promise<Joined | Failure>;
