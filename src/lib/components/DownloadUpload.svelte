@@ -23,11 +23,10 @@
 </script>
 
 <div class="top">
-	{#if engine}<CloudBackup />{/if}
 	<section class="download">
 		<Button
 			icon="download"
-			text="download as JSON"
+			text={engine ? 'Download a flow to reopen' : 'download as JSON'}
 			tooltip="saves JSON file on your computer"
 			tooltipLayout="top"
 			on:click={() => {
@@ -40,12 +39,16 @@
 			palette="accent"
 		/>
 		<ul>
-			<li>Can reopen file in this editor</li>
-			<li>More data is saved (last focused cell etc.)</li>
+			{#if engine}
+				<li>Opens back here exactly as you left it (JSON file)</li>
+			{:else}
+				<li>Can reopen file in this editor</li>
+				<li>More data is saved (last focused cell etc.)</li>
+			{/if}
 		</ul>
 		<Button
 			icon="download"
-			text="download as XLSX"
+			text={engine ? 'Export to spreadsheet' : 'download as XLSX'}
 			tooltip="saves XLSX file on your computer"
 			tooltipLayout="top"
 			on:click={() => {
@@ -58,20 +61,21 @@
 			palette="accent-secondary"
 		/>
 		<ul>
-			<li>Anyone can view it</li>
+			<li>{engine ? 'Anyone can view it (XLSX file)' : 'Anyone can view it'}</li>
 		</ul>
 	</section>
 	<section class="upload">
 		<Button
 			icon="upload"
-			text="choose file from computer"
+			text={engine ? 'Open a downloaded flow' : 'choose file from computer'}
 			tooltip="upload a JSON file from your computer"
 			tooltipLayout="top"
 			on:click={openUploadDialog}
 			palette="accent"
 		/>
-		<p>Or drag and drop a JSON file anywhere in this window</p>
+		<p>{engine ? 'Or drag the file anywhere in this window' : 'Or drag and drop a JSON file anywhere in this window'}</p>
 	</section>
+	{#if engine}<div class="cloud"><CloudBackup /></div>{/if}
 	<section class="backup">
 		<strong>Backup</strong>
 		{#if folders}
@@ -144,6 +148,12 @@
 	}
 	.upload {
 		background: var(--background-secondary);
+	}
+	.cloud {
+		grid-column: 1 / -1;
+	}
+	.cloud :global(.cloud) {
+		padding-top: var(--padding-big);
 	}
 	.backup {
 		grid-column: 1 / -1;

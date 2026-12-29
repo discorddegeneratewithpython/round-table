@@ -531,7 +531,7 @@
 						on:click={(e) => {
 							under(e);
 							menu = menu === 'add' ? '' : 'add';
-						}}>Add…</button
+						}}>{engine ? 'Add folder or file' : 'Add…'}</button
 					>
 					{#if menu === 'add'}
 						<div class="menu" use:float>

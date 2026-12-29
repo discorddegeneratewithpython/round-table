@@ -6,9 +6,6 @@
 	export let detail: string;
 	export let component: ConstructorOfATypedSvelteComponent;
 	export let props: Record<string, unknown> = {};
-	export let tag = '';
-	export let spotlight = false;
-	export let link: { href: string; text: string } | null = null;
 	let timeline: anime.AnimeTimelineInstance;
 
 	let element: HTMLElement;
@@ -36,17 +33,15 @@
 	});
 </script>
 
-<div class="row" bind:this={element} class:show class:spotlight>
+<div class="row" bind:this={element} class:show>
 	<div class="visual">
 		<div class="stage">
 			<svelte:component this={component} bind:timeline {...props} />
 		</div>
 	</div>
 	<div class="text">
-		{#if tag}<span class="tag">{tag}</span>{/if}
 		<h3>{title}</h3>
 		<p>{detail}</p>
-		{#if link}<a href={link.href} data-sveltekit-reload>{link.text}</a>{/if}
 	</div>
 </div>
 
@@ -119,38 +114,6 @@
 		font-size: 1.05rem;
 		line-height: 1.7;
 		color: var(--text-weak);
-	}
-	.tag {
-		font-size: 0.8rem;
-		font-weight: var(--font-weight-bold);
-		padding: 0.25rem 0.75rem;
-		border-radius: 999px;
-		background: hsl(0 0% 100% / 0.16);
-	}
-	a {
-		margin-top: 0.5rem;
-		padding: 0.75rem 1.4rem;
-		border-radius: 999px;
-		background: white;
-		color: hsl(266, 55%, 32%);
-		font-weight: var(--font-weight-bold);
-		text-decoration: none;
-	}
-	/* Core gets the purple */
-	.row.spotlight {
-		color: white;
-		border: 0;
-		background: linear-gradient(135deg, hsl(266, 52%, 46%), hsl(266, 58%, 26%));
-		box-shadow: 0 24px 60px hsl(266 50% 30% / 0.3);
-	}
-	.spotlight h3 {
-		font-size: clamp(2.5rem, 7vw, 3.5rem);
-	}
-	.spotlight p {
-		color: hsl(266, 60%, 93%);
-	}
-	.spotlight .visual {
-		background: hsl(0 0% 100% / 0.1);
 	}
 	@media (max-width: 760px) {
 		.row,
