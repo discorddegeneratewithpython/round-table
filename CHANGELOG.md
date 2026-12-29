@@ -2,6 +2,19 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## Revolution, at roundtabledebate.com/revolution
+
+The first steps toward an all in one app. It is its own copy of the beta with its own saves, so it can't disturb your flows elsewhere.
+
+- A Speech tab that reads like your Verbatim file: your answers in flow order, cards under each, highlights and underlines kept. Text size is yours to set.
+- R2R (ready to read): on shows only the words you say, off shows the whole card.
+- Send cards to your partner: tick them in the Speech builder and send. They add or dismiss, and you see which. Partner code only, and a card is deleted from the server once they've picked. Both of you need to be on /revolution.
+- Set your own words per minute and the read time follows it.
+
+## Phone tab row
+
+- Flow names sit level with the Home button instead of a few pixels above it. Beta and main site too.
+
 ## 1.7: Ridiculously Fast
 
 - Saved flows are quicker to get around: a back arrow next to the folder name, swiping back or Esc walks out one level, a Flow button on each round opens it in one tap, and going back keeps your place. Main site too.
