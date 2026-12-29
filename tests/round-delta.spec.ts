@@ -469,9 +469,18 @@ test('partners see each other type live, and fall back when the line is blocked'
 	await watch(kim, 'Alex');
 	const kims = kim.locator('.partner-board textarea');
 	await expect(kims.nth(1)).toHaveValue('new reply');
+	const noResize = await kims.first().evaluateHandle((card) => {
+		const result = { changes: 0, dispose: () => observer.disconnect() };
+		const observer = new MutationObserver((records) => (result.changes += records.length));
+		observer.observe(card, { attributes: true, attributeFilter: ['style'] });
+		return result;
+	});
 	await alex.keyboard.type(' for both');
 	await expect(kims.nth(1)).toHaveValue('new reply for both', { timeout: 1500 });
 	await expect(theirs.nth(1)).toHaveValue('new reply for both', { timeout: 1500 });
+	await expect(kims.nth(1)).toBeVisible();
+	await expect.poll(() => kims.nth(1).evaluate((a) => a.clientHeight >= a.scrollHeight - 1)).toBe(true);
+	expect(await noResize.evaluate((o) => { o.dispose(); return o.changes; })).toBe(0);
 
 	// both type in one card
 	// cards wrap, where Home and End only mean the line, so place both cursors by hand
