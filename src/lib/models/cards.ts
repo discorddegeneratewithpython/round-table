@@ -28,6 +28,21 @@ let code = '';
 let token = '';
 let timer: ReturnType<typeof setTimeout> | undefined;
 
+const gone = new Set<string>();
+let line: WebSocket | undefined;
+
+/** Told to look as soon as something changes; the timer below covers a dropped line. */
+function listen() {
+	const at = token;
+	if (!at || (line && line.readyState <= WebSocket.OPEN)) return;
+	const ws = new WebSocket(
+		`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${base}/api/cards?code=${code}`
+	);
+	line = ws;
+	ws.onopen = () => ws.send(at);
+	ws.onmessage = () => void poll();
+}
+
 async function ask(data: object) {
 	const at = token;
 	const res = await fetch(`${base}/api/cards`, {
@@ -38,15 +53,20 @@ async function ask(data: object) {
 	});
 	const value = await res.json();
 	if (!res.ok) throw new Error(value.error || "That didn't send. Try again.");
-	if (at === token)
-		cardBox.set({ on: true, here: value.here, inbox: value.inbox, sent: value.sent });
+	if (at !== token) return;
+	// a reply already on its way can't bring back a card I've just dealt with
+	const inbox = (value.inbox as Incoming[]).filter((c) => !gone.has(c.cid));
+	cardBox.set({ on: true, here: value.here, inbox, sent: value.sent });
 }
 
 async function poll() {
 	clearTimeout(timer);
 	const at = token;
 	if (!at) return;
-	if (document.visibilityState === 'visible') await ask({ action: 'poll' }).catch(() => undefined);
+	if (document.visibilityState === 'visible') {
+		await ask({ action: 'poll' }).catch(() => undefined);
+		if (at === token) listen();
+	}
 	if (at === token) {
 		clearTimeout(timer);
 		timer = setTimeout(poll, 4000);
@@ -56,11 +76,19 @@ async function poll() {
 /** An empty token means no round, or no partner code. */
 export function followCards(nextCode: string, nextToken: string) {
 	if (nextToken === token) return;
+	line?.close();
+	line = undefined;
 	code = nextCode;
 	token = nextToken;
 	cardBox.set(empty);
 	void poll();
 }
+
+// a phone coming back to the tab looks at once
+if (typeof document !== 'undefined')
+	document.addEventListener('visibilitychange', () => {
+		if (document.visibilityState === 'visible') void poll();
+	});
 
 export async function sendCards(to: string, name: string, cards: Outgoing[]) {
 	for (let i = 0; i < cards.length; i += 10)
@@ -69,7 +97,8 @@ export async function sendCards(to: string, name: string, cards: Outgoing[]) {
 
 export async function finishCard(cid: string, added: boolean) {
 	cardBox.update((b) => ({ ...b, inbox: b.inbox.filter((c) => c.cid !== cid) }));
-	await ask({ action: 'done', cid, added }).catch(() => undefined);
+	gone.add(cid);
+	await ask({ action: 'done', cid, added }).catch(() => gone.delete(cid));
 }
 
 /** Where a card of mine stands with each partner, newest word wins. */
