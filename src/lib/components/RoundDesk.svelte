@@ -966,6 +966,11 @@
 		const file = event.dataTransfer?.files?.[0];
 		if (file) void readFile(file, 'drop');
 	}
+	/** A damaged .docx fails inside the zip reader, in words nobody can act on. */
+	const plainly = (e: unknown) =>
+		/zip|central directory|corrupt/i.test((e as Error).message)
+			? "That .docx looks damaged, or isn't really a Word file. Save it again from Word or Google Docs."
+			: (e as Error).message;
 	async function readFile(file: File, kind: 'drop' | 'blocks') {
 		if (kind === 'drop') dropError = '';
 		needsReload = false;
@@ -1001,12 +1006,11 @@
 					blockNote = `Read as Verbatim: ${cards.length.toLocaleString()} cards. Ticking one adds its tag, cite and highlighted words.`;
 					return;
 				} catch (e) {
-					blockNote = (e as Error).message;
+					blockNote = plainly(e);
 				}
 			} else if (verbatim)
 				blockNote =
 					'Highlighting and headings can only be read from a .docx, so this file is split at blank lines.';
-			cardInfo = [];
 		}
 		try {
 			const text = await documentText(file, kind === 'blocks' ? BLOCK_LIMITS : undefined);
@@ -1016,6 +1020,8 @@
 				dropText = text;
 				attached = /\.(pdf|docx)$/i.test(file.name) ? file : null;
 			} else {
+				// only once the new file has been read: a bad one must leave the last one whole
+				cardInfo = [];
 				blocks = splitBlocks(text.slice(0, BLOCK_LIMITS.chars));
 				blockName = file.name;
 				selected = new Set();
@@ -1028,8 +1034,11 @@
 			}
 		} catch (e) {
 			needsReload = e instanceof NeedsReload;
-			if (kind === 'drop') dropError = (e as Error).message;
-			else prepError = (e as Error).message;
+			if (kind === 'drop') dropError = plainly(e);
+			else {
+				prepError = plainly(e);
+				blockNote = '';
+			}
 		} finally {
 			if (kind === 'blocks') reading = false;
 		}
