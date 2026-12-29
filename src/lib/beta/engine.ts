@@ -1,11 +1,11 @@
 // The /beta flow screen: a card only redraws when its own argument changes, and
 // arguments far off screen aren't built until you get near them.
 import { writable } from 'svelte/store';
-import { base } from '$app/paths';
+import { early } from './track';
 import type { AnyId, BoxId, Nodes } from '$lib/models/node';
 
 // VITE_ENGINE=1 turns it on without the /beta address, so the main tests can run against it
-export const engine = base === '/beta' || !!import.meta.env.VITE_ENGINE;
+export const engine = early || !!import.meta.env.VITE_ENGINE;
 
 // cards the other side (or yours) never answered
 export const missed = writable<Set<string>>(new Set());

@@ -1,8 +1,8 @@
+// The /beta and /revolution builds each keep saves of their own, the same way.
 // The /beta build shares an address with the main site, so it keeps its own saves:
 // everything it stores goes to its own database, and the main site's copies are only read.
 // No 5 MB ceiling, and each save writes just the entry that changed.
 
-const DB = 'rt-beta-store';
 
 const done = <T>(request: IDBRequest<T>) =>
 	new Promise<T>((resolve, reject) => {
@@ -94,13 +94,21 @@ export function copyFromMain(mine: Storage, main: Storage) {
 	mine.setItem(COPIED, JSON.stringify([...copied]));
 }
 
-export async function betaStorage() {
-	const open = indexedDB.open(DB, 1);
+async function openStore(name: string) {
+	const open = indexedDB.open(name, 1);
 	open.onupgradeneeded = () => open.result.createObjectStore('kv');
 	const db = await done(open);
 	const all = db.transaction('kv').objectStore('kv');
 	const [keys, values] = await Promise.all([done(all.getAllKeys()), done(all.getAll())]);
 	const map = new Map<string, string>(keys.map((k, i) => [String(k), String(values[i])]));
+	return { db, map };
+}
+
+export async function betaStorage(track: 'beta' | 'rev' = 'beta') {
+	const DB = `rt-${track}-store`;
+	const { db, map } = await openStore(DB);
+	// Revolution starts from what is in the beta, then picks up anything only main has.
+	const older = track === 'rev' ? (await openStore('rt-beta-store')).map : null;
 
 	// other beta tabs hear about changes, like the storage event would tell them
 	const tabs = new BroadcastChannel(DB);
@@ -118,13 +126,14 @@ export async function betaStorage() {
 	};
 
 	const main = window.localStorage;
-	const session = prefixed(window.sessionStorage, 'beta:');
+	const session = prefixed(window.sessionStorage, `${track}:`);
 	Object.defineProperty(window, 'localStorage', { configurable: true, get: () => storage });
 	Object.defineProperty(window, 'sessionStorage', { configurable: true, get: () => session });
+	if (older?.size) copyFromMain(storage, facade(older, () => {}));
 	copyFromMain(storage, main);
 
 	// block files and backups have databases of their own; keep those apart too
 	const openDb = indexedDB.open.bind(indexedDB);
 	indexedDB.open = (name, version) =>
-		openDb(name.startsWith('rt-') && name !== DB ? `beta-${name}` : name, version);
+		openDb(name.startsWith('rt-') && !name.endsWith('-store') ? `${track}-${name}` : name, version);
 }
