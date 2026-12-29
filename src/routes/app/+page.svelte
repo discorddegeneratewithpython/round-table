@@ -1629,6 +1629,11 @@
 			grid-column: 2 / -1;
 			padding-left: 4px;
 		}
+		/* the hide arrow keeps the end of the tab row */
+		:global(.grid .sidebar:not(.barFolded) > .bar-toggle) {
+			grid-column: -2 / -1;
+			justify-self: center;
+		}
 		/* an open clock takes its own row, so the top row has one slot fewer */
 		:global(.grid .sidebar:not(.barFolded):has(> .timer .timer)),
 		:global(.grid .sidebar:not(.barFolded):has(> .timer .mini button)) {
@@ -1645,6 +1650,60 @@
 		:global(.grid .sidebar:not(.barFolded):has(> .timer .timer) > .tools),
 		:global(.grid .sidebar:not(.barFolded):has(> .timer .mini button) > .tools) {
 			grid-column: 4 / -1;
+		}
+	}
+	/* toolbar hidden: one evenly spaced row */
+	@media (max-width: 700px) and (min-height: 521px) {
+		:global(.grid .sidebar.barFolded) {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			column-gap: 0;
+			row-gap: 4px;
+			flex-wrap: wrap;
+		}
+		:global(.grid .sidebar.barFolded > .home) {
+			order: 1;
+			flex: none;
+		}
+		:global(.grid .sidebar.barFolded > .tabs) {
+			order: 2;
+			flex: 1 1 0;
+			min-width: 0;
+			padding: 0;
+		}
+		:global(.grid .sidebar.barFolded > .tabs .tabScroll) {
+			min-width: 100%;
+			justify-content: space-evenly;
+			gap: 0;
+		}
+		:global(.grid .sidebar.barFolded > .tabs .addTab .switch) {
+			display: none;
+		}
+		:global(.grid .sidebar.barFolded > .tabs .addTab),
+		:global(.grid .sidebar.barFolded > .tabs .addTab .buttons) {
+			display: contents !important;
+		}
+		:global(.grid .sidebar.barFolded > .tools) {
+			order: 3;
+			flex: none;
+			margin: 0;
+		}
+		:global(.grid .sidebar.barFolded > .tools .round-desk) {
+			width: 30px;
+			min-width: 30px;
+			margin: 0;
+			padding: 0;
+		}
+		:global(.grid .sidebar.barFolded > .bar-toggle) {
+			order: 4;
+			flex: none;
+			margin-left: 0;
+		}
+		:global(.grid .sidebar.barFolded > .timer:has(.timer)),
+		:global(.grid .sidebar.barFolded > .timer:has(.mini button)) {
+			order: 5;
+			flex: 1 0 100%;
 		}
 	}
 </style>
