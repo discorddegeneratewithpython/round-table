@@ -150,6 +150,11 @@
 	$: locked = !!cardView?.until;
 	$: remoteText = cardView?.preview
 		? mergeText(content ?? '', cardView.preview.was, cardView.preview.text) : content;
+	// the saved copy caught up, so their preview is done and my typing is just mine
+	function settle(view: CardView | undefined, caughtUp: boolean) {
+		if (view?.preview && !view.until && caughtUp) cardView = { ...view, preview: undefined };
+	}
+	$: settle(cardView, content === cardView?.preview?.text);
 	function tryCard(show = true) {
 		if (!engine || !$inTeam || !box || box.isExtension) return true;
 		const state = requestCard(id);

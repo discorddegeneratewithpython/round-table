@@ -52,6 +52,13 @@
 	$: shown = cardView?.preview
 		? cardView.from === to ? cardView.preview.text : mergeText(draft, cardView.preview.was, cardView.preview.text)
 		: draft;
+	// Once their last words have arrived in the saved copy, the preview is done. Kept
+	// around, the first key I typed here looked like a save still on its way: the box
+	// went read-only under me and lost focus.
+	function settle(view: CardView | undefined, caughtUp: boolean) {
+		if (view?.preview && !view.until && caughtUp) cardView = { ...view, preview: undefined };
+	}
+	$: settle(cardView, cardView?.from === to ? draft === cardView?.preview?.text : shown === draft);
 	onMount(() => { if (node.id) return watchCard(node.id, to, (view) => {
 		cardView = view;
 		if (view?.until) lockNotice = '';

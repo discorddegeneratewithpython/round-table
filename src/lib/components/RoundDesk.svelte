@@ -762,6 +762,12 @@
 	async function readFile(file: File, kind: 'drop' | 'blocks') {
 		if (kind === 'drop') dropError = '';
 		needsReload = false;
+		// PDFs lose the layout the builder cuts cards by, so turn them away and keep what's loaded.
+		// The picker still offers PDFs, so picking one explains itself instead of being greyed out.
+		if (kind === 'blocks' && !/\.(docx|txt|md)$/i.test(file.name)) {
+			prepError = `${/\.pdf$/i.test(file.name) ? "PDFs don't" : "That file doesn't"} work here. The Speech builder needs a .docx with Verbatim formatting: save the original from Word or Google Docs as .docx.`;
+			return;
+		}
 		if (kind === 'blocks') {
 			prepError = '';
 			reading = true;
@@ -1286,7 +1292,7 @@
 					><input type="checkbox" bind:checked={verbatim} on:change={setVerbatim} /> Verbatim formatting
 					(.docx): use its cards and highlighting</label
 				><label
-					>Upload a block file (PDF, .docx, .txt or .md)<input
+					>Upload a block file (.docx, .txt or .md)<input
 						type="file"
 						accept=".pdf,.docx,.txt,.md"
 						on:change={(e) => loadFile(e, 'blocks')}
