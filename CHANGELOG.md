@@ -4,6 +4,12 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 ## 1.7 beta: ridiculously fast
 
+- The old Share button (join links for editing inside someone's flow) is gone. Partner flow in Round Table does that job. Main site too.
+- The icons across the top of a phone screen are evenly spaced. Main site too.
+- The beta's saved flows footer shows what you've used out of what your browser allows.
+- Round Table opens like a welcome: your name, one box for any code or invite, or start a new table. It fills the screen on a phone, remembers your name, and opens on Partner flow. This is on the main site too.
+- Losing signal shows a small orange no-wifi mark by the clock. Tap it to see what that means for you. Main site too.
+- The + that adds an answer is centered, and shows when your mouse is on the card.
 - Saved flows: the Trash and Tutorial bar stays at the bottom and only the list scrolls. On a computer, New folder, New tournament and Open file are their own buttons.
 - Typing in a card right after your partner finished in it no longer knocks you out of it.
 - The Speech builder turns PDFs away and says what it needs: a .docx with Verbatim formatting.
