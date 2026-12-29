@@ -2,6 +2,11 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 29, 2026: start numbering by typing (beta)
+
+- Type `1. ` at the start of the first answer under a card to start numbering the group
+- Enter adds the next numbered answer. Use Number the answers on the parent card to switch it off
+
 ## December 29, 2026: see edits on your own cards sooner (beta)
 
 - When a partner types into one of your cards, a live preview appears below it as they type
