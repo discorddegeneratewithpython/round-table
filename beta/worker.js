@@ -7,10 +7,10 @@ export default {
 			url.protocol = 'https:';
 			return Response.redirect(url.toString(), 301);
 		}
-		if (url.pathname === '/beta' || url.pathname === '/beta/')
-			return Response.redirect(new URL('/beta/app', url).toString(), 302);
-		if (!url.pathname.startsWith('/beta/')) return fetch(request);
-		const file = await env.ASSETS.fetch(request);
+		if (url.pathname !== '/beta' && !url.pathname.startsWith('/beta/')) return fetch(request);
+		// the front page lives in the folder, and answers at /beta with or without the slash
+		const front = url.pathname === '/beta';
+		const file = await env.ASSETS.fetch(front ? new Request(new URL('/beta/', url), request) : request);
 		const out = new Response(file.body, file);
 		out.headers.set('x-robots-tag', 'noindex');
 		return out;
