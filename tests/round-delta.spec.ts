@@ -880,6 +880,8 @@ test('typing right after your partner in the same card keeps you in it', async (
 			await to.page().waitForTimeout(400); await expect(to).toBeFocused({ timeout: 50 });
 		}
 		await expect(from).toHaveValue(new RegExp(first + next + '$'), { timeout: 3000 });
+		// and the box goes back to being mine quickly, not stuck on "saving"
+		await expect(to).not.toHaveAttribute('readonly', '', { timeout: 4000 });
 		await to.blur();
 		await to.page().waitForTimeout(600);
 	};

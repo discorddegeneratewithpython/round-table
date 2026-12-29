@@ -513,14 +513,21 @@ test('partners typing in one card do not double it', async ({ browser }) => {
 	const theirs = me.locator('.partner-board textarea').first();
 	const own = sam.locator('.flow textarea').first();
 	await theirs.click();
-	await own.click();
 	await me.keyboard.press('End');
-	await sam.keyboard.press('End');
-	await Promise.all([
-		me.keyboard.type(' jobs go up', { delay: 180 }),
-		sam.keyboard.type(' is strong', { delay: 180 })
-	]);
+	await me.keyboard.type(' jobs go up', { delay: 60 });
+	// one person edits a card at a time: the owner is told, and can't type over it
+	if (process.env.VITE_ENGINE)
+		await expect(sam.locator('.flow').getByText('Alex', { exact: true })).toBeVisible();
 	await me.locator('body').click({ position: { x: 3, y: 3 } });
+	await expect(own).toHaveValue('Econ jobs go up', { timeout: 15000 });
+	// wait for the card to be free again
+	await expect(sam.locator('.flow').getByText('Alex', { exact: true })).toHaveCount(0, { timeout: 10000 });
+	// typed straight away, before the saved copy may have landed: nothing is dropped
+	await own.click();
+	await sam.keyboard.press('End');
+	await sam.keyboard.type(' is strong', { delay: 60 });
+	await expect(own).toBeFocused();
+	await expect(own).toHaveValue('Econ jobs go up is strong', { timeout: 15000 });
 	await sam.locator('body').click({ position: { x: 3, y: 3 } });
 	await me.waitForTimeout(9000);
 	const final = await own.inputValue();
