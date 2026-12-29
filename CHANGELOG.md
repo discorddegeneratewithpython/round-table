@@ -2,6 +2,12 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 29, 2026: skip a column and number answers (beta)
+
+- Use a card's menu to answer it two columns over, skipping a speech
+- Paste a numbered list into an empty answer to make one card per point, or use Number the answers on cards you already wrote
+- Numbers show on your own flow for now, not in the partner view or Excel
+
 ## December 28, 2026: live typing (beta)
 
 - In a round with your partner code, you see your partner's words as they type them
