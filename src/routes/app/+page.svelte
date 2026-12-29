@@ -805,8 +805,21 @@
 			<div class="tabs" class:customScrollbar={settings.data.customScrollbar.value}>
 				<div class="tabScroll">
 					{#if revolution}
-						<button class="speech-open" type="button" on:click={openSpeech}
-							><Icon name="file" /><span>Speech</span></button
+						<button
+							class="speech-open"
+							type="button"
+							on:click={openSpeech}
+							aria-label="Speech"
+							title="Speech"
+							><svg
+								viewBox="0 0 17 20"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.8"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"><path d="M2 1h9l4 4v14H2zM5 9h7M5 13h7" /></svg
+							><span>Speech</span></button
 						>
 					{/if}
 					{#if $viewing}
@@ -943,14 +956,22 @@
 		font-weight: 600;
 		cursor: pointer;
 	}
-	.speech-open :global(svg) {
+	.speech-open svg {
+		width: 0.95rem;
+		height: 1.1rem;
 		margin: 0;
 	}
 	@media (max-width: 700px) {
+		/* in the tab row it is just the icon, a square the size of Home */
 		.speech-open {
-			width: auto;
-			min-height: 34px;
+			justify-content: center;
+			width: 42px;
+			height: 42px;
+			padding: 0;
 			margin: 0;
+		}
+		.speech-open span {
+			display: none;
 		}
 	}
 	.tools {
@@ -1386,6 +1407,26 @@
 		.side-doc {
 			width: 100%;
 			height: 100%;
+		}
+		/* no dead space in the tab row: names share whatever room is left over */
+		:global(.grid .sidebar .tabScroll:has(> .speech-open)) {
+			min-width: 100%;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > ul) {
+			flex: 100 0 auto;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > ul > li),
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .their-tab),
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab),
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab .buttons) {
+			flex: 1 0 auto;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > ul > li button) {
+			text-align: center;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab),
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab .buttons) {
+			justify-content: space-evenly;
 		}
 	}
 	.title.picking {
