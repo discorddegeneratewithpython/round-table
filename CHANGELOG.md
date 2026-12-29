@@ -5,6 +5,11 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 ## 1.7 beta: ridiculously fast
 
 - Large partner flows open without building every card up front. The rest appear as you scroll or tab to them; edits and notes still save the same way.
+- Jumping to the end of a long flow, or switching to it, is much quicker.
+- On a phone, a small arrow hides or shows the top toolbar. The table and your flow tabs stay.
+- The file menu says what it does in plain words.
+- The Drops and Story buttons are gone for now. The red mark on dropped arguments is a setting, off unless you turn it on.
+- The front page's Core section is one plain box with one tested number.
 
 ## December 29, 2026: two ways to share a round (beta)
 
