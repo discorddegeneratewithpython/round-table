@@ -16,7 +16,7 @@ The first steps toward an all in one app. It is its own copy of the beta with it
 - When you send cards, you choose where they go: your partner's speech headings show up as a list and you drag each card into place. They just accept or say no thanks. Partners in the round can see each other's speech headings for this, opponents can't.
 - The flow's name sits level with the trash can.
 - Sent cards show up right away instead of a few seconds later.
-- On phones the Speech button is a small icon, and the tabs stretch to fill the row.
+- On phones the Speech button is a small icon, and only your flow names scroll. + aff and + neg stay put.
 - Its own opening animation, features list and line: flow the revolution. The main site's front page points to it.
 
 ## Phone tab row
