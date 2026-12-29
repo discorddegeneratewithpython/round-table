@@ -10,7 +10,7 @@ import { base, build, files, prerendered, version } from '$service-worker';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 // /beta shares the address with the main site: each only ever clears its own
-const FAMILY = base ? 'rt-beta-app-' : 'round-table-';
+const FAMILY = base === '/revolution' ? 'rt-rev-app-' : base ? 'rt-beta-app-' : 'round-table-';
 const CACHE = FAMILY + version;
 const ASSETS = [
 	...build,
