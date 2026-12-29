@@ -2,6 +2,10 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## 1.7 beta: ridiculously fast
+
+- Large partner flows open without building every card up front. The rest appear as you scroll or tab to them; edits and notes still save the same way.
+
 ## December 29, 2026: two ways to share a round (beta)
 
 - Show a QR or copy a ready-to-send text invite. Use Round code for opponents and Partner code for teammates.
