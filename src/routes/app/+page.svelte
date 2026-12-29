@@ -51,6 +51,10 @@
 	import { settings } from '$lib/models/settings';
 	import SideDoc from '$lib/components/SideDoc.svelte';
 	import type RoundDesk from '$lib/components/RoundDesk.svelte';
+	import type SpeechView from '$lib/components/SpeechView.svelte';
+	import { revolution } from '$lib/beta/track';
+	import CardInbox from '$lib/components/CardInbox.svelte';
+	import { finishCard } from '$lib/models/cards';
 	import VibePicker from '$lib/components/VibePicker.svelte';
 	import { history } from '$lib/models/history';
 	import { focusId, lastFocusIds, selectedFlowId } from '$lib/models/focus';
@@ -78,6 +82,18 @@
 	} from '$lib/models/partnerView';
 
 	let roundDesk: RoundDesk;
+	// The Speech tab. Its speech is the builder's, so the panel's code has to be in first.
+	let speaking = false;
+	let SpeechPage: typeof SpeechView;
+	async function openSpeech() {
+		if (!roundDesk && !(await loadDesk()))
+			return window.alert("Couldn't load your speech. Reload the page and try again.");
+		SpeechPage ??= (await import('$lib/components/SpeechView.svelte')).default;
+		// nothing on the flow keeps the keyboard while the speech is up
+		(document.activeElement as HTMLElement | null)?.blur();
+		$focusId = null;
+		speaking = true;
+	}
 	// The round desk is half of the app's own code. The board paints first and it follows right behind.
 	let Desk: typeof RoundDesk;
 	const loadDesk = () =>
@@ -786,6 +802,11 @@
 			<PartnerSwitch />
 			<div class="tabs" class:customScrollbar={settings.data.customScrollbar.value}>
 				<div class="tabScroll">
+					{#if revolution}
+						<button class="speech-open" type="button" on:click={openSpeech}
+							><Icon name="file" /><span>Speech</span></button
+						>
+					{/if}
 					{#if $viewing}
 						{#each theirs ?? [] as board, i}
 							<button
@@ -879,9 +900,52 @@
 </main>
 {#if switching}<QuickSwitch close={() => (switching = false)} />{/if}
 
+{#if speaking && SpeechPage}
+	<svelte:component
+		this={SpeechPage}
+		on:close={() => (speaking = false)}
+		on:build={() => roundDesk.showBuilder()}
+		on:move={(e) => roundDesk.speechMove(e.detail.key, e.detail.step)}
+		on:remove={(e) => roundDesk.speechRemove(e.detail)}
+		on:send={(e) => roundDesk.speechSend(e.detail.to, e.detail.keys)}
+	/>
+{/if}
+{#if revolution}<CardInbox
+		on:add={(e) => roundDesk.speechReceive(e.detail)}
+		on:dismiss={(e) => finishCard(e.detail.cid, false)}
+	/>{/if}
+
 {#if Desk}<svelte:component this={Desk} bind:this={roundDesk} />{/if}
 
 <style>
+	.speech-open {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		width: 100%;
+		min-height: 30px;
+		margin: 0 0 6px;
+		padding: 4px 10px;
+		border: 0;
+		border-radius: var(--border-radius);
+		background: var(--background-active);
+		color: var(--text);
+		font: inherit;
+		font-size: 0.85rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.speech-open :global(svg) {
+		margin: 0;
+	}
+	@media (max-width: 700px) {
+		.speech-open {
+			width: auto;
+			min-height: 34px;
+			margin: 0;
+		}
+	}
 	.tools {
 		display: flex;
 		align-items: center;
@@ -1185,6 +1249,15 @@
 			display: flex;
 			gap: 6px;
 			height: auto !important;
+		}
+		/* with Speech in the row, stop the tabs short of the fold arrow instead of sliding under it */
+		.canFold .tabs:has(.speech-open) {
+			padding-right: 0;
+			margin-right: 36px;
+		}
+		/* the room under a name is for the upright list; in a row it lifts the name above Home */
+		.tabScroll :global(.top) {
+			padding-bottom: 0;
 		}
 		.tabScroll :global(.addTab),
 		.tabScroll :global(.buttons) {
