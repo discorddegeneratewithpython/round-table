@@ -87,7 +87,8 @@ export class CardBox extends DurableObject {
 				entries[`card:${to}:${cid}`] = { ...clean, cid, from: me, name, at: now + n };
 				entries[`sent:${me}:${cid}`] = { cid, to, key: clean.key, state: 'sent', at: now };
 			}
-			for (const [key, value] of Object.entries(entries)) await store.put(key, value);
+			await store.put(entries);
+			this.poke(to);
 		} else if (data.action === 'done') {
 			const key = `card:${me}:${data.cid}`;
 			const card = await store.get(key);
@@ -96,6 +97,7 @@ export class CardBox extends DurableObject {
 				const sent = await store.get(receipt);
 				if (sent) await store.put(receipt, { ...sent, state: data.added ? 'added' : 'dismissed' });
 				await store.delete(key);
+				this.poke(card.from);
 			}
 		} else if (data.action !== 'poll') return { status: 400, error: 'Unknown action.' };
 
@@ -109,6 +111,39 @@ export class CardBox extends DurableObject {
 			.filter(([key, at]) => key !== `seen:${me}` && now - at < HERE)
 			.map(([key]) => key.slice(5));
 		return { me, inbox, sent, here };
+	}
+
+	// A line that only ever says "look now", so a card shows up as it's sent instead
+	// of at the next poll. Cards themselves still travel by the checked POST above.
+	async fetch(request) {
+		const url = new URL(request.url);
+		const [client, server] = Object.values(new WebSocketPair());
+		this.ctx.acceptWebSocket(server);
+		server.serializeAttachment({ code: url.searchParams.get('code'), origin: url.origin });
+		return new Response(null, { status: 101, webSocket: client });
+	}
+
+	async webSocketMessage(ws, message) {
+		const held = ws.deserializeAttachment();
+		if (held.id || typeof message !== 'string' || message.length > 200) return;
+		const id = await this.who(held.code, message, held.origin);
+		if (id) ws.serializeAttachment({ ...held, id });
+		else ws.close(1008, 'A partner code is required.');
+	}
+
+	webSocketClose(ws) {
+		try {
+			ws.close(1000);
+		} catch {}
+	}
+
+	poke(id) {
+		for (const ws of this.ctx.getWebSockets()) {
+			if (ws.deserializeAttachment()?.id !== id) continue;
+			try {
+				ws.send('look');
+			} catch {}
+		}
 	}
 
 	async alarm() {

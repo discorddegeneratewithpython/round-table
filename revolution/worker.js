@@ -6,6 +6,11 @@ export { CardBox } from './cards.js';
 async function cards(request, env, url) {
 	const no = (status, error) => Response.json({ error }, { status });
 	const origin = request.headers.get('origin');
+	if (request.headers.get('upgrade') === 'websocket') {
+		const code = url.searchParams.get('code') ?? '';
+		if (origin !== url.origin || !/^[0-9A-F]{20}$/.test(code)) return no(401, 'Join a round first.');
+		return env.CARDS.get(env.CARDS.idFromName(code)).fetch(request);
+	}
 	if (request.method !== 'POST' || origin !== url.origin) return no(401, 'Send this from the app.');
 	const body = await request.text();
 	if (body.length > 700_000) return no(413, 'That is too much to send at once.');
