@@ -4,6 +4,8 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 ## 1.7 beta: ridiculously fast
 
+- Typing in a card right after your partner finished in it no longer knocks you out of it.
+- The Speech builder turns PDFs away and says what it needs: a .docx with Verbatim formatting.
 - Large partner flows open without building every card up front. The rest appear as you scroll or tab to them; edits and notes still save the same way.
 - Jumping to the end of a long flow, or switching to it, is much quicker.
 - On a phone, a small arrow hides or shows the top toolbar. The table and your flow tabs stay.
