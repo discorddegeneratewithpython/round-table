@@ -287,7 +287,10 @@
 			draft = '';
 			received = [...received, { cid, name, text, under, ready, doc, after, afterLabel, batch, n }];
 		}
-		void finishCard(card.cid, true);
+		// saved here first: telling the server deletes its copy, and a reload in between lost the card
+		void tick()
+			.then(keepSpeech)
+			.then(() => finishCard(card.cid, true));
 	}
 	$: tickedKeys = [...selected].filter((i) => blocks[i] !== undefined).map((i) => `b:${blockName}:${i}`);
 	/** The Speech tab reorders and removes through here, so there is one speech. */
@@ -390,7 +393,7 @@
 	function keepSpeech() {
 		clearTimeout(saveTimer);
 		if (restored)
-			void keep('speech', {
+			return keep('speech', {
 				selected: [...selected],
 				speech,
 				removed: [...removed],
