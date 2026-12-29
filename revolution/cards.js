@@ -78,12 +78,13 @@ export class CardBox extends DurableObject {
 			if (waiting.size + cards.length > MAX_WAITING)
 				return { status: 409, error: 'Too many cards are waiting for your partner.' };
 			const entries = {};
-			for (const card of cards) {
+			// one millisecond apart, so they arrive in the order they were ticked
+			for (const [n, card] of cards.entries()) {
 				const clean = tidy(card);
 				if (!clean) return { status: 400, error: 'That card is too long to send.' };
 				const cid = crypto.randomUUID();
 				const name = String(data.name ?? '').slice(0, 40) || 'Your partner';
-				entries[`card:${to}:${cid}`] = { ...clean, cid, from: me, name, at: now };
+				entries[`card:${to}:${cid}`] = { ...clean, cid, from: me, name, at: now + n };
 				entries[`sent:${me}:${cid}`] = { cid, to, key: clean.key, state: 'sent', at: now };
 			}
 			for (const [key, value] of Object.entries(entries)) await store.put(key, value);
