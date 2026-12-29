@@ -77,7 +77,7 @@
 	import RoundInvite from './RoundInvite.svelte';
 	let dialog: HTMLDialogElement;
 	let joining: '' | 'create' | 'join' = '';
-	let tab: 'room' | 'partner' | 'prep' | 'analytics' | 'seat' = 'room';
+	let tab: 'room' | 'partner' | 'prep' | 'analytics' | 'seat' = 'partner';
 	let code = '',
 		token = '',
 		team = '',
@@ -450,12 +450,12 @@
 		const round = fields.get('round') ?? '';
 		const partner = fields.get('partner') ?? '';
 		const valid = (s: string) => /^[0-9A-F]{20}$/.test(s);
-		if (valid(partner) && !round) { joinTeam = partner; gotInvite = 'partner'; }
-		else if (valid(round) && !partner) { joinCode = round; gotInvite = 'round'; }
+		if (valid(partner) && !round) { joinTeam = entry = partner; gotInvite = 'partner'; }
+		else if (valid(round) && !partner) { joinCode = entry = round; gotInvite = 'round'; }
 		else return;
 		// Invite secrets stay in the fragment and out of request URLs and referrers.
 		history.replaceState(history.state, '', location.pathname + location.search);
-		tab = 'room';
+		tab = gotInvite === 'partner' ? 'partner' : 'room';
 		open();
 	}
 	async function registerInvite() {
@@ -468,18 +468,46 @@
 			if (token === seat) inviteError = true;
 		}
 	}
+	let entry = '';
+	// Partner and round codes look alike, so ask for a partner seat first, then a round.
+	// Two codes pasted together still work, for rounds started without a partner invite.
+	async function joinByCode() {
+		const link = entry.match(/#(partner|round)=([0-9a-f]{20})/i);
+		const given = link ? link[2].toUpperCase() : entry.replace(/[\s-]/g, '').toUpperCase();
+		if (link)
+			return api('join', {
+				name,
+				code: link[1].toLowerCase() === 'round' ? given : '',
+				teamCode: link[1].toLowerCase() === 'partner' ? given : '',
+				invite: true
+			});
+		if (given.length === 40)
+			return api('join', { name, code: given.slice(0, 20), teamCode: given.slice(20), invite: true });
+		try {
+			return await api('join', { name, code: '', teamCode: given, invite: true });
+		} catch (e) {
+			if ((e as { status?: number }).status !== 410) throw e;
+		}
+		try {
+			return await api('join', { name, code: given, teamCode: '', invite: true });
+		} catch (e) {
+			if ((e as { status?: number }).status !== 410) throw e;
+			throw new Error("That code didn't match a round. Check it, or ask for a fresh one.");
+		}
+	}
 	async function join(create: boolean) {
 		busy = true;
 		roomError = '';
 		roomStatus = '';
 		joining = create ? 'create' : 'join';
 		try {
-			const result = await api(create ? 'create' : 'join', {
+			const result = engine && !create ? await joinByCode() : await api(create ? 'create' : 'join', {
 				name,
 				code: joinCode,
 				...(engine ? { invite: true } : {}),
 				teamCode: joinTeam.replace(/[\s-]/g, '').toUpperCase()
 			});
+			try { localStorage.setItem('rt-name', name.trim()); } catch {}
 			code = result.code ?? '';
 			token = result.token ?? '';
 			team = result.teamCode ?? '';
@@ -666,6 +694,7 @@
 		sent = null;
 		joinCode = '';
 		joinTeam = '';
+		entry = '';
 		preflow = '';
 		preflowDoc = '';
 		activeDoc = '';
@@ -703,6 +732,7 @@
 		void resume().then(() => { if (engine && team && token) void registerInvite(); });
 		if (engine) readInvite();
 		void restore();
+		try { name ||= localStorage.getItem('rt-name') ?? ''; } catch {}
 		window.addEventListener('pagehide', keepSpeech);
 		const timer = setInterval(pace, 500);
 		const dropped = () => {
@@ -993,36 +1023,50 @@
 		<button class="quiet" type="button" on:click={() => dialog.close()}>Close</button>
 	</header>
 	<nav aria-label="Round tools">
-		<button class:active={tab === 'room'} on:click={() => (tab = 'room')}
-			><Chair />Speech drop</button
-		>
 		<button class:active={tab === 'partner'} on:click={() => (tab = 'partner')}
-			><Chair />Partner flow</button
+			>Partner flow</button
 		>
 		<button class:active={tab === 'prep'} on:click={() => (tab = 'prep')}
-			><Chair />Speech builder</button
+			>Speech builder</button
+		>
+		<button class:active={tab === 'room'} on:click={() => (tab = 'room')}
+			>Speech drop</button
 		>
 		{#if analyticsTarget}<button
 				class:active={tab === 'analytics'}
-				on:click={() => (tab = 'analytics')}><Chair />Analytics</button
+				on:click={() => (tab = 'analytics')}>Analytics</button
 			>{/if}
 		{#if seated}<button class:active={tab === 'seat'} on:click={() => (tab = 'seat')}
-				><Chair />13th chair</button
+				>13th chair</button
 			>{/if}
 	</nav>
 	<div class="body" bind:this={roomBody}>
-		{#if tab === 'room'}
-			{#if !code}
-				{#if engine}
-					<p>round code: see dropped speeches. partner code: see the speeches and edit each other's flows.</p>
-					{#if gotInvite}<p class="hint" role="status">{gotInvite === 'partner' ? 'Partner invite' : 'Round invite'}. Enter your name, then join below.</p>{/if}
-				{:else}
+		{#if !code && (tab === 'room' || tab === 'partner')}
+			{#if engine}
+				<form class="seat" on:submit|preventDefault={() => join(false)}>
+					<div class="welcome">
+						<TableMark size={72} />
+						<h3>{gotInvite ? 'your seat is saved.' : 'pull up a chair.'}</h3>
+						<p class="hint" role="status">{gotInvite ? "Tell them who's sitting down." : tab === 'partner' ? 'flow with your partner, live.' : 'share speeches with the whole round.'}</p>
+					</div>
+					<input aria-label="Your display name" bind:value={name} maxlength="30" placeholder="what's your name?" autocomplete="nickname" />
+					<input aria-label="Code" class="codebox" bind:value={entry} maxlength="600" placeholder="got a code? paste it here" autocapitalize="characters" autocomplete="off" spellcheck="false" />
+					<button class="primary" aria-label="Join round" disabled={busy || !name.trim() || !entry.trim()}>Join the table</button>
+					{#if joining}<p class="loading" role="status">
+							<TableMark spin size={28} /> {joining === 'create' ? 'Setting the table…' : 'Pulling up a chair…'}
+						</p>{/if}
+					<div class="or" role="separator"><span>or</span></div>
+					<button type="button" class="create" aria-label="Create round" disabled={busy || !name.trim()} on:click={() => join(true)}
+						>Start a new table</button
+					>
+					{#if !name.trim()}<p class="hint">tell us your name first.</p>{/if}
+				</form>
+			{:else}
 				<p>
 					One table per round. Everyone with the round code can read dropped speeches. Partners who
 					also enter the partner code see and edit each other's flows.
 				</p>
-				{/if}
-				<h3>Take a seat</h3>
+				
 				<label
 					>Your display name <input
 						bind:value={name}
@@ -1033,16 +1077,15 @@
 				{#if !name.trim()}<p class="needs">
 						Type your display name above to create or join a round.
 					</p>{/if}
-				<h3>Set a new table</h3>
 				<button class="primary" disabled={busy || !name.trim()} on:click={() => join(true)}
 					>Create round</button
 				>
 				{#if joining === 'create'}<p class="loading" role="status">
 						<TableMark spin size={28} /> Setting the table. Creating your round…
 					</p>{/if}
-				<h3>Pull up a chair</h3>
+				<h3>or join one</h3>
 				<div class="card join">
-					<p class="hint">{engine ? "Enter one code. Use the round code for speeches or the partner code for team access." : "Join a round someone else made. Enter their codes."}</p>
+					<p class="hint">{engine ? "One code is enough: partner code for your teammate, round code for speeches only." : "Join a round someone else made. Enter their codes."}</p>
 					<label>Round code <input bind:value={joinCode} maxlength="28" /></label><label
 						>Partner code <small>(team only)</small><input
 							bind:value={joinTeam}
@@ -1060,7 +1103,10 @@
 				{#if joining === 'join'}<p class="loading" role="status">
 						<TableMark spin size={28} /> Pulling up a chair. Joining the round…
 					</p>{/if}
-			{:else}
+			{/if}
+			{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
+			{#if roomStatus}<p role="status">{roomStatus}</p>{/if}
+		{:else if tab === 'room'}
 				<h3>Your table</h3>
 				{#if engine}
 					{#if gotInvite}<p class="hint" role="status">You're already in a round. Leave it first to use the new invite.</p>{/if}
@@ -1228,7 +1274,6 @@
 						</div>
 					</div>{/if}
 				<button class="quiet leave" disabled={busy} on:click={leave}>Leave round</button>
-			{/if}
 			{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
 			{#if roomStatus}<p role="status">{roomStatus}</p>{/if}
 		{:else if tab === 'partner'}
@@ -1239,11 +1284,9 @@
 					>
 				</div>
 			{:else}
-				<p class="muted">
-					Notes refresh every couple of seconds while your partner's app is open. To edit, tap View
-					on board. A possible gap means no response was entered in the next column, not that a
-					speech dropped the argument.
-				</p>
+				{#if partners.length}<p class="muted">
+					View on board to read and edit their flow. "Possible gap" only means the next column is empty.
+				</p>{/if}
 				{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
 				{#if engine}<button
 						type="button"
@@ -1255,8 +1298,9 @@
 					>{/if}
 				{#if !partners.length}<div class="empty">
 						<TableMark spin size={44} /><strong>Your partner's chair is empty</strong><span
-							>No partner has joined yet. Send them both codes.</span
+							>No partner has joined yet. Send them your invite.</span
 						>
+						{#if engine}<RoundInvite kind="partner" code={team} ready={partnerReady} bind:active={inviteOpen} />{/if}
 					</div>{/if}
 				{#each partners as partner}
 					<article class="card partner">
@@ -1513,13 +1557,6 @@
 		font-size: 1.2rem;
 		font-weight: 700;
 	}
-	nav button {
-		display: inline-flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 2px;
-	}
 	.loading {
 		display: flex;
 		align-items: center;
@@ -1549,14 +1586,100 @@
 	}
 	nav {
 		display: flex;
-		flex-wrap: wrap;
-		padding: 0 20px 12px;
-		gap: 6px;
-		border-bottom: 1px solid var(--background-active);
+		flex: none;
+		margin: 0 20px 10px;
+		padding: 3px;
+		gap: 3px;
+		border-radius: 12px;
+		background: var(--background-indent);
+	}
+	nav button {
+		flex: 1;
+		white-space: nowrap;
+		background: transparent;
+		border: 0;
+		border-radius: 9px;
+	}
+	nav button.active {
+		background: var(--brand);
+		color: white;
+		font-weight: 600;
 	}
 	.body {
 		padding: 4px 20px 20px;
 		line-height: 1.5;
+	}
+	.seat {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 12px;
+		width: 100%;
+		max-width: 360px;
+		min-height: 100%;
+		margin: 0 auto;
+		padding: 8px 0;
+		box-sizing: border-box;
+	}
+	.welcome {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		margin-bottom: 14px;
+		text-align: center;
+	}
+	.welcome h3 {
+		margin: 8px 0 0;
+		font-size: 2rem;
+		line-height: 1.1;
+	}
+	.seat input,
+	.seat .hint {
+		margin: 0;
+	}
+	.seat .hint {
+		text-align: center;
+	}
+	.seat input:not([type='checkbox']),
+	.seat button {
+		min-height: 54px;
+		border-radius: 14px;
+		text-align: center;
+	}
+	.seat .codebox {
+		text-transform: none;
+	}
+	.or {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin: 6px 0;
+		font-size: 1.15rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--text);
+	}
+	.or::before,
+	.or::after {
+		content: '';
+		flex: 1;
+		height: 2px;
+		border-radius: 2px;
+		background: var(--brand);
+	}
+	button.create {
+		border: 1px solid var(--brand);
+		background: transparent;
+	}
+	/* the wordmark's weight carries through the panel */
+	button,
+	h3,
+	.seat input {
+		font-family: var(--font-family);
+		font-weight: 700;
+		letter-spacing: -0.005em;
 	}
 	.knock {
 		display: flex;
@@ -1821,11 +1944,14 @@
 		dialog {
 			width: 100vw;
 			max-width: 100vw;
-			height: 92dvh;
-			max-height: 92dvh;
-			margin: auto 0 0;
-			border-radius: 12px 12px 0 0;
-			border-bottom: 0;
+			height: 100dvh;
+			max-height: 100dvh;
+			margin: 0;
+			border-radius: 0;
+			border: 0;
+		}
+		header {
+			padding-top: calc(12px + env(safe-area-inset-top));
 		}
 		dialog[open] {
 			display: flex;
@@ -1845,16 +1971,12 @@
 		}
 		nav {
 			order: 3;
-			flex-wrap: nowrap;
-			padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
-			border-top: 1px solid var(--background-active);
-			border-bottom: 0;
+			margin: 6px 10px calc(8px + env(safe-area-inset-bottom));
 		}
 		nav button {
-			flex: 1;
-			min-height: 52px;
+			min-height: 40px;
+			padding: 6px 4px;
 			font-size: 0.86rem;
-			line-height: 1.2;
 		}
 		button {
 			min-height: 46px;

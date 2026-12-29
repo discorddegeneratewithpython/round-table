@@ -8,6 +8,8 @@
 	export let showCount: number = buttons.length;
 
 	export let resize: boolean = false;
+	// Never fold buttons behind "..." (for layouts that size the buttons themselves).
+	export let keepAll: boolean = false;
 	// Positions that start a new group and get a thin divider before them.
 	export let dividers: number[] = [];
 
@@ -51,8 +53,9 @@
 		}
 	}
 
-	$: showButtons = buttons.slice(0, showCount);
-	$: hiddenButtons = buttons.slice(showCount);
+	$: fits = keepAll ? buttons.length : showCount;
+	$: showButtons = buttons.slice(0, fits);
+	$: hiddenButtons = buttons.slice(fits);
 
 	let show = false;
 </script>

@@ -25,7 +25,7 @@
 		})
 	);
 	let delay = 600;
-	let tutorialEnd = 8;
+	let tutorialEnd = 7;
 	onDestroy(() => {
 		tutorialStep.set(0);
 	});
@@ -59,25 +59,20 @@
 					{/if}
 					{#if $tutorialStep > 2}
 						<span in:tutorialSpan>
-							to <span class="secondary">download/upload</span>,
-						</span>
-					{/if}
-					{#if $tutorialStep > 3}
-						<span in:tutorialSpan>
-							and to <span class="secondary">share</span>
+							and to <span class="secondary">download/upload</span>
 						</span>
 					{/if}
 				</p>
 			</div>
 		{/if}
-		{#if $tutorialStep > 4}
+		{#if $tutorialStep > 3}
 			<div class="instruction" in:tutorialBlock>
 				<Icon name="arrowLeft" />
 				<p>
 					<span>
 						click to create a new flow on <span class="primary">aff</span>
 					</span>
-					{#if $tutorialStep > 5}
+					{#if $tutorialStep > 4}
 						<span in:tutorialSpan>
 							or <span class="secondary">neg</span>
 						</span>
@@ -85,7 +80,7 @@
 				</p>
 			</div>
 		{/if}
-		{#if $tutorialStep > 6}
+		{#if $tutorialStep > 5}
 			<div class="tipsWrapper">
 				<div class="tips" in:tutorialBlock>
 					<h1>Tips</h1>

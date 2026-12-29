@@ -191,7 +191,16 @@
 			? `${chars} B`
 			: chars < 1048576
 			? `${Math.round(chars / 1024)} KB`
-			: `${(chars / 1048576).toFixed(1)} MB`;
+			: chars < 1073741824
+			? `${(chars / 1048576).toFixed(1)} MB`
+			: `${Math.round(chars / 1073741824)} GB`;
+	// the beta saves in a database whose limit the browser decides
+	let quota = 0;
+	if (typeof navigator !== 'undefined')
+		navigator.storage
+			?.estimate?.()
+			.then((e) => (quota = e.quota ?? 0))
+			.catch(() => {});
 
 	$: binned = typeof localStorage === 'undefined' ? 0 : trashed($library, all);
 	const trashed = (l: Library, list: { key: string; at: string | null }[]) =>
@@ -1092,7 +1101,13 @@
 			{:else}
 				<span>Saved only in this browser</span>
 				<span
-					>{size(used)}{desktop ? ' used' : engine ? ' used' : ' of 5 MB used'}</span
+					>{size(used)}{desktop
+						? ' used'
+						: !engine
+						? ' of 5 MB used'
+						: quota
+						? ` of ${size(quota)} used`
+						: ' used'}</span
 				>
 			{/if}
 		</p>

@@ -7,7 +7,7 @@
 	export let showTutorial: boolean;
 	export let savedFlowsExist: boolean;
 
-	// Steps 1 to 6 light up a real button: 1 to 4 in the top row, 5 and 6 the new flow pair.
+	// Steps 1 to 5 light up a real button: 1 to 3 in the top row, 4 and 5 the new flow pair.
 	type Step = {
 		icon: 'question' | 'gear' | 'file' | 'people' | 'add' | 'undo';
 		title: string;
@@ -17,7 +17,6 @@
 		{ icon: 'question', title: 'Help', text: "How everything works, and what's new." },
 		{ icon: 'gear', title: 'Settings', text: 'Colors, debate format and text size.' },
 		{ icon: 'file', title: 'Files', text: 'Download your flow, or upload one you saved.' },
-		{ icon: 'people', title: 'Share', text: 'Put this flow on another screen, live.' },
 		{
 			icon: 'add',
 			title: 'New aff flow',

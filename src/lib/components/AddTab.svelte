@@ -52,8 +52,8 @@
 	<div class="buttons">
 		{#each currentStyleTemplates as flow, index}
 			{#if index === 0 || index === 1}
-				<TutorialHighlight step={5 + index}>
-					<!-- 5 is a magic number. It is the starting step when the add tab is shown  -->
+				<TutorialHighlight step={4 + index}>
+					<!-- 4 is a magic number. It is the starting step when the add tab is shown  -->
 					<!-- index % 2 === (switchSpeakers ? 1 : 0) can be used instead of !flow.invert for mandatory flip-flop colors -->
 					<Button
 						text={flow.name}

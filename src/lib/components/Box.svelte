@@ -1265,23 +1265,20 @@
 	.skip-add:focus-visible {
 		opacity: 1;
 	}
-	/* phones only fit two columns and a sliver: keep the + in the part you can see */
+	/* the + always sits in the middle of its slot */
+	.add {
+		text-align: center;
+	}
+	.add > :global(svg) {
+		display: block;
+		margin: 0 auto;
+	}
+	/* a finger on the sliver of the third column still counts */
 	@media (max-width: 700px) {
-		.skip-add {
-			display: flex;
-			align-items: center;
-			justify-content: flex-start;
-			padding-left: 2px;
-		}
-		/* only a sliver shows at 375px, so give a finger a little more than that */
 		.skip-add::after {
 			content: '';
 			position: absolute;
 			inset: -3px 0 -3px -6px;
-		}
-		/* the icon centres itself with auto margins, which would push it off screen */
-		.skip-add > :global(svg) {
-			margin: 0;
 		}
 	}
 
@@ -1302,6 +1299,10 @@
 	.activeMouse .add:hover,
 	.activeMouse .unfoldButton:hover {
 		opacity: 1;
+	}
+	/* with a mouse, pointing at a card shows where its answer goes */
+	.activeMouse .content:hover > .add:not(:hover) {
+		opacity: 0.6;
 	}
 
 	.activeMouse .add:hover,
