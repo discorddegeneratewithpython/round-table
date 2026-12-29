@@ -119,7 +119,7 @@
 		preflowDoc = '';
 	let analyticsText = '',
 		analyticsTarget = '';
-	import { verbatimCards, spokenCard, wordCount } from '$lib/models/verbatim';
+	import { verbatimCards, spokenCard, wordCount, readOf } from '$lib/models/verbatim';
 	import { keep, recall, forget } from '$lib/models/speechStore';
 	import { speechBlocks, r2r, wpm, fullText, spokenDoc, type CardDoc, type Received } from '$lib/models/speechDoc';
 	import { cardBox, followCards, sendCards, finishCard, standing, type Incoming, type Outgoing } from '$lib/models/cards';
@@ -198,7 +198,7 @@
 		...received.map((r) => ({
 			key: `r:${r.cid}`,
 			index: -1,
-			text: r.doc && !r.ready && !$r2r ? fullText(r.doc) : r.text,
+			text: r.doc && !r.ready ? ($r2r ? spokenDoc(r.doc) : fullText(r.doc)) : r.text,
 			section: undefined,
 			under: r.under
 		}))
@@ -233,7 +233,12 @@
 	function outgoing(key: string): Outgoing | null {
 		const at = speech.findIndex((i) => i.key === key);
 		const item = speech[at];
-		if (item && item.kind !== 'card') return null;
+		// an answer or a line of mine goes as the words on screen
+		if (item && item.kind !== 'card') {
+			if (!item.text.trim()) return null;
+			const under = item.kind === 'answer' ? answers.find((a) => a.key === item.key)?.against : '';
+			return { key, text: item.text, under: under ?? '', ready: false };
+		}
 		const index = item?.index ?? (key.startsWith(`b:${blockName}:`) ? Number(key.split(':').pop()) : -1);
 		const got = received.find((r) => `r:${r.cid}` === key);
 		const doc = got ? got.doc : cardInfo[index]?.doc;
@@ -280,6 +285,40 @@
 	export function speechMove(key: string, step: -1 | 1) {
 		const from = speech.findIndex((i) => i.key === key);
 		if (from >= 0) speech = move(speech, from, from + step);
+		draft = '';
+	}
+	export function speechEdit(key: string, text: string) {
+		speech = speech.map((i) => (i.key === key ? { ...i, text } : i));
+		draft = '';
+	}
+	/** Back to the wording from the flow or the card. */
+	export function speechReset(key: string) {
+		speech = speech.map((i) => (i.key === key ? { ...i, text: i.source } : i));
+		draft = '';
+	}
+	export function speechLineAfter(key: string) {
+		const at = speech.findIndex((i) => i.key === key);
+		const line: Item = { key: `l:${crypto.randomUUID()}`, kind: 'line', source: '', text: '' };
+		speech = [...speech.slice(0, at + 1), line, ...speech.slice(at + 1)];
+		return line.key;
+	}
+	/** New highlighting on a card changes what gets read, never the wording. */
+	export function speechMarks(key: string, body: CardDoc['body']) {
+		const read = readOf(body);
+		const got = received.find((r) => `r:${r.cid}` === key);
+		if (got?.doc) {
+			const doc = { ...got.doc, body, read };
+			received = received.map((r) => (r === got ? { ...r, doc, text: fullText(doc) } : r));
+			return;
+		}
+		const index = speech.find((i) => i.key === key)?.index;
+		const info = index === undefined ? undefined : cardInfo[index];
+		if (index === undefined || !info?.doc) return;
+		const doc = { ...info.doc, body, read };
+		cardInfo[index] = { ...info, read: wordCount(read), doc };
+		blocks[index] = spokenDoc(doc);
+		cardInfo = cardInfo;
+		blocks = blocks;
 		draft = '';
 	}
 	export function speechRemove(key: string) {

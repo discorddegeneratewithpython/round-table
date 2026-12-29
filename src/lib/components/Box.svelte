@@ -1,6 +1,8 @@
 <script lang="ts">
 	import DraftHint from './DraftHint.svelte';
-	import { inTeam, mergeText } from '$lib/models/partnerView';
+	import { inTeam, mergeText, myName, partners } from '$lib/models/partnerView';
+	import { cardBox, sendCards, standing } from '$lib/models/cards';
+	import { revolution } from '$lib/beta/track';
 	import { releaseCard, requestCard, watchCard, keepFirstKey, type CardView } from '$lib/models/live';
 	import CardNotice from './CardNotice.svelte';
 	import Text from './Text.svelte';
@@ -772,6 +774,22 @@
 		);
 		prepMenu.close();
 	}
+	// a plain argument off the flow, sent into my partner's speech
+	async function sendBox(to: string) {
+		const boxId = checkIdBox($nodes, id);
+		const text = content?.trim();
+		if (!boxId || !text) return;
+		const above = node.parent && $nodes[node.parent]?.value;
+		const under = above && above.tag === 'box' ? above.content.trim() : '';
+		prepMenu.close();
+		try {
+			await sendCards(to, $myName || 'Your partner', [
+				{ key: `a:${String(boxId)}`, text, under, ready: false }
+			]);
+		} catch (e) {
+			alert((e as Error).message);
+		}
+	}
 	function requestResponses() {
 		const text = content?.trim();
 		prepMenu.close();
@@ -1057,6 +1075,13 @@
 					aria-pressed={box?.numbered}
 					on:click={numberAnswers}>{box?.numbered ? '✓ ' : ''}Number the answers</button
 				>{/if}
+		{/if}
+		{#if revolution && content?.trim()}
+			{#each $partners.filter((p) => p.id && $cardBox.here.includes(p.id)) as p (p.id)}
+				<button type="button" on:click={() => sendBox(p.id ?? '')}>Send to {p.name}</button>
+			{/each}
+			{@const where = standing(`a:${String(id)}`, new Map($partners.map((p) => [p.id ?? '', p.name])), $cardBox.sent)}
+			{#if where}<small role="status">{where}</small>{/if}
 		{/if}
 		<button type="button" on:click={requestResponses}>Generate analytics</button>
 		<button type="button" on:click={() => prepMenu.close()}>Done</button>

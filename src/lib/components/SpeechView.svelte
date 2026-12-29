@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The speech as a document to read from, the way a Verbatim file looks in Word.
-	import { speechBlocks, r2r, wpm, type Block, type Run } from '$lib/models/speechDoc';
-	import { createEventDispatcher } from 'svelte';
+	import { speechBlocks, r2r, wpm, speechClock, words, toggleWord, type Block, type Run } from '$lib/models/speechDoc';
+	import { createEventDispatcher, onMount, tick } from 'svelte';
 	import { cardBox, standing } from '$lib/models/cards';
 	import { partners } from '$lib/models/partnerView';
 
@@ -11,7 +11,89 @@
 		move: { key: string; step: -1 | 1 };
 		remove: string;
 		send: { to: string; keys: string[] };
+		edit: { key: string; text: string };
+		reset: string;
+		line: string;
+		marks: { key: string; body: Run[][] };
 	}>();
+	/** The line just added, so it opens ready to type. */
+	export async function write(key: string) {
+		picked = '';
+		editing = key;
+		typed = '';
+		await tick();
+		document.querySelector<HTMLTextAreaElement>('.speech textarea')?.focus();
+	}
+
+	// one block at a time: its words, or its highlighting
+	let editing = '',
+		marking = '',
+		typed = '';
+	async function startEdit(block: Block) {
+		marking = picked = '';
+		editing = block.key;
+		typed = block.text;
+		await tick();
+		document.querySelector<HTMLTextAreaElement>('.speech textarea')?.focus();
+	}
+	function finishEdit() {
+		const key = editing;
+		if (!key) return;
+		editing = '';
+		const block = $speechBlocks.find((b) => b.key === key);
+		if (!block) return;
+		if (block.kind === 'line' && !typed.trim()) out('remove', key);
+		else if (typed !== block.text) out('edit', { key, text: typed });
+	}
+	function grow(node: HTMLTextAreaElement) {
+		const size = () => {
+			node.style.height = 'auto';
+			node.style.height = `${node.scrollHeight}px`;
+		};
+		void tick().then(size);
+		node.addEventListener('input', size);
+		return { destroy: () => node.removeEventListener('input', size) };
+	}
+	function tapWord(block: Block, p: number, at: number) {
+		if (!block.doc) return;
+		const body = block.doc.body.map((para, i) => (i === p ? toggleWord(para, at) : para));
+		out('marks', { key: block.key, body });
+	}
+
+	// the speech timer
+	let now = Date.now();
+	$: elapsed = Math.floor(($speechClock.held + ($speechClock.since ? now - $speechClock.since : 0)) / 1000);
+	$: clockText = `${Math.floor(elapsed / 60)}:${String(Math.max(0, elapsed % 60)).padStart(2, '0')}`;
+	function startStop() {
+		now = Date.now();
+		speechClock.update(({ since, held }) =>
+			since ? { since: 0, held: held + now - since } : { since: now, held }
+		);
+	}
+
+	onMount(() => {
+		const beat = setInterval(() => (now = Date.now()), 250);
+		// the screen stays on while there is a speech to read
+		let lock: { release(): Promise<void> } | undefined;
+		let gone = false;
+		const wake = async () => {
+			if (document.visibilityState !== 'visible') return;
+			try {
+				const got = await (navigator as any).wakeLock?.request('screen');
+				if (gone) void got?.release();
+				else lock = got;
+			} catch {}
+		};
+		void wake();
+		document.addEventListener('visibilitychange', wake);
+		return () => {
+			gone = true;
+			finishEdit();
+			clearInterval(beat);
+			document.removeEventListener('visibilitychange', wake);
+			void lock?.release();
+		};
+	});
 
 	$: names = new Map($partners.map((p) => [p.id ?? '', p.name]));
 	$: reachable = $partners.filter((p) => p.id && $cardBox.here.includes(p.id));
@@ -60,7 +142,15 @@
 	const classes = (r: Run) => `${r.h ? 'h ' : ''}${r.u ? 'u ' : ''}${r.b ? 'b' : ''}`;
 </script>
 
-<svelte:window on:keydown={(e) => e.key === 'Escape' && out('close')} />
+<svelte:window
+	on:keydown={(e) => {
+		if (e.key !== 'Escape') return;
+		if (editing || marking) {
+			finishEdit();
+			marking = '';
+		} else out('close');
+	}}
+/>
 
 <section class="speech" aria-label="Speech">
 	<header>
@@ -69,6 +159,18 @@
 			<button type="button" aria-pressed="true">Speech</button>
 		</div>
 		<span class="space" />
+		{#if elapsed && !$speechClock.since}
+			<button type="button" aria-label="Reset timer" on:click={() => speechClock.set({ since: 0, held: 0 })}
+				>↺</button
+			>
+		{/if}
+		<button
+			type="button"
+			class="clock"
+			class:running={$speechClock.since}
+			aria-label={$speechClock.since ? 'Pause timer' : 'Start timer'}
+			on:click={startStop}>{elapsed || $speechClock.since ? clockText : '▶ 0:00'}</button
+		>
 		<button type="button" class="r2r" aria-pressed={$r2r} on:click={() => ($r2r = !$r2r)}>R2R</button>
 		<button type="button" aria-label="Smaller text" disabled={size === 0} on:click={() => resize(-1)}
 			>A−</button
@@ -112,10 +214,39 @@
 					class:picked={picked === block.key}
 					role="group"
 					aria-label={name(block)}
-					on:click={() => (picked = picked === block.key ? '' : block.key)}
+					on:click={() => {
+						if (editing === block.key || marking === block.key) return;
+						finishEdit();
+						marking = '';
+						picked = picked === block.key ? '' : block.key;
+					}}
 				>
 					{#if block.from}<p class="from">from {block.from}</p>{/if}
-					{#if block.kind === 'card' && block.doc && !block.edited}
+					{#if editing === block.key}
+						<textarea
+							aria-label="Edit {name(block)}"
+							rows="1"
+							bind:value={typed}
+							use:grow
+							on:blur={finishEdit}
+						/>
+					{:else if marking === block.key && block.doc}
+						<h4>{block.doc.tag}</h4>
+						{#each block.doc.body as para, p}
+							<p class="evidence marking">
+								{#each words(para) as r, w}{#if r.t.trim()}<!-- svelte-ignore a11y-click-events-have-key-events --><span
+											class={classes(r)}
+											role="button"
+											tabindex="-1"
+											on:click|stopPropagation={() => tapWord(block, p, w)}>{r.t}</span
+										>{:else}<span class={classes(r)}>{r.t}</span>{/if}{/each}
+							</p>
+						{/each}
+						<div class="tools">
+							<button type="button" on:click|stopPropagation={() => (marking = '')}>Done</button>
+							<span class="hint">tap a word to highlight it</span>
+						</div>
+					{:else if block.kind === 'card' && block.doc && !block.edited}
 						<h4>{block.doc.tag}</h4>
 						{#if $r2r || block.ready}
 							{#if block.doc.short}<p class="cite"><b>{block.doc.short}</b></p>{/if}
@@ -155,7 +286,25 @@
 							<button type="button" on:click|stopPropagation={() => out('remove', block.key)}
 								>Remove</button
 							>
-							{#if block.kind === 'card'}
+							<button type="button" on:click|stopPropagation={() => startEdit(block)}>Edit</button>
+							{#if block.kind === 'card' && block.doc?.body.length && !block.edited}
+								<button
+									type="button"
+									on:click|stopPropagation={() => {
+										marking = block.key;
+										picked = '';
+									}}>Highlight</button
+								>
+							{/if}
+							{#if block.edited && block.kind !== 'line'}
+								<button type="button" on:click|stopPropagation={() => out('reset', block.key)}
+									>Undo edit</button
+								>
+							{/if}
+							<button type="button" on:click|stopPropagation={() => out('line', block.key)}
+								>Add line</button
+							>
+							{#if block.text.trim()}
 								{#each reachable as p (p.id)}
 									<button
 										type="button"
@@ -344,6 +493,42 @@
 	}
 	.tools {
 		flex-wrap: wrap;
+		align-items: center;
+	}
+	.clock {
+		font-variant-numeric: tabular-nums;
+		font-weight: 600;
+	}
+	.clock.running {
+		background: var(--background-active);
+	}
+	textarea {
+		display: block;
+		box-sizing: border-box;
+		width: 100%;
+		margin: 6px 0;
+		padding: 6px 8px;
+		border: 1px solid var(--background-active);
+		border-radius: 8px;
+		background: var(--background);
+		color: var(--text);
+		font: inherit;
+		font-size: max(16px, 1em);
+		line-height: 1.5;
+		resize: none;
+		overflow: hidden;
+	}
+	.marking {
+		line-height: 2;
+		-webkit-user-select: none;
+		user-select: none;
+	}
+	.marking span[role] {
+		cursor: pointer;
+	}
+	.hint {
+		font-size: 0.8rem;
+		opacity: 0.6;
 	}
 	.empty {
 		text-align: center;
