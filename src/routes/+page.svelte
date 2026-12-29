@@ -199,7 +199,7 @@
 			<h1>debate flow,<br /><em>upgraded.</em></h1>
 		{/if}
 		<a
-			href={app}
+			href={beta ? `${base}/welcome` : app}
 			class="button try"
 			data-sveltekit-reload
 			on:mouseenter={() => (hover = true)}
@@ -261,7 +261,7 @@
 
 <svelte:head>
 	<!-- hovering "Try it" fetches the app, so the click is instant on a laptop -->
-	{@html `<script type="speculationrules">{"prefetch":[{"source":"list","urls":["${app}"],"eagerness":"moderate"}]}</scr` +
+	{@html `<script type="speculationrules">{"prefetch":[{"source":"list","urls":["${beta ? base + '/welcome' : app}"],"eagerness":"moderate"}]}</scr` +
 		`ipt>`}
 </svelte:head>
 
