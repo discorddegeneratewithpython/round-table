@@ -140,7 +140,7 @@ function showCard(owner: string, box: string, view?: CardView) {
 		const delay = view.until - Date.now();
 		// Let the HTTP save catch up after release, without leaving the card locked.
 		cardTimers.set(key, setTimeout(() => showCard(owner, box,
-			delay > 0 && view.preview ? { ...view, until: 0 } : undefined), delay > 0 ? delay : 1800));
+			delay > 0 && view.preview ? { ...view, until: 0 } : undefined), delay > 0 ? delay : 5000));
 	} else cardViews.delete(key);
 	updateCard(box);
 }
