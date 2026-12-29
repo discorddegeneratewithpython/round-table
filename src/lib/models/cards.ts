@@ -71,13 +71,20 @@ function listen() {
 }
 
 async function post(data: object) {
-	const res = await fetch(`${base}/api/cards`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json', 'x-round-token': token },
-		body: JSON.stringify({ code, ...data }),
-		signal: AbortSignal.timeout(10_000)
-	});
-	const value = await res.json();
+	let res: Response;
+	let value: any;
+	try {
+		res = await fetch(`${base}/api/cards`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', 'x-round-token': token },
+			body: JSON.stringify({ code, ...data }),
+			signal: AbortSignal.timeout(10_000)
+		});
+		value = await res.json();
+	} catch {
+		// the browser's own words ("Load failed") tell a debater nothing
+		throw new Error("Couldn't reach your partner. Check your connection and try again.");
+	}
 	if (!res.ok) throw new Error(value.error || "That didn't send. Try again.");
 	return value;
 }
@@ -117,6 +124,7 @@ async function poll() {
 	const at = token;
 	if (!at) return;
 	if (document.visibilityState === 'visible') {
+		await tell();
 		await ask({ action: 'poll' }).catch(() => undefined);
 		if (at === token) listen();
 	}
@@ -151,7 +159,17 @@ export async function sendCards(to: string, name: string, cards: Outgoing[]) {
 export async function finishCard(cid: string, added: boolean) {
 	cardBox.update((b) => ({ ...b, inbox: b.inbox.filter((c) => c.cid !== cid) }));
 	gone.add(cid);
-	await ask({ action: 'done', cid, added }).catch(() => gone.delete(cid));
+	unsaid.set(cid, added);
+	await tell();
+}
+/** Answers a dropped connection kept from the sender; said again until they land. */
+const unsaid = new Map<string, boolean>();
+async function tell() {
+	for (const [cid, added] of unsaid)
+		await ask({ action: 'done', cid, added }).then(
+			() => unsaid.delete(cid),
+			() => undefined
+		);
 }
 
 /** Where a card of mine stands with each partner, newest word wins. */

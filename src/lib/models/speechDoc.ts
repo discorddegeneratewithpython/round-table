@@ -122,4 +122,23 @@ export function toggleWord(para: Run[], at: number): Run[] {
 }
 
 /** The speech timer keeps running while I flip back to the flow. */
-export const speechClock = writable({ since: 0, held: 0 });
+const clock = () => {
+	let start = { since: 0, held: 0 };
+	try {
+		const kept = JSON.parse(localStorage.getItem('rt-speech-clock') ?? 'null');
+		// a clock left running since some other round is not this speech
+		if (kept && Date.now() - (kept.since || kept.at) < 30 * 60_000)
+			start = { since: kept.since, held: kept.held };
+	} catch {}
+	const store = writable(start);
+	store.subscribe(({ since, held }) => {
+		try {
+			if (since || held)
+				localStorage.setItem('rt-speech-clock', JSON.stringify({ since, held, at: Date.now() }));
+			else localStorage.removeItem('rt-speech-clock');
+		} catch {}
+	});
+	return store;
+};
+/** Survives a reload, which a phone does on its own when the app has sat in the background. */
+export const speechClock = typeof localStorage === 'undefined' ? writable({ since: 0, held: 0 }) : clock();
