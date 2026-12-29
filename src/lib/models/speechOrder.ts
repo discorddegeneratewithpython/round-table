@@ -3,7 +3,7 @@
 import type { BoxId, Nodes } from './node';
 
 export type Answer = { key: string; flow: string; text: string; against: string; extend: boolean };
-export type Card = { key: string; index: number; text: string; section?: string };
+export type Card = { key: string; index: number; text: string; section?: string; under?: string };
 export type Item = {
 	key: string;
 	kind: 'answer' | 'card' | 'line';
@@ -168,7 +168,9 @@ export function syncItems(
 	for (const c of cards) {
 		if (have.has(c.key)) continue;
 		let at = -1;
-		if (target && have.has(target)) at = after(list, target);
+		const theirs = c.under && answers.find((a) => a.text === c.under && have.has(a.key));
+		if (theirs) at = after(list, theirs.key);
+		else if (target && have.has(target)) at = after(list, target);
 		else if (!target) {
 			// cards from one block stay together
 			// (a lone top heading is just the side of the file, not one block)

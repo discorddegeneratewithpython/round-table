@@ -1,9 +1,10 @@
 import { desktop } from './desktop';
+import type { CardDoc, Run as Marked } from './speechDoc';
 // Reads a Word file the way Verbatim (and files cut in its style) are laid out:
 // Pocket, Hat, Block and Tag are Heading 1 to 4, the cite follows the tag, and
 // the highlighted words are the ones read out loud.
 
-export type Paragraph = { level: number; text: string; read: string };
+export type Paragraph = { level: number; text: string; read: string; runs?: Marked[] };
 export type Card = {
 	where: string;
 	tag: string;
@@ -11,6 +12,7 @@ export type Card = {
 	read: string;
 	analytic: string | null;
 	full: string;
+	doc: CardDoc;
 };
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -62,14 +64,18 @@ export function toCards(paragraphs: Paragraph[]): Card[] {
 			.join(' ');
 		// No cite and no highlighting: your own analytic, read as written.
 		const rest = body.map((p) => p.text).join('\n');
+		const short = cite ? shortCite(cite.text, spoken(cite.read)) : '';
+		// Anything with a link or a bracketed source note is evidence, never an analytic.
+		const analytic =
+			!read && !cite && words(rest) <= 120 && !/https?:\/\/|^\[/m.test(rest) ? rest : null;
+		const runs = (p: Paragraph) => p.runs ?? [{ t: p.text }];
 		cards.push({
 			where: card.where,
 			tag: card.tag,
-			cite: cite ? shortCite(cite.text, spoken(cite.read)) : '',
+			cite: short,
 			read,
-			// Anything with a link or a bracketed source note is evidence, never an analytic.
-			analytic:
-				!read && !cite && words(rest) <= 120 && !/https?:\/\/|^\[/m.test(rest) ? rest : null,
+			analytic,
+			doc: { tag: card.tag, short, read, analytic, cite: cite ? runs(cite) : [], body: body.map(runs) },
 			full: [card.tag, cite?.text ?? '', ...body.map((p) => p.text)].join('\n')
 		});
 		card = null;
@@ -149,6 +155,12 @@ export function readAloud(runs: Run[]) {
 	return read;
 }
 
+// <w:u/> and <w:b/> count unless they are switched off
+const on = (el: Element, name: string) => {
+	const tag = el.getElementsByTagNameNS(W, name)[0];
+	return !!tag && !['none', 'false', '0'].includes(tag.getAttributeNS(W, 'val') ?? '');
+};
+
 export async function docxParagraphs(data: ArrayBuffer): Promise<Paragraph[]> {
 	const { default: JSZip } = await import('jszip');
 	const zip = await JSZip.loadAsync(data);
@@ -166,6 +178,16 @@ export async function docxParagraphs(data: ArrayBuffer): Promise<Paragraph[]> {
 		const level = name.match(/^heading ([1-4])$/i);
 		if (level) levels.set(style.getAttributeNS(W, 'styleId') ?? '', Number(level[1]));
 	}
+	// character styles that underline or bold without saying so on the run
+	const marks = new Map<string, { u: boolean; b: boolean }>();
+	for (const style of Array.from(styles?.getElementsByTagNameNS(W, 'style') ?? [])) {
+		const name = style.getElementsByTagNameNS(W, 'name')[0]?.getAttributeNS(W, 'val') ?? '';
+		if (style.getAttributeNS(W, 'type') !== 'character') continue;
+		marks.set(style.getAttributeNS(W, 'styleId') ?? '', {
+			u: /underline|emphasis/i.test(name) || on(style, 'u'),
+			b: on(style, 'b')
+		});
+	}
 	const paragraphs: Paragraph[] = [];
 	for (const p of Array.from(document.getElementsByTagNameNS(W, 'p'))) {
 		const style = p.getElementsByTagNameNS(W, 'pStyle')[0]?.getAttributeNS(W, 'val') ?? '';
@@ -175,6 +197,7 @@ export async function docxParagraphs(data: ArrayBuffer): Promise<Paragraph[]> {
 		);
 		if (style === 'Title' || (!levels.has(style) && contents)) continue;
 		const runs: Run[] = [];
+		const marked: Marked[] = [];
 		for (const run of Array.from(p.getElementsByTagNameNS(W, 'r'))) {
 			let piece = '';
 			for (const part of Array.from(run.children)) {
@@ -182,12 +205,23 @@ export async function docxParagraphs(data: ArrayBuffer): Promise<Paragraph[]> {
 				else if (part.localName === 'tab' || part.localName === 'br') piece += ' ';
 			}
 			const colour = run.getElementsByTagNameNS(W, 'highlight')[0]?.getAttributeNS(W, 'val');
-			runs.push({ text: piece, lit: !!colour && colour !== 'white' && colour !== 'none' });
+			const lit = !!colour && colour !== 'white' && colour !== 'none';
+			runs.push({ text: piece, lit });
+			const own = run.getElementsByTagNameNS(W, 'rPr')[0];
+			const style = marks.get(own?.getElementsByTagNameNS(W, 'rStyle')[0]?.getAttributeNS(W, 'val') ?? '');
+			const next: Marked = { t: piece };
+			if (lit) next.h = 1;
+			if (style?.u || (own && on(own, 'u'))) next.u = 1;
+			if (style?.b || (own && on(own, 'b'))) next.b = 1;
+			const last = marked[marked.length - 1];
+			if (!piece) continue;
+			if (last && last.h === next.h && last.u === next.u && last.b === next.b) last.t += piece;
+			else marked.push(next);
 		}
 		const text = runs.map((r) => r.text).join('');
 		const read = readAloud(runs);
 		if (text.trim())
-			paragraphs.push({ level: levels.get(style) ?? 0, text: text.trim(), read: read.trim() });
+			paragraphs.push({ level: levels.get(style) ?? 0, text: text.trim(), read: read.trim(), runs: marked });
 	}
 	return paragraphs;
 }
