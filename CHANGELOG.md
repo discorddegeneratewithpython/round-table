@@ -4,6 +4,7 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 ## 1.7 beta: ridiculously fast
 
+- Saved flows are quicker to get around: a back arrow next to the folder name, swiping back or Esc walks out one level, a Flow button on each round opens it in one tap, and going back keeps your place. Main site too.
 - A new animated tutorial in six short steps: flowing, the table, your partner, the Speech builder, saved flows and playing through bad wifi. Main site too.
 - The old Share button (join links for editing inside someone's flow) is gone. Partner flow in Round Table does that job. Main site too.
 - The icons across the top of a phone screen are evenly spaced. Main site too.
