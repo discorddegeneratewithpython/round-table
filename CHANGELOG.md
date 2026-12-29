@@ -16,6 +16,8 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 - Large partner flows open without building every card up front. The rest appear as you scroll or tab to them; edits and notes still save the same way.
 - Jumping to the end of a long flow, or switching to it, is much quicker.
 - On a phone, a small arrow hides or shows the top toolbar. The table and your flow tabs stay.
+- With the toolbar hidden, the row is evenly spaced and the arrow no longer sits on top of + aff and + neg.
+- On a phone, the + that skips a column shows up again.
 - The file menu says what it does in plain words.
 - The Drops and Story buttons are gone for now. The red mark on dropped arguments is a setting, off unless you turn it on.
 - The front page's Core section is one plain box with one tested number.
