@@ -89,6 +89,19 @@ export class CardBox extends DurableObject {
 			}
 			await store.put(entries);
 			this.poke(to);
+		} else if (data.action === 'outline') {
+			// the headings of my speech, so a partner can say where a card goes
+			await store.put(
+				`outline:${me}`,
+				(Array.isArray(data.lines) ? data.lines : []).slice(0, 200).map((l) => ({
+					id: String(l?.id ?? '').slice(0, 40),
+					kind: ['answer', 'card', 'line'].includes(l?.kind) ? l.kind : 'line',
+					label: String(l?.label ?? '').slice(0, 100)
+				}))
+			);
+		} else if (data.action === 'speech') {
+			if (!ID.test(data.of)) return { status: 400, error: 'Pick a partner.' };
+			return { me, lines: (await store.get(`outline:${data.of}`)) ?? null };
 		} else if (data.action === 'done') {
 			const key = `card:${me}:${data.cid}`;
 			const card = await store.get(key);
@@ -167,6 +180,11 @@ function tidy(card) {
 		text: text(card.text, MAX_CARD),
 		under: text(card.under, 600),
 		ready: !!card.ready,
+		// where the sender wants it: under which of their partner's lines
+		after: typeof card.after === 'string' ? card.after.slice(0, 40) : null,
+		afterLabel: text(card.afterLabel, 100),
+		batch: text(card.batch, 40),
+		n: Number.isInteger(card.n) ? card.n : 0,
 		doc: d
 			? {
 					tag: text(d.tag, 2000),
