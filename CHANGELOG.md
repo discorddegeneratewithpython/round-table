@@ -12,6 +12,7 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 - The front page's Core section is one plain box with one tested number.
 - The beta has its own front page at /beta, instead of jumping straight into the app. Flow the future.
 - Try the beta plays a short welcome at /beta/welcome on the way in. Tap to skip.
+- The main front page's beta button goes to the beta's front page, not straight into its app.
 
 ## December 29, 2026: two ways to share a round (beta)
 
