@@ -281,7 +281,8 @@
 		const firstWidth = first?.offsetWidth ?? 0;
 		const total = widths.reduce((sum, w) => sum + w + gap, -gap);
 		if (total > room + 1) {
-			const widest = Math.min(room, Math.ceil(Math.max(...widths)));
+			// one long name is cut short with dots; it must not make every name page-wide
+			const widest = Math.min(room, 72, Math.ceil(Math.max(...widths)));
 			const perView = Math.max(1, Math.floor((room + gap) / (widest + gap)));
 			const cell = (room - (perView - 1) * gap) / perView;
 			strip.style.setProperty('--cell', `${cell}px`);
@@ -711,6 +712,16 @@
 			? null
 			: matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)');
 	let phone = !!phoneQuery?.matches;
+	// sideways the names are a column beside the flow, with no row of tools to fold away
+	const rowQuery =
+		typeof matchMedia == 'undefined' ? null : matchMedia('(max-width: 700px)');
+	let upright = !!rowQuery?.matches;
+	onMount(() => {
+		const watch = () => (upright = !!rowQuery?.matches);
+		watch();
+		rowQuery?.addEventListener('change', watch);
+		return () => rowQuery?.removeEventListener('change', watch);
+	});
 	onMount(() => {
 		const watch = () => (phone = !!phoneQuery?.matches);
 		phoneQuery?.addEventListener('change', watch);
@@ -726,7 +737,7 @@
 		barHidden = !barHidden;
 		localStorage.setItem('rt-toolbar-hidden', barHidden ? '1' : '');
 	}
-	$: canFold = engine && phone && (!atHome || !!$viewing);
+	$: canFold = engine && phone && upright && (!atHome || !!$viewing);
 	$: barFolded = canFold && barHidden;
 
 	function fixScroll(event: Event) {
