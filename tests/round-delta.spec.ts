@@ -377,6 +377,7 @@ test('partners see each other type live, and fall back when the line is blocked'
 	test.skip(!process.env.VITE_ENGINE, 'needs the app built with VITE_ENGINE=1');
 	test.setTimeout(90_000);
 	const shots = process.env.SHOTS;
+	const baseline = process.env.LIVE_BASELINE === '1';
 	const phone = {
 		viewport: { width: 390, height: 664 },
 		deviceScaleFactor: 2,
@@ -460,6 +461,10 @@ test('partners see each other type live, and fall back when the line is blocked'
 
 	// someone who joins mid round gets everything, then goes live too
 	const kim = await seat();
+	const kimsDrafts: string[] = [];
+	kim.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => {
+		if (typeof payload === 'string' && JSON.parse(payload === 'pong' ? '{}' : payload).t === 'draft') kimsDrafts.push(payload);
+	}));
 	await join(kim, 'Kim');
 	await watch(kim, 'Alex');
 	const kims = kim.locator('.partner-board textarea');
@@ -475,12 +480,37 @@ test('partners see each other type live, and fall back when the line is blocked'
 			el.focus();
 			el.setSelectionRange(end ? el.value.length : 0, end ? el.value.length : 0);
 		}, end);
+	// Same timing method on old and new builds: first non-space partner keystroke
+	// to the first visible echo on the owner's device, without blurring.
+	const hint = alex.locator('.flow .draft-hints');
+	const alexSecond = alex.locator('.flow textarea').nth(1);
+	await caret(theirs.nth(1), true);
+	const echoStart = Date.now();
+	await sam.keyboard.type('q');
+	await alex.waitForFunction((baseline) => baseline
+		? (document.querySelectorAll<HTMLTextAreaElement>('.flow textarea')[1]?.value.endsWith('q'))
+		: document.querySelector('.flow .draft-hints')?.textContent?.includes('q'), baseline);
+	const echoLag = Date.now() - echoStart;
+	console.log('partner first-key echo ms', echoLag);
+	if (!baseline) {
+		expect(echoLag).toBeLessThan(500);
+		await expect(alexSecond).toHaveValue('new reply for both');
+		if (shots) {
+			await alex.setViewportSize({ width: 390, height: 664 });
+			await alex.screenshot({ path: `${shots}/typing-into-your-card.png` });
+		}
+	}
+	await theirs.nth(1).blur();
+	await expect(alexSecond).toHaveValue('new reply for bothq', { timeout: 5000 });
 	await caret(theirs.first(), true);
 	await caret(mine, false);
-	await Promise.all([
+	const concurrent = Promise.all([
 		alex.keyboard.type('AFF: ', { delay: 120 }),
 		sam.keyboard.type(' says Sam.', { delay: 90 })
 	]);
+	if (!baseline) await expect(hint.filter({ hasText: 'says' })).toBeVisible({ timeout: 1600 });
+	await concurrent;
+	expect(kimsDrafts).toEqual([]);
 	await sam.locator('body').click({ position: { x: 3, y: 3 } });
 	await mine.blur();
 	await expect(mine).toHaveValue('AFF: Alex case is live now says Sam.', { timeout: 15000 });
@@ -534,6 +564,14 @@ test('partners see each other type live, and fall back when the line is blocked'
 	await expect(blocked.locator('.partner-board textarea').first()).toHaveValue(/for lee$/, {
 		timeout: 8000
 	});
+	if (!baseline) {
+		// Their connection can't send previews, but their edits must still save normally.
+		const lees = blocked.locator('.partner-board textarea').first();
+		await caret(lees, true);
+		await blocked.keyboard.type(' from Lee');
+		await lees.blur();
+		await expect(mine).toHaveValue(/from Lee$/, { timeout: 8000 });
+	}
 	if (shots) await sam.screenshot({ path: `${shots}/live-after.png` });
 	expect(errors).toEqual([]);
 });
