@@ -239,14 +239,63 @@
 	}
 	$: atHome = !$viewing && !($selectedFlowId && $nodes[$selectedFlowId]);
 
-	// on phones only the flow names scroll, so keep the open one in view
-	let namesStrip: HTMLElement;
+	// On phones only the flow names scroll. When they don't all fit, give each the same
+	// width so the strip shows whole names, never a slice of one.
 	let hasSwitch = false;
-	$: if ($selectedFlowId !== undefined && namesStrip && barFolded !== undefined)
-		setTimeout(showOpenName, 80);
+	let namesStrip: HTMLElement | undefined;
+	let fitQueued = false;
+	function fitNames(node: HTMLElement) {
+		namesStrip = node;
+		const sizes = new ResizeObserver(queueFit);
+		sizes.observe(node);
+		const edits = new MutationObserver(queueFit);
+		edits.observe(node, { childList: true, subtree: true, characterData: true });
+		queueFit();
+		return {
+			destroy() {
+				sizes.disconnect();
+				edits.disconnect();
+				namesStrip = undefined;
+			}
+		};
+	}
+	function queueFit() {
+		if (fitQueued) return;
+		fitQueued = true;
+		setTimeout(() => {
+			fitQueued = false;
+			fit();
+		}, 60);
+	}
+	function fit() {
+		const strip = namesStrip;
+		if (!strip) return;
+		strip.classList.remove('paged', 'names-fill');
+		if (getComputedStyle(strip).display === 'contents') return;
+		const gap = 2;
+		const room = strip.clientWidth;
+		const names = Array.from(strip.querySelectorAll<HTMLElement>('li'));
+		if (!names.length || !room) return;
+		const widths = names.map((el) => el.querySelector('button')!.getBoundingClientRect().width);
+		const first = strip.querySelector<HTMLElement>('.first-tab');
+		const firstWidth = first?.offsetWidth ?? 0;
+		const total = widths.reduce((sum, w) => sum + w + gap, -gap);
+		if (total > room + 1) {
+			const widest = Math.min(room, Math.ceil(Math.max(...widths)));
+			const perView = Math.max(1, Math.floor((room + gap) / (widest + gap)));
+			const cell = (room - (perView - 1) * gap) / perView;
+			strip.style.setProperty('--cell', `${cell}px`);
+			strip.style.setProperty('--first', `${cell >= firstWidth ? cell : cell * 2 + gap}px`);
+			strip.classList.add('paged');
+		} else if (total + gap + firstWidth > room) {
+			strip.classList.add('names-fill');
+		}
+		showOpenName();
+	}
+	$: if ($selectedFlowId !== undefined && barFolded !== undefined) queueFit();
 	function showOpenName() {
 		const name = namesStrip?.querySelector('button.selected')?.closest('li');
-		if (!name || getComputedStyle(namesStrip).display === 'contents') return;
+		if (!namesStrip || !name) return;
 		const strip = namesStrip.getBoundingClientRect();
 		const box = name.getBoundingClientRect();
 		if (box.left < strip.left - 1) namesStrip.scrollLeft -= strip.left - box.left;
@@ -836,7 +885,7 @@
 							><span>Speech</span></button
 						>
 					{/if}
-					<div class="names" bind:this={namesStrip}>
+					<div class="names" use:fitNames>
 					{#if $viewing}
 						{#each theirs ?? [] as board, i}
 							<button
@@ -997,13 +1046,14 @@
 		margin: 0;
 	}
 	@media (max-width: 700px) {
-		/* in the tab row it is just the icon, a square the size of Home */
+		/* in the tab row it is just the icon, boxed like Home */
 		.speech-open {
 			justify-content: center;
-			width: 42px;
-			height: 42px;
+			width: 44px;
+			height: 44px;
 			padding: 0;
 			margin: 0;
+			background: var(--background-indent);
 		}
 		.speech-open span {
 			display: none;
@@ -1443,229 +1493,126 @@
 			width: 100%;
 			height: 100%;
 		}
-		/* One row of matching 44px boxes with one gap between them:
-		   Home, Speech, names (the only part that scrolls), + aff, + neg, fold arrow. */
-		:global(.grid .sidebar:not(.barFolded):has(.speech-open) > .home) {
-			grid-column: 1 / -1;
-			grid-row: 2;
-			justify-self: start;
-			width: 44px;
-			height: 44px;
-			margin: 0;
-			padding: 0;
-		}
-		:global(.grid .sidebar:not(.barFolded):has(.speech-open) > .tabs) {
-			grid-column: 1 / -1;
-			grid-row: 2;
-			min-width: 0;
-			margin: 0 0 0 48px;
-			padding: 0;
-		}
-		:global(.grid .sidebar:not(.barFolded):has(.speech-open):has(> .bar-toggle) > .tabs) {
-			margin-right: 48px;
-		}
-		:global(.grid .sidebar:not(.barFolded):has(.speech-open) > .bar-toggle) {
-			grid-column: 1 / -1;
-			grid-row: 2;
-			justify-self: end;
-		}
-		:global(.grid .sidebar:not(.barFolded):has(.speech-open) > .bar-toggle),
-		:global(.grid .sidebar.barFolded:has(.speech-open) > .bar-toggle) {
-			width: 44px;
-			height: 44px;
-			margin: 0;
-			background: var(--background-indent);
+		/* The tab row as before, plus the Speech icon and the fold arrow at the right end.
+		   Only the flow names scroll; + aff and + neg stay put. */
+		:global(.grid .sidebar:not(.barFolded) > .tabs:has(.speech-open)) {
+			padding-left: 0;
 		}
 		:global(.grid .sidebar.barFolded:has(.speech-open)) {
-			column-gap: 4px;
+			column-gap: 6px;
 		}
-		:global(.grid .sidebar.barFolded:has(.speech-open) > .tabs) {
+		:global(.grid .sidebar.barFolded > .tabs .tabScroll:has(> .speech-open)) {
+			gap: 4px;
+		}
+		:global(.grid .sidebar.canFold:not(.barFolded) > .tabs:has(.speech-open)) {
+			margin-right: 30px;
+			padding-right: 0;
+		}
+		:global(.grid .sidebar.barFolded > .tabs:has(.speech-open)) {
 			margin: 0;
 			padding: 0;
 		}
-		:global(.grid .sidebar.barFolded:has(.speech-open) > .tabs .tabScroll) {
-			gap: 4px;
-		}
-		:global(.grid .sidebar.barFolded:has(.speech-open) > .tabs .names > .first-tab) {
-			display: none !important;
+		:global(.grid .sidebar:has(.speech-open) > .bar-toggle) {
+			width: 28px !important;
+			min-width: 0 !important;
+			justify-self: end !important;
+			margin: 0;
 		}
 		:global(.grid .sidebar .tabScroll:has(> .speech-open)) {
 			width: 100%;
 			min-width: 0;
 			gap: 4px;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .speech-open) {
-			width: 44px;
-			height: 44px;
-			background: var(--background-indent);
-		}
 		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names) {
 			display: flex;
 			flex: 1 1 0;
 			min-width: 0;
 			align-items: center;
-			gap: 4px;
+			gap: 2px;
 			overflow-x: auto;
 			overflow-y: hidden;
 			overscroll-behavior-x: contain;
 			scroll-snap-type: x mandatory;
 			scrollbar-width: none;
-			container-type: inline-size;
 		}
 		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names::-webkit-scrollbar) {
 			display: none;
 		}
 		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names > ul) {
-			flex: 0 0 auto;
-			gap: 4px;
+			flex: 1 0 auto;
+			gap: 2px;
 		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names > ul > li),
 		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names > .their-tab) {
 			flex: 1 0 auto;
-			height: 44px;
 			scroll-snap-align: start;
 		}
-		/* two name boxes to a view, whole ones only */
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .names > ul > li),
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .names > .first-tab) {
-			flex: 0 0 auto;
-			width: calc(50cqw - 2px);
-			scroll-snap-align: start;
-		}
-		@container (max-width: 104px) {
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .names > ul > li),
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .names > .first-tab) {
-			width: 100cqw;
-		}
-		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .names > .first-tab) {
-			display: flex;
-		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .names > .first-tab div) {
-			display: flex;
-			flex: 1 1 0;
-			min-width: 0;
-		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .names > ul > li button),
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .names > .first-tab button) {
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names > ul > li button) {
 			box-sizing: border-box;
-			width: 100%;
+			min-width: 36px !important;
 			height: 44px;
-			min-width: 0;
-			margin: 0;
-			background: var(--background-indent);
-			border-radius: var(--border-radius);
-		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .names > ul > li button) {
-			display: block;
-			padding: 0 3px;
-			line-height: 44px;
+			padding-left: 4px;
+			padding-right: 4px;
 			text-align: center;
 			white-space: nowrap;
 			overflow: hidden;
 			text-overflow: ellipsis;
+			display: block;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .names > ul > li button.selected) {
-			background: var(--this-background-active);
-		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .names > .first-tab button) {
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .names > .first-tab) {
+			display: flex;
 			justify-content: center;
-			padding: 0;
-			flex: 1 1 0;
+			flex: 0 0 auto;
+			scroll-snap-align: start;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .names > .first-tab button svg) {
-			width: 16px !important;
-			height: 16px !important;
-			margin: 0;
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.names-fill > ul) {
+			flex: 1 0 100%;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.paged > ul) {
+			flex: 0 0 auto;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.paged > ul > li) {
+			flex: 0 0 auto;
+			width: var(--cell);
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.paged > .first-tab) {
+			width: var(--first);
 		}
 		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab) {
 			flex: 0 0 auto;
-			column-gap: 4px;
+			gap: 2px;
 		}
 		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab .buttons) {
-			gap: 4px;
+			gap: 2px;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab button) {
-			box-sizing: border-box;
-			width: 44px;
-			height: 44px;
-			margin: 0;
-			padding: 0;
-			gap: 0;
-			justify-content: center;
-			font-size: 0 !important;
-			background: var(--background-indent);
-			border-radius: var(--border-radius);
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab button) {
+			padding-left: 3px;
+			padding-right: 3px;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab button > *) {
-			margin: 0;
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab button svg) {
+			margin-left: 0;
+			margin-right: 0;
 		}
 		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab > .switch),
 		:global(.grid .sidebar.barFolded .tabScroll:has(> .speech-open) > .names > .first-tab) {
-			display: none;
+			display: none !important;
 		}
-/* narrow phones: slimmer side boxes, so two names still fit whole */
-		@media (max-width: 380px) {
-			:global(.grid .sidebar:not(.barFolded):has(.speech-open) > .home),
-			:global(.grid .sidebar:not(.barFolded):has(.speech-open) > .bar-toggle),
-			:global(.grid .sidebar.barFolded:has(.speech-open) > .home),
-			:global(.grid .sidebar.barFolded:has(.speech-open) > .bar-toggle),
-			:global(.grid .sidebar .tabScroll:has(> .speech-open) > .speech-open),
-			:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab button) {
-				width: 40px !important;
-				min-width: 40px !important;
-			}
-			:global(.grid .sidebar:not(.barFolded):has(.speech-open) > .tabs),
-			:global(.grid .sidebar:not(.barFolded):has(.speech-open):has(> .bar-toggle) > .tabs) {
-				margin-left: 44px;
-			}
-			:global(.grid .sidebar:not(.barFolded):has(.speech-open):has(> .bar-toggle) > .tabs) {
-				margin-right: 44px;
-			}
-			:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .names > ul > li button) {
-				padding: 0 1px;
-				font-size: 0.75rem !important;
-			}
-		}
-		/* with no flows yet, the add buttons split the rest of the row evenly */
+		/* no flows yet: spread + aff, + neg and first evenly over the row */
 		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)):not(:has(.their-tab)) > .names) {
 			display: none;
 		}
 		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)) > .addTab) {
 			flex: 1 1 0;
-			column-gap: 4px;
-			align-items: center;
+			justify-content: space-evenly;
 		}
 		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)) > .addTab .buttons) {
-			gap: 4px;
 			flex: 2 1 0;
+			justify-content: space-evenly;
 		}
 		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)) > .addTab > .switch) {
 			flex: 1 1 0;
-		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)) > .addTab div) {
 			display: flex;
-			align-items: stretch;
-		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)) > .addTab .buttons > *),
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)) > .addTab div div),
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)) > .addTab button) {
-			flex: 1 1 0;
-		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)) > .addTab button) {
 			justify-content: center;
-			box-sizing: border-box;
-			width: 100%;
-			height: 44px !important;
-			margin: 0;
-			padding: 0;
-			background: var(--background-indent);
-			border-radius: var(--border-radius);
-		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)) > .addTab button > *) {
-			flex: 0 0 auto !important;
-		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)) > .addTab button svg) {
-			margin: 0 6px 0 0 !important;
 		}
 	}
 	.title.picking {
