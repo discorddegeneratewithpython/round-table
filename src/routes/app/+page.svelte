@@ -1428,6 +1428,105 @@
 		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab .buttons) {
 			justify-content: space-evenly;
 		}
+		/* with no flows yet, the add buttons split the rest of the row evenly */
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> ul)) > .addTab),
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> ul)) > .addTab .buttons) {
+			gap: 6px;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> ul)) > .addTab .buttons) {
+			flex: 2 1 0;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> ul)) > .addTab > .switch) {
+			flex: 1 1 0;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> ul)) > .addTab div) {
+			display: flex;
+			align-items: stretch;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> ul)) > .addTab .buttons > *),
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> ul)) > .addTab div div),
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> ul)) > .addTab button) {
+			flex: 1 1 0;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> ul)) > .addTab button) {
+			justify-content: center;
+			width: 100%;
+			height: 44px;
+			margin: 0;
+			background: var(--background-indent);
+			border-radius: var(--border-radius);
+		}
+		/* everything stays clear of the fold arrow, and two flows fit on a phone */
+		:global(.grid .sidebar.canFold .tabs:has(.speech-open)) {
+			margin-right:34px;
+		}
+		:global(.grid .sidebar.canFold .tabs:has(.speech-open)),
+		:global(.grid .sidebar:not(.barFolded) > .tabs:has(.speech-open)) {
+			padding-left:0;
+			padding-right:0;
+		}
+		:global(.grid .sidebar > .bar-toggle) {
+			width:28px!important;
+			min-width:0!important;
+			justify-self:end!important;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open)) {
+			gap:4px;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > ul) {
+			gap:2px;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab) {
+			column-gap:4px;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab .buttons) {
+			gap:2px;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > ul > li button),
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab button) {
+			padding-left:2px;
+			padding-right:2px;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab > .switch) {
+			flex:0 0 60px;
+			width:60px;
+		}
+		:global(.grid .sidebar:not(.barFolded) .tabScroll:has(> ul > li + li):has(> .addTab > .switch)) {
+			min-width:calc(100% + 64px);
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> ul)) > .addTab) {
+			align-items:center;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> ul)) > .addTab button > *) {
+			flex:0 0 auto!important;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> ul)) > .addTab button) {
+			box-sizing:border-box;
+			height:44px!important;
+		}
+		:global(.grid .sidebar .tabScroll > .speech-open) {
+			width:38px;
+			min-width:0;
+		}
+		:global(.grid .sidebar .tabScroll:has(> ul) > .addTab button) {
+			column-gap:0;
+			gap:0;
+		}
+		:global(.grid .sidebar .tabScroll:has(> ul) > .addTab button > *) {
+			margin-right:0;
+		}
+		@media (max-width:380px) {
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > ul > li button),
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab button) {
+			font-size:0.8rem;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open)) {
+			gap:2px;
+		}
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> ul)) > .addTab button svg) {
+			margin:0 6px 0 0!important;
+		}
 	}
 	.title.picking {
 		display: flex;
