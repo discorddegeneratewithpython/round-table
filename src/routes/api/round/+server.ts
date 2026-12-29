@@ -20,6 +20,8 @@ const code = () => randomBytes(10).toString('hex').toUpperCase();
 const visible = (s: string) =>
 	/[^\p{C}\p{Z}\s\u115f\u1160\u3164\u2800\ufe00-\ufe0f\u034f\u180e]/u.test(s);
 const validCode = (key: string) => /^[0-9A-F]{20}$/.test(key);
+const normalized = (key: unknown) => typeof key === 'string' ? key.replace(/[\s-]/g, '').toUpperCase() : '';
+const inviteId = async (key: string) => (await hash(`round-partner:${key}`))!;
 const headers = { 'cache-control': 'no-store' };
 const reply = (body: unknown, status = 200) => json(body, { status, headers });
 const fail = (error: string, status = 400) => reply({ error }, status);
@@ -139,7 +141,7 @@ async function act(
 	at = '',
 	holding?: Have
 ) {
-	let key = typeof data.code === 'string' ? data.code.replace(/[\s-]/g, '').toUpperCase() : '';
+	let key = normalized(data.code);
 	if (data.action === 'create' || data.action === 'join') {
 		const name = typeof data.name === 'string' ? data.name.trim().slice(0, 30) : '';
 		if (!visible(name)) return fail('Enter a display name.');
@@ -154,18 +156,35 @@ async function act(
 					429
 				);
 			if (slot === 'full') return fail('Room capacity reached, try later.', 503);
-			const joined = await rooms.getByName(key).create(expires, code(), newToken, name);
+			const teamCode = code();
+			const joined = await rooms.getByName(key).create(expires, teamCode, newToken, name);
+			if (data.invite === true) await rooms.getByName('lobby').rememberInvite(await inviteId(teamCode), key, expires);
 			return reply({ code: key, token: newToken, ...joined });
 		}
-		if (!validCode(key)) return fail('Room not found or expired.', 410);
 		const teamCode = typeof data.teamCode === 'string' ? data.teamCode : '';
+		if (!key && data.invite === true && validCode(teamCode)) {
+			key = await rooms.getByName('lobby').findInvite(await inviteId(teamCode)) ?? '';
+			if (!key) return fail('Partner code not found. Check the code or ask for a fresh invite.', 410);
+		}
+		if (!validCode(key)) return fail('Room not found or expired.', 410);
 		const joined = await rooms.getByName(key).join(newToken, name, teamCode);
 		if ('error' in joined) return send(joined);
+		if (data.invite === true && joined.teamCode) {
+			const expires = await rooms.getByName(key).inviteUntil(newToken, joined.teamCode);
+			if (expires) await rooms.getByName('lobby').rememberInvite(await inviteId(joined.teamCode), key, expires);
+		}
 		return reply({ code: key, token: newToken, ...joined });
 	}
 
 	if (!validCode(key) || !token) return denied();
 	const room = rooms.getByName(key);
+	if (data.action === 'partner-invite') {
+		const teamCode = normalized(data.teamCode);
+		const expires = validCode(teamCode) && await room.inviteUntil(token, teamCode);
+		if (!expires) return denied();
+		await rooms.getByName('lobby').rememberInvite(await inviteId(teamCode), key, expires);
+		return reply({ ok: true });
+	}
 	if (data.action === 'leave') return send(await room.leave(token));
 	if (data.action === 'drop') {
 		const { name, text } = data;
