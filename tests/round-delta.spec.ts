@@ -709,3 +709,43 @@ test('typing 1. starts numbering the first answer, without changing other cards'
 	await expect(cards.nth(4)).toHaveValue('1. stays literal here');
 	await expect(ranks).toHaveCount(0);
 });
+
+test('a phone tap in the blank third column adds a skipped answer without a menu', async ({ browser }) => {
+	test.skip(!process.env.VITE_ENGINE, 'needs the app built with VITE_ENGINE=1');
+	const phone = await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, colorScheme: 'dark', deviceScaleFactor: 2 });
+	const page = await phone.newPage();
+	await page.goto(BASE + '/app');
+	await page.getByRole('button', { name: 'aff', exact: true }).tap();
+	const cards = page.locator('.flow textarea');
+	await cards.first().tap();
+	await cards.first().fill('Their constructive');
+	const spot = page.getByRole('button', { name: 'Add a skipped answer', exact: true });
+	const header = page.locator('.flow .speech-header').nth(2);
+	const [hit, target] = await Promise.all([spot.boundingBox(), header.boundingBox()]);
+	expect(hit!.x + hit!.width / 2).toBeGreaterThan(target!.x);
+	expect(hit!.x + hit!.width / 2).toBeLessThan(target!.x + target!.width);
+	// without any sideways scrolling, the + itself is on screen and takes the tap
+	for (const width of [375, 390]) {
+		await page.setViewportSize({ width, height: 664 });
+		await expect
+			.poll(() =>
+				spot.evaluate((button) => {
+					const icon = button.querySelector('svg')!.getBoundingClientRect();
+					const at = document.elementFromPoint(icon.x + icon.width / 2, icon.y + icon.height / 2);
+					return button.contains(at) && icon.right <= button.closest('.flow')!.getBoundingClientRect().right;
+				})
+			)
+			.toBe(true);
+	}
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/skip-tap-target.png` });
+	const icon = await spot.locator('svg').boundingBox();
+	await page.touchscreen.tap(icon!.x + icon!.width / 2, icon!.y + icon!.height / 2);
+	await expect(cards).toHaveCount(2);
+	await expect(cards.nth(1)).toBeFocused();
+	await page.keyboard.type('Here is the answer');
+	await expect(cards.nth(1)).toHaveValue('Here is the answer');
+	const [start, end] = await Promise.all([cards.first().boundingBox(), cards.nth(1).boundingBox()]);
+	expect(end!.x - start!.x).toBeGreaterThan(start!.width * 1.8);
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/skip-tap-done.png` });
+	await phone.close();
+});
