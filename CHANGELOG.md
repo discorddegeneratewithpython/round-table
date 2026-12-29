@@ -11,6 +11,7 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 - The Drops and Story buttons are gone for now. The red mark on dropped arguments is a setting, off unless you turn it on.
 - The front page's Core section is one plain box with one tested number.
 - The beta has its own front page at /beta, instead of jumping straight into the app. Flow the future.
+- Try the beta plays a short welcome at /beta/welcome on the way in. Tap to skip.
 
 ## December 29, 2026: two ways to share a round (beta)
 
