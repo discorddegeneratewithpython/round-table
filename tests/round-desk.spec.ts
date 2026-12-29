@@ -1322,6 +1322,6 @@ test('flows that share a name still download as a spreadsheet', async ({ page })
 	}
 	await page.locator('.top button').nth(2).click();
 	const saved = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'download as XLSX' }).click();
+	await page.getByRole('button', { name: /download as XLSX|Export to spreadsheet/ }).click();
 	expect((await saved).suggestedFilename()).toBe('flow.xlsx');
 });

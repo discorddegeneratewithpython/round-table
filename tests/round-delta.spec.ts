@@ -363,7 +363,7 @@ test('part of a card can be highlighted and bolded, and the marks follow edits',
 	await expect(marked('h')).toHaveText(['magnitude']);
 	await page.locator('.top button').nth(2).click();
 	const saved = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'download as XLSX' }).click();
+	await page.getByRole('button', { name: /download as XLSX|Export to spreadsheet/ }).click();
 	expect((await saved).suggestedFilename()).toBe('flow.xlsx');
 	await page.waitForTimeout(800);
 	await page.reload();
