@@ -34,7 +34,7 @@ export const GET: RequestHandler = async ({ request, platform }) => {
 	if (!platform || !validCode(key) || !token) return denied();
 	const version = request.headers.get('x-round-version') ?? '';
 	return send(
-		await platform.env.ROOMS.getByName(key).view(token, version, place(request), have(request))
+		await platform.env.ROOMS.getByName(key).view(token, version, place(request), have(request), request.headers.get('x-round-typed') === '1')
 	);
 };
 // An app that can take only the changes says what it already holds.
