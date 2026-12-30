@@ -2,6 +2,11 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 30, 2026: add a card faster (Revolution)
+
+- Adding a card no longer restyles the whole board, so it shows up sooner on big flows
+- A stopped timer no longer makes the page redo its layout several times a second
+
 ## Revolution, at roundtabledebate.com/revolution
 
 The first steps toward an all in one app. It is its own copy of the beta with its own saves, so it can't disturb your flows elsewhere.
