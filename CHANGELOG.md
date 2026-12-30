@@ -2,6 +2,20 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 30, 2026: less empty space
+
+- On a phone, the Round Table menu is only as tall as what's in it
+
+## December 30, 2026: end round
+
+- An End round button at the top of Round Table, on every tab. It takes a second tap. If you're the last one in, the round closes
+- A round where nobody types, drops a speech or joins for 10 minutes ends on its own, and its dropped speeches go with it
+
+## December 30, 2026: a calmer invite card
+
+- The logo holds still while you wait for your partner
+- The invite card is centered, with bigger buttons
+
 ## December 30, 2026: clearer cloud backup
 
 - The cloud backup box is simpler: one button to turn it on, one to add another device
