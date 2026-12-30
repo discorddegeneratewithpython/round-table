@@ -2,6 +2,8 @@
 import { writable, get } from 'svelte/store';
 import { base } from '$app/paths';
 import type { Block, CardDoc, Received } from './speechDoc';
+import { myName, type Board, type Edit } from './partnerView';
+import { hearShared, sharedLine } from './live';
 
 export type Incoming = Received & { from: string; key: string };
 export type Receipt = { cid: string; to: string; key: string; state: 'sent' | 'added' | 'dismissed' };
@@ -48,6 +50,11 @@ type Box = {
 	sent: Receipt[];
 };
 
+// The flow both partners type in; null until someone starts it.
+export const sharedFlow = writable<Board | null>(null);
+let sharedV = 0;
+const KEPT = 'flower-round-shared';
+
 const empty: Box = { on: false, here: [], inbox: [], sent: [] };
 export const cardBox = writable<Box>(empty);
 
@@ -67,7 +74,30 @@ function listen() {
 	);
 	line = ws;
 	ws.onopen = () => ws.send(at);
-	ws.onmessage = () => void poll();
+	ws.onmessage = (e) => {
+		if (line !== ws) return;
+		const data = String(e.data);
+		if (data === 'look') return void poll();
+		if (data.includes('"t":"ready"'))
+			sharedLine(
+				(message) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ ...message, name: get(myName) })),
+				hangUp
+			);
+		else hearShared(data);
+	};
+	ws.onclose = () => {
+		if (line === ws) hangUp();
+	};
+}
+// Done with this line at once: a dead one can take 20s to say so itself.
+function hangUp() {
+	const ws = line;
+	line = undefined;
+	if (ws) {
+		ws.onmessage = ws.onclose = ws.onopen = null;
+		ws.close();
+	}
+	sharedLine();
 }
 
 async function post(data: object) {
@@ -85,14 +115,25 @@ async function post(data: object) {
 		// the browser's own words ("Load failed") tell a debater nothing
 		throw new Error("Couldn't reach your partner. Check your connection and try again.");
 	}
-	if (!res.ok) throw new Error(value.error || "That didn't send. Try again.");
+	if (!res.ok)
+		throw Object.assign(new Error(value.error || "That didn't send. Try again."), { status: res.status });
 	return value;
 }
 
 async function ask(data: object) {
 	const at = token;
-	const value = await post(data);
+	const value = await post({ ...data, sharedV });
 	if (at !== token) return;
+	// an older reply can land late; never step back
+	if (value.shared && value.shared.v > sharedV) {
+		sharedV = value.shared.v;
+		sharedFlow.set(value.shared.board);
+		try {
+			sessionStorage.setItem(KEPT, JSON.stringify({ code, board: value.shared.board }));
+		} catch {
+			// no room to keep it; it comes again with signal
+		}
+	}
 	// a reply already on its way can't bring back a card I've just dealt with
 	const inbox = (value.inbox as Incoming[]).filter((c) => !gone.has(c.cid));
 	cardBox.set({ on: true, here: value.here, inbox, sent: value.sent });
@@ -137,9 +178,15 @@ async function poll() {
 /** An empty token means no round, or no partner code. */
 export function followCards(nextCode: string, nextToken: string) {
 	if (nextToken === token) return;
-	line?.close();
-	line = undefined;
+	hangUp();
+	sharedV = 0;
 	code = nextCode;
+	// the last copy seen, so a reload with no signal still shows it
+	let kept: { code: string; board: Board } | null = null;
+	try {
+		kept = JSON.parse(sessionStorage.getItem(KEPT) || 'null');
+	} catch {}
+	sharedFlow.set(nextToken && kept?.code === nextCode ? kept.board : null);
 	token = nextToken;
 	cardBox.set(empty);
 	void poll();
@@ -187,3 +234,7 @@ export function standing(key: string, names: Map<string, string>, sent = get(car
 		})
 		.join(' · ');
 }
+
+export const startShared = (title: string, invert: boolean, columns: string[]) =>
+	ask({ action: 'shared-start', title, invert, columns });
+export const sharedEdit = (edit: Edit) => ask({ action: 'shared-edit', edit });
