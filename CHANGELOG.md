@@ -7,6 +7,9 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 The first steps toward an all in one app. It is its own copy of the beta with its own saves, so it can't disturb your flows elsewhere.
 
 - Fixes: one very long flow name no longer squeezes the tab row to a single name; a line you're typing and the speech timer survive a reload; a card that can't send now says to check your connection; a reload right after tapping Add no longer loses the card; a damaged block file now says so plainly and leaves your loaded one alone.
+- Press and hold an argument on your flow to mark it to be read; hold again to unmark. No copy bubble on a box with words in it. Holding a block in the Speech builder ticks it.
+- "first" (who speaks first) now stays on through a reload, for that round only.
+- Switching a new flow between aff and neg no longer makes its tab drop out of the row.
 - A Speech tab that reads like your Verbatim file: your answers in flow order, cards under each, highlights and underlines kept. Text size is yours to set.
 - R2R (ready to read): on shows only the words you say, off shows the whole card.
 - Send cards to your partner: tick them in the Speech builder and send. They add or dismiss, and you see which. Partner code only, and a card is deleted from the server once they've picked. Both of you need to be on /revolution.
