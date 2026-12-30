@@ -6,12 +6,6 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 - When creating or joining a round doesn't work (like too many new rounds), the reason now shows in a card above the buttons
 
-## December 30, 2026: one flow you both type in (Revolution)
-
-- Shared: in a round with the partner code, one flow both partners add to and type in, one person per card
-- Keeps what you typed when signal drops and catches up after. Save a copy to keep it past the round
-- Not in it yet: delete, move and undo
-
 ## December 30, 2026: Up to date help
 
 - the tutorial, help and front page now match what each site does
