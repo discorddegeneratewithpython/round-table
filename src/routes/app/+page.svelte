@@ -358,7 +358,41 @@
 		$focusId = null;
 	}
 
+	// The very first flow asks which debate it is, so the columns are right from the start.
+	const STYLES = settings.data.debateStyle.detail as { options: string[] };
+	let styleAsk: HTMLDialogElement;
+	let askedFor: 'primary' | 'secondary' = 'primary';
+	function firstTime() {
+		try {
+			return (
+				!localStorage.getItem('style-asked') &&
+				$nodes.root.children.length === 0 &&
+				Object.keys(JSON.parse(localStorage.getItem('savedFlows') || '{}')).length === 0 &&
+				settings.data.debateStyle.value === settings.data.debateStyle.auto
+			);
+		} catch {
+			return false;
+		}
+	}
+	function pickStyle(index: number | null) {
+		if (!styleAsk.open) return;
+		styleAsk.close();
+		try {
+			localStorage.setItem('style-asked', '1');
+		} catch {}
+		if (index === null) return;
+		settings.setValue('debateStyle', index);
+		settings.saveToLocalStorage();
+		const style = getDebateStyleFlow(askedFor);
+		if (style) addFlow(style);
+	}
+
 	function addFlow(style: DebateStyleFlow) {
+		if (firstTime()) {
+			askedFor = style.invert ? 'secondary' : 'primary';
+			styleAsk.showModal();
+			return;
+		}
 		blurFlow();
 		let id = addNewFlow($nodes.root.children.length, style, switchSpeakers);
 		if (id != null) {
@@ -856,6 +890,17 @@
 	on:dragover={fileOver}
 	on:drop={readUploadDragged}
 />
+<dialog class="style-ask" bind:this={styleAsk} aria-labelledby="style-ask-title" on:cancel={() => pickStyle(null)}>
+	<h2 id="style-ask-title">What are you debating?</h2>
+	<div>
+		{#each STYLES.options.slice(0, 11) as option, i}
+			<button type="button" on:click={() => pickStyle(i)}>{option}</button>
+		{/each}
+	</div>
+	<p>You can change this later in settings.</p>
+	<button type="button" class="later" on:click={() => pickStyle(null)}>Cancel</button>
+</dialog>
+
 <main class:activeMouse class:presenting={$presenting} class:locked class="palette-plain">
 	<input id="uploadId" type="file" multiple hidden on:change={readUpload} />
 	{#if $storageWarning}
@@ -1122,6 +1167,48 @@
 {#if Desk}<svelte:component this={Desk} bind:this={roundDesk} />{/if}
 
 <style>
+	.style-ask {
+		width: min(22rem, calc(100vw - 32px));
+		max-height: calc(100vh - 32px);
+		box-sizing: border-box;
+		padding: 18px;
+		border: 1px solid var(--background-active);
+		border-radius: calc(var(--border-radius) * 2);
+		background: var(--background);
+		color: var(--text);
+		text-align: center;
+	}
+	.style-ask::backdrop {
+		background: rgb(0 0 0 / 0.55);
+	}
+	.style-ask h2 {
+		margin: 0 0 12px;
+		font-size: 1.15rem;
+	}
+	.style-ask div {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+	}
+	.style-ask button {
+		font: inherit;
+		min-height: 44px;
+		padding: 6px 8px;
+		border: 1px solid var(--background-active);
+		border-radius: var(--border-radius);
+		background: var(--background-secondary);
+		color: inherit;
+		cursor: pointer;
+	}
+	.style-ask p {
+		font-size: 0.85rem;
+		opacity: 0.7;
+	}
+	.style-ask .later {
+		border: 0;
+		background: none;
+		min-height: 36px;
+	}
 	.speech-open {
 		flex: none;
 		display: flex;
