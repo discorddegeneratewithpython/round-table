@@ -30,6 +30,8 @@ const text = `<noscript>
 				<li>Flow with speech columns, keyboard shortcuts and timers</li>
 				<li>Keep flows in folders, search them and go back to older versions</li>
 				<li>Speech drop by round code, partner flow by partner code</li>
+				<li>Team notes with your partner, and QR or text invites</li>
+				<li>Cloud backup with a recovery key, no account</li>
 				<li>Build a speech from your block file</li>
 				<li>Tournament workspaces for rounds, RFDs and files</li>
 				<li>Core, the new efficient engine, in beta</li>
