@@ -154,33 +154,62 @@
 		.waiting {
 			padding-bottom: 3px;
 		}
-		/* sweeps left to right, picking up speed, again and again */
+		/* quiet names: only mine-or-theirs gets a faint tint, the rest is plain text */
+		.choices button {
+			flex: 0 1 140px;
+			background: transparent !important;
+			border-color: transparent !important;
+			color: var(--text-weak) !important;
+			font-weight: 500 !important;
+			font-size: 0.85rem;
+		}
+		.choices button[aria-pressed='true'] {
+			background: color-mix(in srgb, var(--brand) 22%, transparent) !important;
+			color: var(--text) !important;
+			font-weight: 700 !important;
+		}
+		/* two streaks glide left to right, speeding up, inside a faint track. Each one
+		   leaves the track before it starts over, so the loop has no jump */
 		.loader {
 			display: block;
 			position: absolute;
-			left: 0;
-			right: 0;
-			bottom: env(safe-area-inset-bottom);
-			height: 3px;
+			left: 16px;
+			right: 16px;
+			bottom: calc(env(safe-area-inset-bottom) + 4px);
+			height: 4px;
+			overflow: hidden;
+			border-radius: 4px;
+			background: color-mix(in srgb, var(--brand) 22%, transparent);
 		}
+		.loader::before,
 		.loader::after {
 			content: '';
 			position: absolute;
-			top: 0;
-			bottom: 0;
-			left: 0;
-			width: 40%;
-			border-radius: 3px;
-			background: linear-gradient(90deg, transparent, var(--brand));
-			animation: sweep 1.5s cubic-bezier(0.55, 0.05, 0.85, 0.4) infinite;
+			inset: 0;
+			transform: translateX(-100%);
+			will-change: transform;
+			animation: sweep 1.8s cubic-bezier(0.45, 0.05, 0.75, 0.6) infinite;
 		}
+		.loader::after {
+			animation-delay: 0.9s;
+		}
+		/* the streak is the middle of a full-width layer, soft at both ends */
 		@keyframes sweep {
 			from {
-				transform: translateX(-100%);
+				transform: translateX(-75%);
 			}
 			to {
-				transform: translateX(250%);
+				transform: translateX(75%);
 			}
+		}
+		.loader::before,
+		.loader::after {
+			background: linear-gradient(
+				90deg,
+				transparent 25%,
+				color-mix(in srgb, var(--brand), white 25%) 68%,
+				transparent 75%
+			);
 		}
 	}
 </style>
