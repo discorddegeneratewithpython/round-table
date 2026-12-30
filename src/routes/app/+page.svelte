@@ -62,7 +62,7 @@
 	import { focusId, lastFocusIds, selectedFlowId } from '$lib/models/focus';
 	import { isChangelogVersionCurrent } from '$lib/models/version';
 	import { addNewFlow, deleteFlow, moveFlow, replaceNodes } from '$lib/models/nodeDecorateAction';
-	import { getDebateStyleFlow, type DebateStyleFlow } from '$lib/models/debateStyle';
+	import { getDebateStyle, getDebateStyleFlow, type DebateStyleFlow } from '$lib/models/debateStyle';
 
 	import PartnerBoard from '$lib/components/PartnerBoard.svelte';
 	import { liveText, withLive } from '$lib/models/live';
@@ -167,8 +167,10 @@
 	function pickSide(which: 'primary' | 'secondary') {
 		const style = getDebateStyleFlow(which);
 		if (!style || style.invert === flowInvert) return;
+		// the same flow turned over, so its tab stays put instead of one leaving and one dropping in
+		const id = $nodes.root.children[0];
 		replaceNodes(newNodes());
-		addNewFlow(0, style, false);
+		addNewFlow(0, style, false, id);
 		saveNodes($nodes, $sideDocText);
 		const first = $nodes.root.children[0];
 		$selectedFlowId = first;
@@ -193,6 +195,7 @@
 			false
 		);
 		if (restoreOpenWork()) $selectedFlowId = $nodes.root.children[0] ?? null;
+		recallFirst();
 		const keep = () => {
 			resolvePendingAction($nodes);
 			keepOpenWork();
@@ -680,6 +683,41 @@
 	}
 
 	let switchSpeakers = false;
+	// Who speaks first is a coin flip, so it's kept with the round that's open: it
+	// survives a reload, and the next round starts from off.
+	const FIRST_KEY = 'rt-first';
+	let firstRound: { on: boolean; ids: string[] } = { on: false, ids: [] };
+	let firstReady = false;
+	function recallFirst() {
+		if (!revolution) return;
+		try {
+			const kept = JSON.parse(localStorage.getItem(FIRST_KEY) ?? 'null');
+			if (Array.isArray(kept?.ids)) firstRound = { on: !!kept.on, ids: kept.ids };
+		} catch {}
+		switchSpeakers = firstRound.on;
+		firstReady = true;
+	}
+	function keepFirst(on: boolean) {
+		firstRound = { on, ids: firstRound.ids };
+		try {
+			localStorage.setItem(FIRST_KEY, JSON.stringify(firstRound));
+		} catch {}
+	}
+	function followRound(ids: string[]) {
+		if (!ids.length) {
+			if (firstRound.ids.length) switchSpeakers = false;
+		} else if (!ids.some((id) => firstRound.ids.includes(id))) {
+			// another round: its own columns say who opened it
+			const columns = $nodes[ids[ids.length - 1]]?.value as { columns?: string[] } | undefined;
+			switchSpeakers = getDebateStyle().flows.some(
+				(flow) => flow.columnsSwitch?.join() === columns?.columns?.join()
+			);
+		}
+		firstRound = { on: firstRound.on, ids: [...ids] };
+		keepFirst(switchSpeakers);
+	}
+	$: if (firstReady) followRound($nodes.root.children);
+	$: if (firstReady) keepFirst(switchSpeakers);
 	$: $selectedFlowId, $viewing, clearPicked();
 
 	// Custom scrollbar/overflow logic
