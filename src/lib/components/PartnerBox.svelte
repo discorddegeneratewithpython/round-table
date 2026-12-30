@@ -23,7 +23,7 @@
 	import { runs, shift } from '$lib/models/marks';
 	import Icon from './Icon.svelte';
 	import CardNotice from './CardNotice.svelte';
-	import { SHARED, liveOpen, sendDraft, requestCard, releaseCard, keepFirstKey, lineText, watchCard, type CardView } from '$lib/models/live';
+	import { liveOpen, sendDraft, requestCard, releaseCard, keepFirstKey, lineText, watchCard, type CardView } from '$lib/models/live';
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { sendEdit, mergeText } from '$lib/models/partnerView';
 	export let to: string;
@@ -165,7 +165,7 @@
 			e.preventDefault();
 			if (e.shiftKey) reply();
 			else below();
-		} else if (e.key === 'Backspace' && !draft && !node.kids.length && to !== SHARED) {
+		} else if (e.key === 'Backspace' && !draft && !node.kids.length) {
 			if (!tryCard()) { e.preventDefault(); return; }
 			e.preventDefault();
 			// The box may still hold text on their side until my last change lands.
@@ -275,7 +275,7 @@
 					<button type="button" on:click={below}>Below</button>
 					<button type="button" on:click={cross}>Cross</button>
 					<button type="button" on:click={startNote}>Note</button>
-					{#if !node.kids.length && to !== SHARED}<button type="button" on:click={remove}>Delete</button>{/if}
+					{#if !node.kids.length}<button type="button" on:click={remove}>Delete</button>{/if}
 				</div>
 			{/if}
 		</div>

@@ -3,8 +3,6 @@
 	import { inTeam, myName, partners, viewing, partnerKey, type Board } from '$lib/models/partnerView';
 	import { lost, peers } from '$lib/models/presence';
 	import { nodes } from '$lib/models/store';
-	import { SHARED } from '$lib/models/live';
-	import { revolution } from '$lib/beta/track';
 	import type { BoxId } from '$lib/models/node';
 
 	// The speech column a box sits in, on any teammate's flow or mine.
@@ -44,11 +42,6 @@
 					>{p.name}{#if where[partnerKey(p)]}<small>{` in ${where[partnerKey(p)]}`}</small>{/if}</button
 				>
 			{/each}
-			{#if revolution}<button
-					type="button"
-					aria-pressed={$viewing?.key === SHARED}
-					on:click={() => ($viewing = { key: SHARED, name: 'Shared' })}>Shared</button
-				>{/if}
 			{#if !$partners.some((p) => p.boards)}<span class="waiting"
 					><TableMark spin size={18} /> Waiting for your partner to pull up a chair</span
 				>{/if}
