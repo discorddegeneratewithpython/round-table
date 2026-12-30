@@ -888,6 +888,7 @@
 							icon: 'question',
 							onclick: () => openPopup(Help, 'Help'),
 							tooltip: $isChangelogVersionCurrent ? 'help' : 'new updates',
+							caption: revolution ? 'help' : null,
 							tutorialHighlight: 1,
 							notification: !$isChangelogVersionCurrent
 						},
@@ -895,12 +896,14 @@
 							icon: 'gear',
 							onclick: () => openPopup(Settings, 'Settings'),
 							tooltip: 'settings',
+							caption: revolution ? 'settings' : null,
 							tutorialHighlight: 2
 						},
 						{
 							icon: 'file',
 							onclick: () => openPopup(DownloadUpload, 'File'),
 							tooltip: 'file',
+							caption: revolution ? 'file' : null,
 							tutorialHighlight: 3
 						}
 					]}
@@ -929,7 +932,7 @@
 						></button
 					>{#if offlineWhy}<p class="offline-why" role="status">{offlineWhy}</p>{/if}{/if}
 				<button class="round-desk" type="button" on:click={openDesk} aria-label="Round Table"
-					><img src="{base}/favicon.png?v=3" alt="" width="34" height="34" /></button
+					><img src="{base}/favicon.png?v=3" alt="" width="34" height="34" />{#if revolution}<small class="desk-caption">round</small>{/if}</button
 				>
 				{#if !barFolded}<VibePicker />{/if}
 			</div>
@@ -2175,6 +2178,28 @@
 		:global(.grid .sidebar.barFolded > .timer:has(.mini button)) {
 			order: 5;
 			flex: 1 0 100%;
+		}
+	}
+	.desk-caption {
+		display: none;
+	}
+	@media (max-width: 700px) {
+		.desk-caption {
+			display: block;
+			font-size: 10px;
+			line-height: 11px;
+			opacity: 0.75;
+			color: var(--text);
+		}
+		.tools .round-desk {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+		}
+		.tools .round-desk img {
+			width: 22px;
+			height: 22px;
 		}
 	}
 </style>
