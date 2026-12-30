@@ -1,3 +1,26 @@
+<script context="module" lang="ts">
+	// Opening a flow sizes dozens of cards. Shrinking, reading and sizing them one at a
+	// time made the page lay itself out once per card; in one batch it happens once.
+	type Sizing = () => { el: HTMLTextAreaElement; done: (height: number) => void } | null;
+	const waiting = new Set<Sizing>();
+	let frame = 0;
+	function sizeNow(jobs: Sizing[]) {
+		const due = jobs.flatMap((job) => job() ?? []);
+		for (const { el } of due) el.style.height = '0px';
+		const heights = due.map(({ el }) => el.scrollHeight);
+		due.forEach(({ done }, i) => done(heights[i]));
+	}
+	function sizeSoon(job: Sizing) {
+		waiting.add(job);
+		frame ||= requestAnimationFrame(() => {
+			frame = 0;
+			const jobs = [...waiting];
+			waiting.clear();
+			sizeNow(jobs);
+		});
+	}
+</script>
+
 <script lang="ts">
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { settings } from '$lib/models/settings';
@@ -26,23 +49,38 @@
 
 	let lastValue: string | undefined;
 	let lastBold: boolean | undefined;
+	function sizing(force?: boolean) {
+		if (!textarea || (lastValue === value && lastBold === bold && !force)) return null;
+		textarea.value = textarea.value.replace(/\r?\n|\r/g, '');
+		return {
+			el: textarea,
+			done: (height: number) => {
+				textHeight = height;
+				textarea.style.height = height + 'px';
+				lastValue = value;
+				lastBold = bold;
+			}
+		};
+	}
 	export function autoHeight(force?: boolean) {
-		if (textarea && (lastValue !== value || lastBold !== bold || force)) {
-			textarea.value = textarea.value.replace(/\r?\n|\r/g, '');
-			textarea.style.height = '0px';
-			textHeight = textarea.scrollHeight;
-			textarea.style.height = textHeight + 'px';
-
-			lastValue = value;
-			lastBold = bold;
-		}
+		sizeNow([() => sizing(force)]);
+	}
+	const size = () => sizing();
+	const resize = () => sizing(true);
+	/** Like autoHeight, for when many cards are sized at once. */
+	export function autoHeightSoon() {
+		sizeSoon(size);
 	}
 	onDestroy(settings.subscribe(['fontSize'], () => autoHeight(true)));
 	onMount(() => {
-		requestAnimationFrame(() => autoHeight());
-		const reflow = () => autoHeight(true);
+		sizeSoon(size);
+		const reflow = () => sizeSoon(resize);
 		window.addEventListener('rt-reflow', reflow);
-		return () => window.removeEventListener('rt-reflow', reflow);
+		return () => {
+			window.removeEventListener('rt-reflow', reflow);
+			waiting.delete(size);
+			waiting.delete(resize);
+		};
 	});
 	export const focus = () => {
 		// only focus if not already focused

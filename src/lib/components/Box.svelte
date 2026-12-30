@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AI } from '$lib/models/ai';
 	import { hold, tapInto } from '$lib/models/hold';
 	import DraftHint from './DraftHint.svelte';
 	import { inTeam, mergeText, myName, partners } from '$lib/models/partnerView';
@@ -78,7 +79,7 @@
 			} else {
 				box = node.value;
 
-				requestAnimationFrame(() => updateTextHeight && updateTextHeight());
+				void tick().then(() => updateTextHeight && updateTextHeight());
 				// It's likely a good idea to wait until right before the next repaint to call autoheight
 				// Also it creates more parity with dev
 			}
@@ -949,7 +950,7 @@
 							bind:this={textarea}
 							on:paste={handlePaste}
 							on:beforeinput={handleBeforeInput}
-							bind:autoHeight={updateTextHeight}
+							bind:autoHeightSoon={updateTextHeight}
 							bind:textHeight={extensionIconSize}
 							placeholder={box.placeholder ?? (node.level == 1 && index() == 0 ? 'type here' : '')}
 							readonly={showing || (box?.isExtension ?? false)}
@@ -1117,7 +1118,7 @@
 			{@const where = standing(`a:${String(id)}`, new Map($partners.map((p) => [p.id ?? '', p.name])), $cardBox.sent)}
 			{#if where}<small role="status">{where}</small>{/if}
 		{/if}
-		<button type="button" on:click={requestResponses}>Generate analytics</button>
+		{#if AI}<button type="button" on:click={requestResponses}>Generate analytics</button>{/if}
 		<button type="button" on:click={() => prepMenu.close()}>Done</button>
 	</dialog>
 {/if}

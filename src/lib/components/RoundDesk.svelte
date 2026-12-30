@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AI } from '$lib/models/ai';
 	import { hold } from '$lib/models/hold';
 	import { onMount, tick } from 'svelte';
 	import { nodes } from '$lib/models/store';
@@ -1515,8 +1516,9 @@
 			{/if}
 		{:else if tab === 'prep'}
 			<p>
-				Right-click flow boxes to mark them <strong>Extend</strong>, <strong>Read</strong>, or
-				<strong>Drop</strong>. Unmarked and dropped notes stay out of the draft.
+				Press and hold an argument on your flow to mark it <strong>Read</strong>. Tap its ⋯ (or
+				right-click it) for <strong>Extend</strong> and <strong>Drop</strong>. Unmarked and dropped
+				notes stay out of the draft.
 			</p>
 			<div class="card">
 				<strong>{scoped.length} flow note{scoped.length === 1 ? '' : 's'} selected</strong><label
@@ -1642,11 +1644,11 @@
 							on:click={() =>
 								save(new Blob([draft || localOutline], { type: 'text/plain' }), 'speech-draft.txt')}
 							>Download draft</button
-						><button
+						>{#if AI}<button
 							disabled={aiBusy || !access || !aiAllowed}
 							class="primary"
 							on:click={generateSpeech}>Generate AI speech</button
-						>
+						>{/if}
 					</div>
 				</div>
 			{/if}
@@ -1667,7 +1669,7 @@
 					>
 				</div>{/if}
 		{/if}
-		{#if tab !== 'partner' && tab !== 'seat'}
+		{#if AI && tab !== 'partner' && tab !== 'seat'}
 			<details class="card" open={tab === 'analytics' && !aiAllowed}>
 				<summary>AI setup and privacy</summary>
 				<p class="muted">
