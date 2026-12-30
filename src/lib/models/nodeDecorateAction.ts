@@ -115,7 +115,8 @@ export const addNewFlow = decorate(function (
 	nodes: Nodes,
 	index: number,
 	style: DebateStyleFlow,
-	switchSpeakers = false
+	switchSpeakers = false,
+	keepId?: ReturnType<typeof newFlowId>
 ) {
 	const starterBoxes = style.starterBoxes;
 	let columns;
@@ -124,7 +125,7 @@ export const addNewFlow = decorate(function (
 	} else {
 		columns = style.columns;
 	}
-	const id = newFlowId();
+	const id = keepId ?? newFlowId();
 	const addAction: AddAction<Flow> = {
 		tag: 'add',
 		parent: 'root',
