@@ -69,12 +69,6 @@
 					component: SharingScene
 				},
 				{
-					title: 'Team Notes',
-					detail: 'one notes page for you and your partner. opponents never see it.',
-					component: ListScene,
-					props: { rows: ['their weak link', 'ask in cross', 'go for turns', 'save 2 min prep'] }
-				},
-				{
 					title: 'Your Own Format',
 					detail: 'type your own columns and speech times, for whatever your league made up.',
 					component: TabScene
@@ -84,12 +78,6 @@
 					detail:
 						'answer two columns over when nobody said anything in between. type "1." to start a numbered stack.',
 					component: KeyboardScene
-				},
-				{
-					title: 'Cloud Backup',
-					detail:
-						'no account. your flows are locked on your device before they leave, and you get a recovery key.',
-					component: DriveScene
 				}
 			]
 		}
@@ -163,8 +151,14 @@
 				{
 					title: 'Partner Flow and Sharing',
 					detail:
-						"give your partner the partner code and peek at their flow (and fix it) while they're still writing. opponents can't.",
+						"give your partner the partner code and peek at their flow (and fix it) while they're still writing. invite them with a QR code or a ready-to-send text. opponents can't see it.",
 					component: SharingScene
+				},
+				{
+					title: 'Team Notes',
+					detail: 'one notes page for you and your partner. opponents never see it.',
+					component: ListScene,
+					props: { rows: ['their weak link', 'ask in cross', 'go for turns', 'save 2 min prep'] }
 				},
 				{
 					title: 'Speech Builder',
@@ -201,6 +195,12 @@
 					title: 'Fabulous Files',
 					detail: 'take your flow with you as an Excel file, or as a JSON file you can open again later.',
 					component: ConvertScene
+				},
+				{
+					title: 'Cloud Backup',
+					detail:
+						'no account. your flows are locked on your device before they leave, and a recovery key brings them to your other devices.',
+					component: DriveScene
 				}
 			]
 		},
