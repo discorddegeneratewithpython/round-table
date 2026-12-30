@@ -274,13 +274,26 @@
 		const strip = namesStrip;
 		if (!strip) return;
 		strip.classList.remove('paged', 'names-fill');
+		const speaker = strip.parentElement?.querySelector<HTMLElement>('.addTab > .switch');
+		speaker?.classList.remove('worded');
 		if (getComputedStyle(strip).display === 'contents') return;
 		const gap = 2;
-		const room = strip.clientWidth;
+		let room = strip.clientWidth;
 		const names = Array.from(strip.querySelectorAll<HTMLElement>('li'));
 		if (!names.length || !room) return;
+		// measured unstretched: names normally grow to fill the strip
+		strip.classList.add('measuring');
 		const widths = names.map((el) => el.querySelector('button')!.getBoundingClientRect().width);
+		strip.classList.remove('measuring');
 		const total = widths.reduce((sum, w) => sum + w + gap, -gap);
+		// "first" is spelled out only while every name still fits beside it
+		if (speaker?.offsetWidth) {
+			const short = widths.reduce((sum, w) => sum + Math.min(w, 68) + gap, -gap);
+			const before = speaker.offsetWidth;
+			speaker.classList.add('worded');
+			if (short > room - (speaker.offsetWidth - before)) speaker.classList.remove('worded');
+			else room = strip.clientWidth;
+		}
 		if (total > room + 1) {
 			// one long name is cut short with dots; it must not make every name page-wide
 			const widest = Math.min(room, 68, Math.ceil(Math.max(...widths)));
@@ -1594,6 +1607,10 @@
 		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.names-fill > ul) {
 			flex: 1 0 100%;
 		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.measuring > ul),
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.measuring > ul > li) {
+			flex: 0 0 auto;
+		}
 		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.paged > ul) {
 			flex: 0 0 auto;
 		}
@@ -1616,9 +1633,21 @@
 			margin-left: 0;
 			margin-right: 0;
 		}
-		/* "first" stays put beside + aff and + neg, as its arrow alone, lit while it's on */
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab > .switch) {
+		/* "first" stays put left of + aff and + neg, pointing at them, lit while it's on.
+		   fit() spells the word out when there is room for it. */
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab > .switch) {
 			order: -1;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab > .switch button) {
+			flex-direction: row-reverse;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab > .switch button svg) {
+			transform: rotate(180deg);
+			/* the chevron fills its box, so it is drawn smaller than the plus signs' */
+			width: 12px !important;
+			height: 12px !important;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab > .switch) {
 			display: flex;
 		}
 		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab > .switch button) {
@@ -1628,6 +1657,14 @@
 			height: 36px;
 			padding: 0 !important;
 			font-size: 0;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab > .switch.worded button) {
+			display: flex;
+			flex-direction: row-reverse;
+			align-items: center;
+			width: auto;
+			padding: 0 4px !important;
+			font-size: inherit;
 		}
 		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab > .switch button svg) {
 			width: 18px;
