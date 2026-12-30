@@ -43,7 +43,7 @@
 				>
 			{/each}
 			{#if !$partners.some((p) => p.boards)}<span class="waiting"
-					><TableMark spin size={18} /> Waiting for your partner to pull up a chair</span
+					><TableMark size={18} /> Waiting for your partner to pull up a chair</span
 				>{/if}
 			{#if $lost}<span class="lost" role="status">Reconnecting…</span>{/if}
 		</div>

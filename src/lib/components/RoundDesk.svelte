@@ -495,6 +495,21 @@
 	}
 	// a short window shouldn't hide why nothing happened
 	const intoView = (node: HTMLElement) => node.scrollIntoView({ block: 'nearest' });
+	let typed = false;
+	const noteTyping = () => (typed = true);
+	// Ending takes a second tap, so a stray one does nothing.
+	let ending = false;
+	let endingTimer: ReturnType<typeof setTimeout>;
+	function endRound() {
+		clearTimeout(endingTimer);
+		if (!ending) {
+			ending = true;
+			endingTimer = setTimeout(() => (ending = false), 4000);
+			return;
+		}
+		ending = false;
+		void leave();
+	}
 	async function api(action?: string, data = {}, file?: File | null): Promise<RoomState> {
 		let body: string | FormData | undefined = action
 			? JSON.stringify({ code, ...data, action })
@@ -505,6 +520,8 @@
 			form.set('file', file);
 			body = form;
 		}
+		const tell = !action && typed;
+		if (tell) typed = false;
 		const res = await fetch('/api/round', {
 			// A file needs longer on tournament wifi. The browser sets the form's content type.
 			method: action ? 'POST' : 'GET',
@@ -515,6 +532,7 @@
 				'x-round-code': code,
 				'x-round-token': token,
 				'x-round-version': version,
+				...(tell ? { 'x-round-typed': '1' } : {}),
 				...(team ? { 'x-round-at': myPlace() } : {}),
 				...(engine ? holding() : {})
 			},
@@ -826,7 +844,7 @@
 	function failed(e: unknown) {
 		if ((e as { status?: number }).status === 401) {
 			reset();
-			roomError = 'That round has ended (rooms close after 4 hours). Create or join a new one.';
+			roomError = 'That round has ended (rooms close after 4 hours, or after 10 quiet minutes). Create or join a new one.';
 		} else if (e instanceof TypeError || (e as Error).name === 'TimeoutError') {
 			lost.set(true);
 			peers.set([]);
@@ -915,6 +933,7 @@
 		void restore();
 		try { name ||= localStorage.getItem('rt-name') ?? ''; } catch {}
 		window.addEventListener('pagehide', keepSpeech);
+		window.addEventListener('input', noteTyping, true);
 		const timer = setInterval(pace, 500);
 		const dropped = () => {
 			if (!token) return;
@@ -941,6 +960,7 @@
 			clearInterval(timer);
 			window.removeEventListener('offline', dropped);
 			window.removeEventListener('pagehide', keepSpeech);
+			window.removeEventListener('input', noteTyping, true);
 			for (const sign of signs) window.removeEventListener(sign, wake, true);
 			document.removeEventListener('visibilitychange', wake);
 			window.removeEventListener('online', back);
@@ -1211,8 +1231,16 @@
 <dialog bind:this={dialog} aria-labelledby="round-title">
 	<header>
 		<h2 id="round-title"><TableMark size={26} /> Round Table</h2>
-		<button class="quiet" type="button" on:click={() => dialog.close()}>Close</button>
+		<div class="head-buttons">
+			{#if token}<button class="quiet end" class:armed={ending} type="button" disabled={busy} on:click={endRound}
+					>{ending ? 'Tap again to end' : 'End round'}</button
+				>{/if}
+			<button class="quiet" type="button" on:click={() => dialog.close()}>Close</button>
+		</div>
 	</header>
+	{#if ending}<p class="end-note" role="status">
+			You leave the round. If nobody else is in it, it closes and dropped speeches are deleted. Your flows stay.
+		</p>{/if}
 	<nav aria-label="Round tools">
 		<button class:active={tab === 'partner'} on:click={() => (tab = 'partner')}
 			>Partner flow</button
@@ -1467,7 +1495,6 @@
 							>
 						</div>
 					</div>{/if}
-				<button class="quiet leave" disabled={busy} on:click={leave}>Leave round</button>
 			{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
 			{#if roomStatus}<p role="status">{roomStatus}</p>{/if}
 		{:else if tab === 'partner'}
@@ -1482,7 +1509,7 @@
 					View on board to read and edit their flow. "Possible gap" only means the next column is empty.
 				</p>{/if}
 				{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
-				{#if engine}<button
+				{#if engine}<button class="notes"
 						type="button"
 						on:click={() => {
 							settings.setValue('showSideDoc', true);
@@ -1490,11 +1517,11 @@
 							dialog.close();
 						}}>Open team notes</button
 					>{/if}
-				{#if !partners.length}<div class="empty">
-						<TableMark spin size={44} /><strong>Your partner's chair is empty</strong><span
-							>No partner has joined yet. Send them your invite.</span
+				{#if !partners.length}<div class="empty chair">
+						<TableMark size={44} /><strong>Your partner's chair is empty</strong><span
+							>Send your teammate this invite so you can see and edit each other's flows.</span
 						>
-						{#if engine}<RoundInvite kind="partner" code={team} ready={partnerReady} bind:active={inviteOpen} />{/if}
+						{#if engine}<RoundInvite bare kind="partner" code={team} ready={partnerReady} bind:active={inviteOpen} />{/if}
 					</div>{/if}
 				{#each partners as partner}
 					<article class="card partner">
@@ -2170,14 +2197,15 @@
 		dialog {
 			width: 100vw;
 			max-width: 100vw;
-			height: 100dvh;
-			max-height: 100dvh;
-			margin: 0;
-			border-radius: 0;
+			height: fit-content;
+			max-height: calc(100dvh - env(safe-area-inset-top));
+			margin: auto 0 0;
+			border-radius: 18px 18px 0 0;
 			border: 0;
+			border-top: 1px solid var(--background-active);
 		}
 		header {
-			padding-top: calc(12px + env(safe-area-inset-top));
+			padding-top: 12px;
 		}
 		dialog[open] {
 			display: flex;
@@ -2189,7 +2217,7 @@
 		}
 		.body {
 			order: 2;
-			flex: 1;
+			flex: 0 1 auto;
 			min-height: 0;
 			overflow-y: auto;
 			overscroll-behavior: contain;
@@ -2266,5 +2294,33 @@
 			-webkit-user-select: none;
 			user-select: none;
 		}
+	}
+	.empty.chair {
+		gap: 8px;
+		padding: 20px 16px;
+		background: var(--background-secondary);
+		border: 1px solid var(--background-active);
+		border-radius: 14px;
+	}
+	button.notes {
+		display: block;
+		width: 100%;
+		min-height: 48px;
+		margin: 0 0 4px;
+		border: 1px solid var(--background-active);
+		border-radius: 14px;
+	}
+	.head-buttons {
+		display: flex;
+		gap: 8px;
+	}
+	button.end.armed {
+		background: var(--brand);
+		color: white;
+	}
+	.end-note {
+		margin: 0 20px 10px;
+		font-size: 0.86rem;
+		text-align: right;
 	}
 </style>

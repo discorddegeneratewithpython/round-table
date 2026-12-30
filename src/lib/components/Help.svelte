@@ -50,7 +50,7 @@
 			'How do I join or start a round?',
 			[
 				'Press the **Round Table** button. Type your name and **Start a new table**, then send people the round code. They enter it with their name and **Join the table**.',
-				'Rooms close after 4 hours and hold up to 12 people. No signal means no room, but the rest of the app keeps working.'
+				'**End round** takes you out; the last one out closes it. A room also closes after 10 quiet minutes (nobody typing, dropping a speech or joining) or 4 hours, and its dropped speeches go with it. Rooms hold up to 12 people. No signal means no room, but the rest of the app keeps working.'
 			]
 		],
 		[
