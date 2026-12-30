@@ -2,6 +2,13 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 30, 2026: 1.8 Foolproof
+
+- Easier to start with: your first flow asks what you are debating, the tools and menus say what they do, and a wrong code tells you once
+- Easier to get your partner in: a QR code or ready-to-send invite, both codes shown when a round starts, and only a name to type after scanning
+- On the main site now: team notes, cloud backup and End round
+- New Mac and Windows installers
+
 ## December 30, 2026: easier the first time
 
 - Starting a round shows both codes, one marked for your partner and one for opponents
