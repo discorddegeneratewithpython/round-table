@@ -1042,7 +1042,7 @@
 	<ul class="children" class:isFolded>
 		{#each node.children as childId, at (childId)}
 			{#if engine && box == null}
-				<Lazy id={asBox(childId)} eager={at < 8}>
+				<Lazy id={asBox(childId)} eager={at < 3}>
 					<svelte:self
 						id={childId}
 						addSibling={addChild}
