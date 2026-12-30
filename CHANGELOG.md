@@ -2,6 +2,22 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 30, 2026: a clearer message at the table
+
+- When creating or joining a round doesn't work (like too many new rounds), the reason now shows in a card above the buttons
+
+## December 30, 2026: one flow you both type in (Revolution)
+
+- Shared: in a round with the partner code, one flow both partners add to and type in, one person per card
+- Keeps what you typed when signal drops and catches up after. Save a copy to keep it past the round
+- Not in it yet: delete, move and undo
+
+## December 30, 2026: Up to date help
+
+- the tutorial, help and front page now match what each site does
+- desktop app download link on the front page
+- fixed: when signal dropped in a round, typing could stay hidden for about 20 seconds (beta and revolution)
+
 ## December 30, 2026: the tidier look reaches Round Table and the beta
 
 - Labels under the top icons on phones, a shorter argument menu, compact labeled timers
