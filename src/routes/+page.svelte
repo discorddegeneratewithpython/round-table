@@ -113,6 +113,12 @@
 					component: SharingScene
 				},
 				{
+					title: 'One Shared Flow',
+					detail:
+						'not yours or theirs: one flow you both type in, live. one person per card, and save a copy to keep it.',
+					component: SharingScene
+				},
+				{
 					title: 'Ready to Read',
 					detail:
 						'R2R on is only the words you say. off is the whole card. put in your words per minute and the read time is yours.',
