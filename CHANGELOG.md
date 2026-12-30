@@ -4,6 +4,9 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 ## December 30, 2026: less empty space
 
+- On a phone, the Round Table menu sits in the middle of the screen
+- The partner bar is now a small pill at the bottom of the screen
+- The hint in the name and code boxes clears when you tap in
 - On a phone, the Round Table menu is only as tall as what's in it
 
 ## December 30, 2026: end round
