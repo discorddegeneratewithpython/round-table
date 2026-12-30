@@ -2,6 +2,15 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 30, 2026: easier the first time
+
+- Starting a round shows both codes, one marked for your partner and one for opponents
+- Scanning an invite asks only for your name, then puts you at the table
+- Your first flow asks what you are debating, so the columns are right
+- "aff first" / "neg first" says who speaks first, and deleting a whole flow moved into a menu
+- Words under the card tools, a bigger card menu, plainer names in the file menu
+- A wrong code shows its message once, and a new flow is "Untitled flow" everywhere
+
 ## December 30, 2026: a safety fix
 
 - The main site no longer goes blank if this browser has a format saved that it does not know, such as one picked on the beta. It uses the default format instead.
