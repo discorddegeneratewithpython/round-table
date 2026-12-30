@@ -154,7 +154,23 @@
 		$analyticRequest = null;
 	}
 	// A brand new flow starts on the first side and can be switched until something is written.
+	// what the clock is showing, for the toolbar's layout
+	let timersOpen = false;
+	let timersMini = false;
 	$: current = $selectedFlowId ? $nodes[$selectedFlowId] : undefined;
+	// The tab list measures itself whenever it's handed a list, so hand it a new one only
+	// when a tab changes, not on every card.
+	let tabIds: typeof $nodes.root.children = [];
+	let tabsDrawn = '';
+	$: {
+		const now = JSON.stringify(
+			$nodes.root.children.map((id) => [id, $nodes[id]?.value.content, $nodes[id]?.value.invert])
+		);
+		if (now !== tabsDrawn) {
+			tabsDrawn = now;
+			tabIds = [...$nodes.root.children];
+		}
+	}
 	$: flowInvert = current?.value.tag === 'flow' && current.value.invert;
 	$: untouched =
 		current?.value.tag === 'flow' &&
@@ -877,8 +893,15 @@
 			<button type="button" aria-label="Dismiss" on:click={() => (deleted = null)}>&times;</button>
 		</div>
 	{/if}
-	<div class="grid" class:showPrelude={atHome}>
-		<div class="sidebar" class:canFold class:barFolded>
+	<div class="grid" class:showPrelude={atHome} class:grid-folded={barFolded}>
+		<div
+			class="sidebar"
+			class:canFold
+			class:barFolded
+			class:has-speech={revolution}
+			class:timers-open={timersOpen}
+			class:timers-mini={timersMini}
+		>
 			<div class="header">
 				<ButtonBar
 					resize
@@ -950,8 +973,17 @@
 				><Icon name="home" /><span>Home</span></button
 			>
 			<PartnerSwitch />
-			<div class="tabs" class:customScrollbar={settings.data.customScrollbar.value}>
-				<div class="tabScroll">
+			<div
+				class="tabs"
+				class:has-speech={revolution}
+				class:customScrollbar={settings.data.customScrollbar.value}
+			>
+				<div
+					class="tabScroll"
+					class:has-speech={revolution}
+					class:has-tabs={!$viewing && tabIds.length > 0}
+					class:has-theirs={$viewing && !!theirs?.length}
+				>
 					{#if revolution}
 						<button
 							class="speech-open"
@@ -983,7 +1015,7 @@
 							>
 						{/each}
 					{:else}
-						<SortableList list={$nodes.root.children} on:sort={handleSort} let:index>
+						<SortableList list={tabIds} on:sort={handleSort} let:index>
 							<Tab
 								on:click={() => clickTab($nodes.root.children[index])}
 								flowId={$nodes.root.children[index]}
@@ -998,7 +1030,7 @@
 				</div>
 			</div>
 			<div class="timer">
-				<Timers />
+				<Timers bind:open={timersOpen} bind:mini={timersMini} />
 			</div>
 		</div>
 		{#if $viewing}
@@ -1435,7 +1467,7 @@
 			height: auto !important;
 		}
 		/* with Speech in the row, stop the tabs short of the fold arrow instead of sliding under it */
-		.canFold .tabs:has(.speech-open) {
+		.canFold .tabs.has-speech {
 			padding-right: 0;
 			margin-right: 36px;
 		}
@@ -1494,11 +1526,11 @@
 			padding-right: 36px;
 		}
 		:global(.grid .sidebar.barFolded > .header),
-		:global(.grid .sidebar.barFolded > .timer:not(:has(.timer)):not(:has(.mini button))) {
+		:global(.grid .sidebar.barFolded:not(.timers-open):not(.timers-mini) > .timer) {
 			display: none;
 		}
 		/* the board takes over the row the toolbar left (overhaul.css allows 252px for it) */
-		:global(.grid:has(> .sidebar.barFolded) > .flow) {
+		:global(.grid.grid-folded.grid-folded > .flow) {
 			--view-height: calc(100dvh - 196px - env(safe-area-inset-bottom));
 		}
 		:global(.grid .sidebar.barFolded > .tools) {
@@ -1515,7 +1547,7 @@
 			gap: 2px;
 		}
 		:global(.grid .sidebar > .header button),
-		:global(.grid .sidebar > .timer:not(:has(.timer)) .buttons > button) {
+		:global(.grid .sidebar:not(.timers-open) > .timer .buttons > button) {
 			width: 40px;
 			min-width: 40px;
 			padding-left: 0;
@@ -1523,8 +1555,8 @@
 			justify-content: center;
 		}
 		/* an open or running clock needs a row of its own */
-		:global(.grid .sidebar > .timer:has(.timer)),
-		:global(.grid .sidebar > .timer:has(.mini button)) {
+		:global(.grid .sidebar.timers-open > .timer),
+		:global(.grid .sidebar.timers-mini > .timer) {
 			grid-column: 1 / -1;
 			grid-row: 3;
 		}
@@ -1566,35 +1598,35 @@
 		}
 		/* The tab row as before, plus the Speech icon and the fold arrow at the right end.
 		   Only the flow names scroll; + aff and + neg stay put. */
-		:global(.grid .sidebar:not(.barFolded) > .tabs:has(.speech-open)) {
+		:global(.grid .sidebar:not(.barFolded) > .tabs.has-speech) {
 			padding-left: 0;
 		}
-		:global(.grid .sidebar.barFolded:has(.speech-open)) {
+		:global(.grid .sidebar.barFolded.has-speech) {
 			column-gap: 6px;
 		}
-		:global(.grid .sidebar.barFolded > .tabs .tabScroll:has(> .speech-open)) {
+		:global(.grid .sidebar.barFolded > .tabs .tabScroll.has-speech) {
 			gap: 4px;
 		}
-		:global(.grid .sidebar.canFold:not(.barFolded) > .tabs:has(.speech-open)) {
+		:global(.grid .sidebar.canFold:not(.barFolded) > .tabs.has-speech) {
 			margin-right: 30px;
 			padding-right: 0;
 		}
-		:global(.grid .sidebar.barFolded > .tabs:has(.speech-open)) {
+		:global(.grid .sidebar.barFolded > .tabs.has-speech) {
 			margin: 0;
 			padding: 0;
 		}
-		:global(.grid .sidebar:has(.speech-open) > .bar-toggle) {
+		:global(.grid .sidebar.has-speech > .bar-toggle) {
 			width: 28px !important;
 			min-width: 0 !important;
 			justify-self: end !important;
 			margin: 0;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open)) {
+		:global(.grid .sidebar .tabScroll.has-speech) {
 			width: 100%;
 			min-width: 0;
 			gap: 4px;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names) {
+		:global(.grid .sidebar .tabScroll.has-speech > .names) {
 			display: flex;
 			flex: 1 1 0;
 			min-width: 0;
@@ -1606,19 +1638,19 @@
 			scroll-snap-type: x mandatory;
 			scrollbar-width: none;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names::-webkit-scrollbar) {
+		:global(.grid .sidebar .tabScroll.has-speech > .names::-webkit-scrollbar) {
 			display: none;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names > ul) {
+		:global(.grid .sidebar .tabScroll.has-speech > .names > ul) {
 			flex: 1 0 auto;
 			gap: 2px;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names > ul > li),
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names > .their-tab) {
+		:global(.grid .sidebar .tabScroll.has-speech > .names > ul > li),
+		:global(.grid .sidebar .tabScroll.has-speech > .names > .their-tab) {
 			flex: 1 0 auto;
 			scroll-snap-align: start;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names > ul > li button) {
+		:global(.grid .sidebar .tabScroll.has-speech > .names > ul > li button) {
 			box-sizing: border-box;
 			min-width: 36px !important;
 			height: 44px;
@@ -1630,53 +1662,53 @@
 			text-overflow: ellipsis;
 			display: block;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.names-fill > ul) {
+		:global(.grid .sidebar .tabScroll.has-speech > .names.names-fill > ul) {
 			flex: 1 0 100%;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.measuring > ul),
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.measuring > ul > li) {
+		:global(.grid .sidebar .tabScroll.has-speech > .names.measuring > ul),
+		:global(.grid .sidebar .tabScroll.has-speech > .names.measuring > ul > li) {
 			flex: 0 0 auto;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.paged > ul) {
+		:global(.grid .sidebar .tabScroll.has-speech > .names.paged > ul) {
 			flex: 0 0 auto;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.paged > ul > li) {
+		:global(.grid .sidebar .tabScroll.has-speech > .names.paged > ul > li) {
 			flex: 0 0 auto;
 			width: var(--cell);
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab) {
+		:global(.grid .sidebar .tabScroll.has-speech > .addTab) {
 			flex: 0 0 auto;
 			gap: 2px;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab .buttons) {
+		:global(.grid .sidebar .tabScroll.has-speech > .addTab .buttons) {
 			gap: 2px;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab button) {
+		:global(.grid .sidebar .tabScroll.has-speech > .addTab button) {
 			padding-left: 3px;
 			padding-right: 3px;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab button svg) {
+		:global(.grid .sidebar .tabScroll.has-speech > .addTab button svg) {
 			margin-left: 0;
 			margin-right: 0;
 		}
 		/* "first" stays put left of + aff and + neg, pointing at them, lit while it's on.
 		   fit() spells the word out when there is room for it. */
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab > .switch) {
+		:global(.grid .sidebar .tabScroll.has-speech > .addTab > .switch) {
 			order: -1;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab > .switch button) {
+		:global(.grid .sidebar .tabScroll.has-speech > .addTab > .switch button) {
 			flex-direction: row-reverse;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab > .switch button svg) {
+		:global(.grid .sidebar .tabScroll.has-speech > .addTab > .switch button svg) {
 			transform: rotate(180deg);
 			/* the chevron fills its box, so it is drawn smaller than the plus signs' */
 			width: 12px !important;
 			height: 12px !important;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab > .switch) {
+		:global(.grid .sidebar .tabScroll.has-speech.has-tabs.has-tabs > .addTab > .switch) {
 			display: flex;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab > .switch button) {
+		:global(.grid .sidebar .tabScroll.has-speech.has-tabs.has-tabs > .addTab > .switch button) {
 			justify-content: center;
 			min-width: 26px !important;
 			width: 26px;
@@ -1684,7 +1716,7 @@
 			padding: 0 !important;
 			font-size: 0;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab > .switch.worded button) {
+		:global(.grid .sidebar .tabScroll.has-speech.has-tabs.has-tabs > .addTab > .switch.worded button) {
 			display: flex;
 			flex-direction: row-reverse;
 			align-items: center;
@@ -1692,27 +1724,27 @@
 			padding: 0 4px !important;
 			font-size: inherit;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab > .switch button svg) {
+		:global(.grid .sidebar .tabScroll.has-speech.has-tabs.has-tabs > .addTab > .switch button svg) {
 			width: 18px;
 			height: 18px;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab.switch > .switch button) {
+		:global(.grid .sidebar .tabScroll.has-speech.has-tabs.has-tabs > .addTab.switch > .switch button) {
 			background: var(--brand, #7340bf);
 			color: #fff;
 		}
 		/* no flows yet: spread + aff, + neg and first evenly over the row */
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)):not(:has(.their-tab)) > .names) {
+		:global(.grid .sidebar .tabScroll.has-speech:not(.has-tabs):not(.has-theirs) > .names) {
 			display: none;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)) > .addTab) {
+		:global(.grid .sidebar .tabScroll.has-speech:not(.has-tabs) > .addTab) {
 			flex: 1 1 0;
 			justify-content: space-evenly;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)) > .addTab .buttons) {
+		:global(.grid .sidebar .tabScroll.has-speech:not(.has-tabs) > .addTab .buttons) {
 			flex: 2 1 0;
 			justify-content: space-evenly;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)) > .addTab > .switch) {
+		:global(.grid .sidebar .tabScroll.has-speech:not(.has-tabs) > .addTab > .switch) {
 			flex: 1 1 0;
 			display: flex;
 			justify-content: center;
@@ -2109,20 +2141,20 @@
 			justify-self: center;
 		}
 		/* an open clock takes its own row, so the top row has one slot fewer */
-		:global(.grid .sidebar:not(.barFolded):has(> .timer .timer)),
-		:global(.grid .sidebar:not(.barFolded):has(> .timer .mini button)) {
+		:global(.grid .sidebar:not(.barFolded).timers-open.timers-open),
+		:global(.grid .sidebar:not(.barFolded).timers-mini.timers-mini) {
 			--slots: 6;
 		}
-		:global(.grid .sidebar:not(.barFolded):has(> .timer .timer):has(> .tools > .no-wifi)),
-		:global(.grid .sidebar:not(.barFolded):has(> .timer .mini button):has(> .tools > .no-wifi)) {
+		:global(.grid .sidebar:not(.barFolded).timers-open.timers-open:has(> .tools > .no-wifi)),
+		:global(.grid .sidebar:not(.barFolded).timers-mini.timers-mini:has(> .tools > .no-wifi)) {
 			--slots: 7;
 		}
-		:global(.grid .sidebar:not(.barFolded) > .timer:has(.timer)),
-		:global(.grid .sidebar:not(.barFolded) > .timer:has(.mini button)) {
+		:global(.grid .sidebar.timers-open:not(.barFolded) > .timer),
+		:global(.grid .sidebar.timers-mini:not(.barFolded) > .timer) {
 			grid-column: 1 / -1;
 		}
-		:global(.grid .sidebar:not(.barFolded):has(> .timer .timer) > .tools),
-		:global(.grid .sidebar:not(.barFolded):has(> .timer .mini button) > .tools) {
+		:global(.grid .sidebar:not(.barFolded).timers-open.timers-open > .tools),
+		:global(.grid .sidebar:not(.barFolded).timers-mini.timers-mini > .tools) {
 			grid-column: 4 / -1;
 		}
 	}
@@ -2174,8 +2206,8 @@
 			flex: none;
 			margin-left: 0;
 		}
-		:global(.grid .sidebar.barFolded > .timer:has(.timer)),
-		:global(.grid .sidebar.barFolded > .timer:has(.mini button)) {
+		:global(.grid .sidebar.barFolded.timers-open > .timer),
+		:global(.grid .sidebar.barFolded.timers-mini > .timer) {
 			order: 5;
 			flex: 1 0 100%;
 		}
