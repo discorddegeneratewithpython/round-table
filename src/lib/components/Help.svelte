@@ -133,7 +133,9 @@
 						'What is new in revolution?',
 						[
 							'The **Speech** tab lays out your speech in flow order, with cards under each answer. **R2R** shows only the words you say.',
-							'You can tick cards, place them in your partner’s speech and send them. They tap the notice, then **Add**.'
+							'You can tick cards, place them in your partner’s speech and send them. They tap the notice, then **Add**.',
+							'**Shared** is one flow you both type in. In a round with the partner code, tap **Shared** next to your names and pick a side.',
+							'Rounds close after 4 hours, so tap **Save a copy** to keep it. Deleting and undo are not in the shared flow yet.'
 						]
 					]
 			  ] as [string, string[]][])

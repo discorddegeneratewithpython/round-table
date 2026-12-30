@@ -17,7 +17,9 @@
 		{
 			id: 'partner',
 			title: 'Flow together',
-			text: early
+			text: revolution
+				? 'Your partner types live, one person per card. Tap Shared for one flow you both type in.'
+				: early
 				? 'Your partner types live. One person per card at a time.'
 				: 'Give your partner the partner code. See each other’s flows and fix them.'
 		},

@@ -124,7 +124,8 @@
 	import { verbatimCards, spokenCard, wordCount, readOf } from '$lib/models/verbatim';
 	import { keep, recall, forget } from '$lib/models/speechStore';
 	import { speechBlocks, r2r, wpm, fullText, spokenDoc, type CardDoc, type Received } from '$lib/models/speechDoc';
-	import { cardBox, followCards, placeCards, shareSpeech, lineId, lineLabel, finishCard, standing, type Incoming, type Outgoing } from '$lib/models/cards';
+	import { cardBox, followCards, placeCards, shareSpeech, lineId, lineLabel, finishCard, standing, sharedEdit, type Incoming, type Outgoing } from '$lib/models/cards';
+	import { SHARED } from '$lib/models/live';
 	import { revolution } from '$lib/beta/track';
 	import SpeechOrder from './SpeechOrder.svelte';
 	import Seat13 from './Seat13.svelte';
@@ -176,7 +177,7 @@
 	$: myName.set(seatName);
 	$: boardPartners.set(partners);
 	// Fall back to my own board if the partner I'm watching leaves.
-	$: if ($viewing && !partners.some((p) => p.boards && partnerKey(p) === $viewing?.key))
+	$: if ($viewing && $viewing.key !== SHARED && !partners.some((p) => p.boards && partnerKey(p) === $viewing?.key))
 		viewing.set(null);
 	$: notes = summarize($nodes);
 	$: scoped = notes.filter((n) => n.prep === 'extend' || n.prep === 'read');
@@ -493,6 +494,8 @@
 		if (!id) localStorage.setItem('round-device', (id = crypto.randomUUID()));
 		return id;
 	}
+	// a short window shouldn't hide why nothing happened
+	const intoView = (node: HTMLElement) => node.scrollIntoView({ block: 'nearest' });
 	async function api(action?: string, data = {}, file?: File | null): Promise<RoomState> {
 		let body: string | FormData | undefined = action
 			? JSON.stringify({ code, ...data, action })
@@ -608,7 +611,8 @@
 			while ($outbox.length && session === token) {
 				const next = $outbox[0];
 				try {
-					apply(await api('edit', { to: next.to, edit: next.edit }));
+					if (next.to === SHARED) await sharedEdit(next.edit);
+					else apply(await api('edit', { to: next.to, edit: next.edit }));
 					roomError = '';
 				} catch (e) {
 					const status = (e as { status?: number }).status;
@@ -1240,6 +1244,9 @@
 					</div>
 					<input aria-label="Your display name" bind:value={name} maxlength="30" placeholder="what's your name?" autocomplete="nickname" />
 					<input aria-label="Code" class="codebox" bind:value={entry} maxlength="600" placeholder="got a code? paste it here" autocapitalize="characters" autocomplete="off" spellcheck="false" />
+					{#if roomError}<div class="notice" role="alert" use:intoView>
+							<TableMark size={30} /><p>{roomError}</p>
+						</div>{/if}
 					<button class="primary" aria-label="Join round" disabled={busy || !name.trim() || !entry.trim()}>Join the table</button>
 					{#if joining}<p class="loading" role="status">
 							<TableMark spin size={28} /> {joining === 'create' ? 'Setting the table…' : 'Pulling up a chair…'}
@@ -1293,7 +1300,7 @@
 						<TableMark spin size={28} /> Pulling up a chair. Joining the round…
 					</p>{/if}
 			{/if}
-			{#if roomError}<p class="error" role="alert">{roomError}</p>{/if}
+			{#if roomError && !engine}<p class="error" role="alert">{roomError}</p>{/if}
 			{#if roomStatus}<p role="status">{roomStatus}</p>{/if}
 		{:else if tab === 'room'}
 				<h3>Your table</h3>
@@ -2085,6 +2092,24 @@
 	.muted {
 		color: var(--text);
 		opacity: 0.75;
+	}
+	.notice {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 12px 14px;
+		border-radius: 14px;
+		border: 1px solid rgba(173, 32, 67, 0.45);
+		background: rgba(173, 32, 67, 0.1);
+		font-weight: 600;
+		line-height: 1.35;
+		text-align: left;
+	}
+	.notice :global(svg) {
+		flex: none;
+	}
+	.notice p {
+		margin: 0;
 	}
 	.error {
 		color: #ad2043;
