@@ -152,34 +152,43 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag=v1.7.0
+          tag=v1.8.0
           state=$(gh release view $tag --json isDraft --jq .isDraft 2>/dev/null || echo none)
           if [ "$state" = false ]; then echo "$tag is already published, leaving it alone"; exit 0; fi
           if [ "$state" = true ]; then gh release delete $tag --yes; fi
           cat > notes.md <<'NOTES'
-          this one is about getting where you're going. less tapping, less clutter, same table.
+          this one is for the first time you sit down at it. fewer ways to get lost, and your partner gets in faster.
 
-          **saved flows**
-          - a back arrow next to the folder name. swiping back works too
-          - a Flow button on every round, so it's one tap from the tournament to your flow
-          - going back keeps your place
-          - Trash and Tutorial stay put at the bottom while your list scrolls
+          **getting your partner in**
+          - show a QR code or copy a ready-to-send invite. scanning it asks only their name, then puts them at the table
+          - starting a round shows both codes, one marked for your partner and one for opponents
+          - while you wait, your partner gets a thin strip along the bottom with a loading bar
+          - a wrong code tells you once, clearly. so does a round that can't be made or joined
 
-          **the table**
-          - it opens with a welcome: your name, one box for any code or invite, or start a new table
-          - losing signal shows a small orange no-wifi mark. tap it to see what that means for you
-          - the old Share button is gone. Partner flow does that job now
+          **first time through**
+          - your first flow asks what you're debating, so the columns are right
+          - "aff first" and "neg first" say who speaks first
+          - words under the card tools, and a bigger card menu
+          - plainer names in the file menu: save a copy, export spreadsheet, open a saved copy
+          - deleting a whole flow moved into the "..." menu
+          - clearer help and tutorial, a calmer invite card, less empty space
 
-          **the tutorial**
-          - brand new and animated. six short steps that show you instead of telling you
+          **your stuff**
+          - team notes: with your partner code, the notes panel has a team page you both type on. mine stays private
+          - cloud backup: no account, just a recovery key. your flows are locked on your device before they leave
+          - End round: tap it twice. last one out closes the round, and 10 quiet minutes ends it on its own
 
-          **little things**
-          - evenly spaced icons across the top on phones
-          - the Speech builder now says so when you hand it a PDF (it needs a .docx with Verbatim formatting)
+          **fixed**
+          - the site no longer goes blank if your browser saved a format it doesn't know
+          - editing a card no longer shifts highlight or bold made on the beta
 
-          **still cooking in the beta**
-          - one person per card at a time, so you and your partner don't type over each other
-          - hide the top toolbar on your phone with one small arrow
-          - a centered + for adding and skipping answers
+          **installing**
+          your computer is going to be suspicious the first time. that's expected, the apps aren't paid-signed.
+          - Windows: run the .exe. If SmartScreen stops it, choose "More info", then "Run anyway"
+          - Mac: open the .dmg and drag Round Table to Applications. macOS will block it once: go to System Settings, Privacy & Security, and choose "Open Anyway"
+
+          the apps load the live site, so you get fixes without downloading again.
+
+          yes it's still purple: roundtabledebate.com
           NOTES
-          gh release create $tag out/* --draft --target "$GITHUB_SHA" --title "1.7 RIDICULOUSLY FAST" --notes-file notes.md
+          gh release create $tag out/* --draft --target "$GITHUB_SHA" --title "1.8 Foolproof" --notes-file notes.md
