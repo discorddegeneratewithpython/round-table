@@ -2,6 +2,12 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 30, 2026: the tidier look reaches Round Table and the beta
+
+- Labels under the top icons on phones, a shorter argument menu, compact labeled timers
+- A trimmed File menu and Settings that opens on the settings. In the beta, codes show in groups of four
+- Where + aff, + neg and "first" share a row, "first" now leads it and points at them
+
 ## December 30, 2026: add a card faster (Revolution)
 
 - Adding a card no longer restyles the whole board, so it shows up sooner on big flows
