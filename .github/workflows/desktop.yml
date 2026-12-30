@@ -34,9 +34,40 @@ jobs:
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - name: Build
         working-directory: desktop
+        env:
+          # with CI=true the disk image is built without its background and icon layout
+          CI: ${{ matrix.name == 'mac' && 'false' || 'true' }}
         run: |
           npx --yes @tauri-apps/cli@2 icon ../static/icon-512.png
           npx --yes @tauri-apps/cli@2 build ${{ matrix.args }}
+
+      - name: Look at the installer (Windows)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          $setup = Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          function Shot($tag) {
+            $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $full = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+            [System.Drawing.Graphics]::FromImage($full).CopyFromScreen(0, 0, 0, 0, $full.Size)
+            $full.Save("$PWD/$tag.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            Write-Host ("$($tag):" + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/$tag.jpg")) + ":TOHS")
+          }
+          $p = Start-Process $setup.FullName -PassThru
+          Start-Sleep 12
+          $shell = New-Object -ComObject WScript.Shell
+          $null = $shell.AppActivate($p.Id)
+          Start-Sleep 2
+          Shot WELCOMESHOT
+          [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+          Start-Sleep 4
+          Shot FOLDERSHOT
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          # the setup file's own icon, as Explorer shows it
+          $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($setup.FullName).ToBitmap()
+          $icon.Save("$PWD/icon.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          Write-Host ("ICONSHOT:" + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/icon.png")) + ":TOHS")
 
       - name: Install it the way a person would (Windows)
         if: matrix.name == 'windows'
@@ -106,6 +137,18 @@ jobs:
           Add-Content C:\Windows\System32\drivers\etc\hosts "`n127.0.0.1 roundtabledebate.com`n::1 roundtabledebate.com"
           ipconfig /flushdns | Out-Null
           Step offline
+
+      - name: Look at the disk image (Mac)
+        if: matrix.name == 'mac'
+        working-directory: desktop/src-tauri/target/universal-apple-darwin/release
+        run: |
+          hdiutil attach bundle/dmg/*.dmg -mountpoint "/Volumes/Round Table"
+          test -f "/Volumes/Round Table/.DS_Store"
+          ls "/Volumes/Round Table/.background"
+          open "/Volumes/Round Table"
+          sleep 10
+          screencapture -x -t jpg /tmp/dmg.jpg && sips -Z 1280 /tmp/dmg.jpg >/dev/null && echo "DMGSHOT:$(base64 -i /tmp/dmg.jpg | tr -d '\n'):TOHS" || echo "no screenshot"
+          hdiutil detach "/Volumes/Round Table" -force
 
       - name: Start the app and check it stays up (Mac)
         if: matrix.name == 'mac'
