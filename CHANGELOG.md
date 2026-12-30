@@ -2,6 +2,10 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 30, 2026: clearer cloud backup
+
+- The cloud backup box is simpler: one button to turn it on, one to add another device
+
 ## December 30, 2026: a clearer message at the table
 
 - When creating or joining a round doesn't work (like too many new rounds), the reason now shows in a card above the buttons
