@@ -16,6 +16,33 @@ const long = 'past the browser limit '.repeat(2000);
 assert.equal(await page.evaluate(() => window.__ROUND_TABLE_DESKTOP__), true);
 note('the page knows it is in the desktop app');
 
+// what the app has on disk, printed so a lost save can be told apart from a slow page
+const stored = async (when) => {
+	const info = await page.evaluate(async () => {
+		const out = { path: location.pathname, local: {}, db: {} };
+		for (let i = 0; i < localStorage.length; i++) {
+			const k = localStorage.key(i);
+			if (!k.startsWith('filler')) out.local[k] = localStorage.getItem(k).length;
+		}
+		for (const { name } of await indexedDB.databases()) {
+			const db = await new Promise((ok, no) => {
+				const r = indexedDB.open(name);
+				r.onsuccess = () => ok(r.result);
+				r.onerror = () => no(r.error);
+			});
+			for (const table of db.objectStoreNames)
+				out.db[`${name}/${table}`] = await new Promise((ok) => {
+					const r = db.transaction(table).objectStore(table).getAllKeys();
+					r.onsuccess = () => ok(r.result.map(String).filter((k) => !k.startsWith('filler')));
+				});
+			db.close();
+		}
+		out.library = document.querySelector('.library')?.innerText.slice(0, 600) ?? null;
+		return out;
+	});
+	console.log(`stored ${when}: ${JSON.stringify(info)}`);
+};
+
 if (step === 'write') {
 	await page.getByRole('button', { name: 'aff', exact: true }).first().click();
 	// a fresh install is asked what it debates before its first flow
@@ -63,6 +90,7 @@ if (step === 'write') {
 	note('keeps a 360,000 character file on a tournament');
 	assert.ok(await page.evaluate(() => typeof window.showSaveFilePicker === 'function'));
 	note('the Save dialog for downloads is available (the dialog itself is not driven)');
+	await stored('before closing');
 }
 
 if (step === 'read' || step === 'offline') {
@@ -79,7 +107,14 @@ if (step === 'read' || step === 'offline') {
 	await page.locator('.flow textarea, .library').first().waitFor({ timeout: 20000 });
 	if (!(await page.locator('.library').count())) await home();
 	const lib = page.locator('.library');
-	await lib.getByRole('button', { name: /^Smoke Open/ }).first().waitFor();
+	try {
+		await lib.getByRole('button', { name: /^Smoke Open/ }).first().waitFor();
+	} catch (e) {
+		await stored('after restart');
+		const shot = await page.screenshot({ type: 'jpeg', quality: 70 });
+		console.log(`LOSTSHOT:${shot.toString('base64')}:TOHS`);
+		throw e;
+	}
 	note('the tournament is still there after a restart');
 	await lib.getByRole('searchbox').fill('past the browser limit');
 	await lib.getByRole('group', { name: /^Flow / }).first().locator('button.main').click();
