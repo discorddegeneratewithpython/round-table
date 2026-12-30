@@ -32,7 +32,8 @@
 	import { dev } from '$app/environment';
 	import { base } from '$app/paths';
 	import { openPopup, openTopPopup } from '$lib/models/popup';
-	import type { FlowId, Nodes } from '$lib/models/node';
+	import { newBoxId, newFlowId, type Box, type BoxId, type Flow as FlowNode, type FlowId, type Nodes } from '$lib/models/node';
+	import { doActionBundle, type Action } from '$lib/models/nodeAction';
 	import { onDestroy, onMount, tick } from 'svelte';
 	import {
 		activeMouse,
@@ -57,7 +58,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import CardInbox from '$lib/components/CardInbox.svelte';
 	import PlacePicker from '$lib/components/PlacePicker.svelte';
-	import { finishCard } from '$lib/models/cards';
+	import { finishCard, sharedFlow, startShared } from '$lib/models/cards';
 	import VibePicker from '$lib/components/VibePicker.svelte';
 	import { history } from '$lib/models/history';
 	import { focusId, lastFocusIds, selectedFlowId } from '$lib/models/focus';
@@ -66,7 +67,7 @@
 	import { getDebateStyle, getDebateStyleFlow, type DebateStyleFlow } from '$lib/models/debateStyle';
 
 	import PartnerBoard from '$lib/components/PartnerBoard.svelte';
-	import { liveText, withLive } from '$lib/models/live';
+	import { liveText, withLive, SHARED } from '$lib/models/live';
 	import TableMark from '$lib/components/TableMark.svelte';
 	import SelectionBar from '$lib/components/SelectionBar.svelte';
 	import { clearPicked, picked } from '$lib/models/selection';
@@ -81,6 +82,7 @@
 		outbox,
 		previewEdits,
 		sendEdit,
+		type Board,
 		type Edit
 	} from '$lib/models/partnerView';
 
@@ -130,7 +132,57 @@
 		roundDesk.open();
 	}
 	let partnerTab = 0;
-	$: watching = $viewing ? $partners.find((p) => partnerKey(p) === $viewing?.key) : undefined;
+	// The shared flow stands where a partner's would, except it is nobody's.
+	$: watching =
+		$viewing?.key === SHARED
+			? { id: SHARED, name: 'Shared', updated: 0, edits: [], boards: $sharedFlow ? [$sharedFlow] : [] }
+			: $viewing
+			? $partners.find((p) => partnerKey(p) === $viewing?.key)
+			: undefined;
+	$: sharing = $viewing?.key === SHARED;
+	async function beginShared(which: 'primary' | 'secondary') {
+		const style = getDebateStyleFlow(which);
+		if (!style) return;
+		try {
+			await startShared(`Shared ${style.name}`, style.invert, style.columns);
+		} catch (e) {
+			window.alert((e as Error).message);
+		}
+	}
+	// The round closes after a few hours, so this puts the shared flow among my own.
+	let keptAt = '';
+	function keepShared(board: Board) {
+		resolvePendingAction($nodes);
+		const flowId = newFlowId();
+		const actions: Action<FlowNode | Box>[] = [
+			{
+				tag: 'add',
+				parent: 'root',
+				id: flowId,
+				index: $nodes.root.children.length,
+				value: { tag: 'flow', content: board.title, invert: board.invert, columns: board.columns }
+			}
+		];
+		// parents come before their answers, so the last box at each depth is the parent
+		const path: (FlowId | BoxId)[] = [flowId];
+		const count = new Map<string, number>();
+		for (const box of board.boxes) {
+			const id = newBoxId();
+			const parent = path[box.d - 1] ?? flowId;
+			const index = count.get(parent) ?? 0;
+			count.set(parent, index + 1);
+			path[box.d] = id;
+			actions.push({
+				tag: 'add',
+				parent,
+				id,
+				index,
+				value: { tag: 'box', content: box.t, flowId, crossed: box.c ? true : undefined, note: box.n }
+			});
+		}
+		doActionBundle(actions, 'root');
+		keptAt = JSON.stringify(board);
+	}
 	// Their flow as it will look once my waiting changes reach their device.
 	$: waiting = [
 		...(watching?.edits ?? []),
@@ -1039,21 +1091,43 @@
 					<strong
 						>{theirBoard
 							? theirBoard.title || (theirBoard.invert ? 'Neg' : 'Aff')
+							: sharing
+							? 'Shared flow'
 							: 'No flows yet'}</strong
 					>
 					<span
 						>{#if waiting.length}<TableMark spin size={14} />{/if}
-						{$viewing.name}'s flow{waiting.length
+						{sharing ? 'You both type here' : `${$viewing.name}'s flow`}{waiting.length
 							? `, ${waiting.length} change${waiting.length === 1 ? '' : 's'} sending`
+							: sharing
+							? ''
 							: ', you can edit'}</span
 					>
 				</div>
+				{#if sharing && theirBoard}
+					<button type="button" class="keep" on:click={() => theirBoard && keepShared(theirBoard)}
+						>{keptAt === JSON.stringify(theirBoard) ? 'Copy saved' : 'Save a copy'}</button
+					>
+				{/if}
 			</div>
 			<div class="flow" class:customScrollbar={settings.data.customScrollbar.value}>
 				{#if theirBoard && watching?.id}{#key `${watching.id}/${theirBoard.id}`}<PartnerBoard
 							board={theirBoard}
 							to={watching.id}
-						/>{/key}{/if}
+						/>{/key}
+				{:else if sharing}
+					<div class="start-shared">
+						<p>One flow you both type in. Pick the side it starts on.</p>
+						<div>
+							<button type="button" on:click={() => beginShared('primary')}
+								>{getDebateStyleFlow('primary')?.name ?? 'aff'}</button
+							>
+							{#if getDebateStyleFlow('secondary')}<button type="button" on:click={() => beginShared('secondary')}
+									>{getDebateStyleFlow('secondary')?.name}</button
+								>{/if}
+						</div>
+					</div>
+				{/if}
 			</div>
 		{:else if !atHome}
 			{#if $selectedFlowId != null && $nodes[$selectedFlowId]}
@@ -2233,5 +2307,53 @@
 			width: 22px;
 			height: 22px;
 		}
+	}
+	/* sideways phones put + aff, + neg and "first" on one row too */
+	@media (min-width: 701px) and (max-height: 500px) {
+		.tabScroll :global(.addTab > .switch) {
+			order: -1;
+		}
+		.tabScroll :global(.addTab > .switch button) {
+			flex-direction: row-reverse;
+		}
+		.tabScroll :global(.addTab > .switch button svg) {
+			transform: rotate(180deg);
+			width: 14px;
+			height: 14px;
+		}
+	}
+
+	.their-title .keep {
+		flex: none;
+		font: inherit;
+		border: 0;
+		border-radius: var(--border-radius);
+		background: var(--background-indent);
+		color: var(--text);
+		min-height: 44px;
+		padding: 4px 12px;
+		cursor: pointer;
+	}
+	.start-shared {
+		margin: auto;
+		padding: 24px;
+		text-align: center;
+		color: var(--text-weak);
+	}
+	.start-shared div {
+		display: flex;
+		gap: 8px;
+		justify-content: center;
+	}
+	.start-shared button {
+		font: inherit;
+		font-weight: 600;
+		border: 0;
+		border-radius: var(--border-radius);
+		background: var(--brand);
+		color: white;
+		min-height: 44px;
+		min-width: 6em;
+		cursor: pointer;
 	}
 </style>
