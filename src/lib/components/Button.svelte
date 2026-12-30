@@ -55,7 +55,7 @@
 				{#if notification}
 					<div class="dot" />
 				{/if}
-				<Icon name={icon} size="var(--button-size)" />
+				{#if icon}<Icon name={icon} size="var(--button-size)" />{/if}
 				{#if text != null}
 					{text}
 				{/if}

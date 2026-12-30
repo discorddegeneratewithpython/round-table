@@ -28,7 +28,7 @@
 		{#if revolution}<strong>This flow</strong>{/if}
 		<Button
 			icon="download"
-			text={revolution ? 'Download (reopens here)' : engine ? 'Download a flow to reopen' : 'download as JSON'}
+			text="Save a copy"
 			tooltip="saves JSON file on your computer"
 			tooltipLayout="top"
 			on:click={() => {
@@ -50,7 +50,7 @@
 		</ul>{/if}
 		<Button
 			icon="download"
-			text={revolution ? 'Spreadsheet (anyone can view)' : engine ? 'Export to spreadsheet' : 'download as XLSX'}
+			text="Export spreadsheet"
 			tooltip="saves XLSX file on your computer"
 			tooltipLayout="top"
 			on:click={() => {
@@ -69,7 +69,7 @@
 	<section class="upload">
 		<Button
 			icon="upload"
-			text={engine ? 'Open a downloaded flow' : 'choose file from computer'}
+			text="Open a saved copy"
 			tooltip="upload a JSON file from your computer"
 			tooltipLayout="top"
 			on:click={openUploadDialog}

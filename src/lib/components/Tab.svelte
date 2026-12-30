@@ -26,7 +26,7 @@
 
 <div class={`top palette-${palette}`} class:invert={flow.invert}>
 	<button class:selected class:empty={flow.content.length == 0} on:click>
-		{#if flow.content}{flow.content}{:else}no name{/if}
+		{#if flow.content}{flow.content}{:else}Untitled flow{/if}
 	</button>
 </div>
 

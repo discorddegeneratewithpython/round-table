@@ -11,6 +11,8 @@
 
 	export let flowId: FlowId;
 	export let deleteSelf: () => void = () => {};
+	let menu = false;
+	$: flowId, (menu = false);
 
 	let node: Node<Flow>;
 	$: {
@@ -100,6 +102,11 @@
 	}
 </script>
 
+<svelte:window
+	on:click={() => (menu = false)}
+	on:keydown={(e) => e.key === 'Escape' && (menu = false)}
+/>
+
 <div class={`top`} class:invert={flow.invert}>
 	<div class={`content palette-${palette}`}>
 		<div class="text" class:focus={flowId == $focusId}>
@@ -111,16 +118,53 @@
 				bind:value={content}
 				bind:this={textarea}
 				nowrap
-				placeholder="type name here"
+				placeholder="Untitled flow"
 			/>
 		</div>
 		<div class="button">
-			<Button on:click={deleteSelf} icon="trash" tooltip="delete flow" />
+			<button type="button" class="flow-more" aria-label="Flow options" aria-expanded={menu}
+				on:click|stopPropagation={() => (menu = !menu)}>⋯</button>
+			{#if menu}<button type="button" class="flow-delete"
+					on:click={() => {
+						menu = false;
+						deleteSelf();
+					}}>Delete this flow</button
+				>{/if}
 		</div>
 	</div>
 </div>
 
 <style>
+	.button {
+		position: relative;
+		display: flex;
+		align-items: center;
+	}
+	.flow-more,
+	.flow-delete {
+		font: inherit;
+		border: 0;
+		border-radius: var(--border-radius);
+		background: none;
+		color: inherit;
+		cursor: pointer;
+	}
+	.flow-more {
+		min-width: 44px;
+		min-height: 40px;
+	}
+	.flow-delete {
+		position: absolute;
+		top: calc(100% + 2px);
+		right: 0;
+		z-index: 30;
+		padding: 12px 14px;
+		font-size: 0.95rem;
+		white-space: nowrap;
+		color: var(--text);
+		background: var(--background-secondary);
+		border: 1px solid var(--background-active);
+	}
 	.top {
 		font-size: 1.5rem;
 		display: flex;

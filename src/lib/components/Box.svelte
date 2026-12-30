@@ -1188,10 +1188,11 @@
 	}
 	.prep-button {
 		position: absolute;
-		top: 4px;
-		right: 3px;
-		width: 24px;
-		height: 24px;
+		top: 1px;
+		right: 1px;
+		width: 32px;
+		height: 32px;
+		font-size: 1.35rem;
 		line-height: 1;
 		padding: 0;
 		border: 1px solid transparent;

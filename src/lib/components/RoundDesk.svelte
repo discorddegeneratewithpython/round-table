@@ -695,6 +695,7 @@
 		}
 	}
 	async function join(create: boolean) {
+		const scanned = create ? '' : gotInvite;
 		busy = true;
 		roomError = '';
 		roomStatus = '';
@@ -716,6 +717,8 @@
 			apply(result);
 			for (const doc of docs) seen.add(doc.id);
 			if (engine) { await tick(); if (roomBody) roomBody.scrollTop = 0; }
+			// scanned a partner invite: straight to the table
+			if (scanned === 'partner') dialog.close();
 		} catch (e) {
 			roomError = navigator.onLine
 				? (e as Error).message
@@ -1265,22 +1268,22 @@
 				<form class="seat" on:submit|preventDefault={() => join(false)}>
 					<div class="welcome">
 						<TableMark size={72} />
-						<h3>{gotInvite ? 'your seat is saved.' : 'pull up a chair.'}</h3>
-						<p class="hint" role="status">{gotInvite ? "Tell them who's sitting down." : tab === 'partner' ? 'flow with your partner, live.' : 'share speeches with the whole round.'}</p>
+						<h3>{gotInvite === 'partner' ? 'join your partner.' : gotInvite ? 'join the round.' : 'pull up a chair.'}</h3>
+						<p class="hint" role="status">{gotInvite ? "Just your name, then you're in." : tab === 'partner' ? 'flow with your partner, live.' : 'share speeches with the whole round.'}</p>
 					</div>
 					<input aria-label="Your display name" bind:value={name} maxlength="30" placeholder="what's your name?" autocomplete="nickname" />
-					<input aria-label="Code" class="codebox" bind:value={entry} maxlength="600" placeholder="got a code? paste it here" autocapitalize="characters" autocomplete="off" spellcheck="false" />
+					{#if !gotInvite}<input aria-label="Code" class="codebox" bind:value={entry} maxlength="600" placeholder="got a code? paste it here" autocapitalize="characters" autocomplete="off" spellcheck="false" />{/if}
 					{#if roomError}<div class="notice" role="alert" use:intoView>
 							<p>{roomError}</p>
 						</div>{/if}
-					<button class="primary" aria-label="Join round" disabled={busy || !name.trim() || !entry.trim()}>Join the table</button>
+					<button class="primary" aria-label="Join round" disabled={busy || !name.trim() || !entry.trim()}>{gotInvite ? 'Join' : 'Join the table'}</button>
 					{#if joining}<p class="loading" role="status">
 							<TableMark spin size={28} /> {joining === 'create' ? 'Setting the table…' : 'Pulling up a chair…'}
 						</p>{/if}
-					<div class="or" role="separator"><span>or</span></div>
+					{#if !gotInvite}<div class="or" role="separator"><span>or</span></div>
 					<button type="button" class="create" aria-label="Create round" disabled={busy || !name.trim()} on:click={() => join(true)}
 						>Start a new table</button
-					>
+					>{/if}
 					{#if !name.trim()}<p class="hint">tell us your name first.</p>{/if}
 				</form>
 			{:else}
@@ -1326,7 +1329,6 @@
 						<TableMark spin size={28} /> Pulling up a chair. Joining the round…
 					</p>{/if}
 			{/if}
-			{#if roomError && !engine}<p class="error" role="alert">{roomError}</p>{/if}
 			{#if roomStatus}<p role="status">{roomStatus}</p>{/if}
 		{:else if tab === 'room'}
 				<h3>Your table</h3>
@@ -1519,10 +1521,14 @@
 					>{/if}
 				{#if !partners.length}<div class="empty chair">
 						<TableMark size={44} /><strong>Your partner's chair is empty</strong><span
-							>Send your teammate this invite so you can see and edit each other's flows.</span
+							><b>For your partner only.</b> They can see and edit your flows.</span
 						>
 						{#if engine}<RoundInvite bare kind="partner" code={team} ready={partnerReady} bind:active={inviteOpen} />{/if}
-					</div>{/if}
+					</div>
+					{#if code}<div class="empty opponents">
+						<strong>For opponents</strong><span>They only see dropped speeches.</span>
+						<RoundInvite bare kind="round" {code} bind:active={inviteOpen} />
+					</div>{/if}{/if}
 				{#each partners as partner}
 					<article class="card partner">
 						<h3>{partner.name}</h3>

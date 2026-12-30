@@ -274,6 +274,21 @@
 			]
 		};
 	}
+	// one word under each tool on a phone
+	const SHORT: Record<string, string> = {
+		undo: 'undo',
+		redo: 'redo',
+		'add response': 'reply',
+		'add argument above': 'above',
+		'add argument below': 'below',
+		'delete selected': 'delete',
+		'extend selected': 'extend',
+		'toggle crossed out': 'cross',
+		'toggle bold': 'bold',
+		'highlight the picked words': 'mark',
+		'highlight': 'mark',
+		'toggle folded': 'fold'
+	};
 	function updateButtonGroups() {
 		buttonGroups = getButtonGroups();
 	}
@@ -317,7 +332,7 @@
 <!-- svelte-ignore a11y-no-static-element-interactions -->
 <!-- this isn't an actual interaction, its just preventing blur -->
 <div class="top" on:mousedown={preventBlur}>
-	<ButtonBar buttons={[...showButtons, ...hideButtons]} showCount={showButtons.length} {dividers} />
+	<ButtonBar buttons={[...showButtons, ...hideButtons].map((b) => ({ ...b, caption: SHORT[b.tooltip ?? ''] ?? null }))} showCount={showButtons.length} {dividers} />
 	<div class="more" bind:this={moreEl}>
 		<button
 			type="button"
@@ -341,6 +356,26 @@
 </div>
 
 <style>
+	@media (max-width: 700px) {
+		.top {
+			height: auto;
+			padding-left: 2px;
+			padding-right: 2px;
+		}
+		.top :global(.showButtons) {
+			justify-content: space-between;
+			gap: 0;
+		}
+		.top :global(.showButtons .top) {
+			padding-left: 1px;
+			padding-right: 1px;
+			min-width: 0;
+			width: 32px;
+		}
+		.top :global(.divider) {
+			display: none;
+		}
+	}
 	.top {
 		padding: var(--padding);
 		display: flex;
