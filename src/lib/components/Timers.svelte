@@ -18,6 +18,11 @@
 	};
 
 	let showTimers = false;
+	/** Whether the clocks are on screen, and whether a running one shows beside the button. */
+	export let open = false;
+	export let mini = false;
+	$: if (showTimers) open = true;
+	$: mini = !showTimers && ticking.length > 0;
 
 	let update = false;
 
@@ -103,12 +108,13 @@
 			ringing = null;
 			stopBeeping();
 		}
-		ticking = next;
+		// this runs five times a second: touch the page only when something changed
+		if (next.length || ticking.length) ticking = next;
 		popped?.update(snapshot());
 		const soonest = next[next.length - 1];
 		if (soonest) {
 			document.title = `${show(soonest.left)} ${soonest.label} - Round Table`;
-		} else if (titled) {
+		} else if (titled && document.title !== titled) {
 			document.title = titled;
 		}
 	}
@@ -242,7 +248,12 @@
 <div class="top" on:pointerdown={() => beep && unlock()}>
 	{#key update}
 		{#if showTimers}
-			<div class="timer" class:compact={revolution} transition:timer>
+			<div
+				class="timer"
+				class:compact={revolution}
+				transition:timer
+				on:outroend={() => (open = showTimers)}
+			>
 				<div class="preps" class:side={revolution}>
 				{#if states.prep}
 					<div class="clock">

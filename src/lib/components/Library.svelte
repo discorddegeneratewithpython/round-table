@@ -532,6 +532,18 @@
 		node.focus();
 		node.select();
 	};
+
+	function pinPage(node: HTMLElement) {
+		const page = document.documentElement;
+		page.classList.add('has-library');
+		return {
+			destroy() {
+				if (![...document.querySelectorAll('.library')].some((other) => other !== node))
+					page.classList.remove('has-library');
+			}
+		};
+	}
+
 </script>
 
 <svelte:window
@@ -545,7 +557,7 @@
 		(menu = '')}
 />
 
-<div class="library">
+<div class="library" use:pinPage>
 	{#if menu}<button
 			type="button"
 			class="backdrop"
@@ -1623,8 +1635,9 @@
 		min-height: 0;
 		overscroll-behavior: contain;
 	}
-	:global(html:has(.library)),
-	:global(html:has(.library) body) {
+	/* a class, not :has(): that made every change anywhere restyle the whole page */
+	:global(html.has-library),
+	:global(html.has-library body) {
 		overflow: hidden;
 		overscroll-behavior: none;
 	}
