@@ -28,12 +28,21 @@ const CARD_IDLE = 6000;
 type CardClaim = { owner: string; box: string; until: number };
 type LineSeat = { id: string; name: string; preview?: boolean; lock?: boolean; card?: CardClaim };
 
-type Meta = { expires: number; teamCode: string; version: number; present?: string };
+type Meta = {
+	expires: number;
+	teamCode: string;
+	version: number;
+	present?: string;
+	// last time anyone typed, dropped a speech or joined
+	active?: number;
+};
 
 // A partner drops off the list after 2 quiet minutes. After 15, their seat no longer
 // counts toward the 12. Coming back just works.
 const HIDE_AFTER = 120_000;
 const FREE_AFTER = 900_000;
+// A round where nobody types, drops a speech or joins for this long ends itself.
+const IDLE_AFTER = 600_000;
 // Limits on new rounds. The address limit is loose because a whole school can share one.
 const PER_DEVICE = { max: 5, within: 600_000 };
 const PER_ADDRESS = { max: 30, within: 3_600_000 };
@@ -161,6 +170,10 @@ export class RoomObject extends DurableObject {
 			return;
 		}
 		if (typeof m?.box !== 'string' || !/^[\w-]{0,64}$/.test(m.box)) return;
+		if (m.t === 'draft' || m.t === 'text' || m.t === 'cardText') {
+			const meta = await this.meta();
+			if (meta) await this.touch(meta);
+		}
 		if (['cardClaim', 'cardFree', 'cardText'].includes(m.t)) return this.cardMessage(ws, who, m);
 		const from = { from: who.id, name: who.name, box: m.box };
 		if (m.t === 'draft') {
@@ -210,7 +223,7 @@ export class RoomObject extends DurableObject {
 		}
 	}
 
-	private after(name: 'SEAT_HIDE_MS' | 'SEAT_FREE_MS', normal: number) {
+	private after(name: 'SEAT_HIDE_MS' | 'SEAT_FREE_MS' | 'IDLE_MS', normal: number) {
 		return Number((this.env as Record<string, string>)[name]) || normal;
 	}
 
@@ -243,7 +256,26 @@ export class RoomObject extends DurableObject {
 	// under the per-value storage limit.
 	private async meta() {
 		const meta = await this.ctx.storage.get<Meta>('meta');
-		return meta && meta.expires > Date.now() ? meta : undefined;
+		const now = Date.now();
+		return meta && meta.expires > now && now - (meta.active ?? now) < this.idle() ? meta : undefined;
+	}
+
+	private idle() {
+		return this.after('IDLE_MS', IDLE_AFTER);
+	}
+
+	// Writes at most every half minute, however fast someone types.
+	private async touch(meta: Meta) {
+		const now = Date.now();
+		if (now - (meta.active ?? 0) < Math.min(30_000, this.idle() / 4)) return;
+		meta.active = now;
+		await this.ctx.storage.put('meta', meta);
+	}
+
+	private async close() {
+		for (const ws of this.ctx.getWebSockets()) ws.close(1000);
+		await this.ctx.storage.deleteAlarm();
+		await this.ctx.storage.deleteAll();
 	}
 
 	private member(token: string) {
@@ -360,7 +392,7 @@ export class RoomObject extends DurableObject {
 	}
 
 	async create(expires: number, teamCode: string, token: string, name: string): Promise<Joined> {
-		const meta: Meta = { expires, teamCode, version: 1 };
+		const meta: Meta = { expires, teamCode, version: 1, active: Date.now() };
 		const me: Member = {
 			id: crypto.randomUUID(),
 			name,
@@ -371,7 +403,7 @@ export class RoomObject extends DurableObject {
 		};
 		meta.present = me.id;
 		await this.ctx.storage.put({ meta, [`member:${token}`]: me });
-		await this.ctx.storage.setAlarm(expires);
+		await this.ctx.storage.setAlarm(Math.min(expires, Date.now() + this.idle()));
 		return { teamCode, ...(await this.state(meta, token, me)) };
 	}
 
@@ -395,15 +427,17 @@ export class RoomObject extends DurableObject {
 			seen: Date.now()
 		};
 		await this.ctx.storage.put(`member:${token}`, me);
+		meta.active = Date.now();
 		await this.bump(meta);
 		return { teamCode: me.team ? meta.teamCode : '', ...(await this.state(meta, token, me)) };
 	}
 
-	async view(token: string, version: string, at = '', have?: Have): Promise<View | Failure> {
+	async view(token: string, version: string, at = '', have?: Have, typed = false): Promise<View | Failure> {
 		const meta = await this.meta();
 		const me = meta && (await this.member(token));
 		if (!meta || !me) return denied();
 		await this.attend(meta, token, me);
+		if (typed) await this.touch(meta);
 		const cursors = this.cursorsFor(me, at);
 		if (version === String(meta.version))
 			return cursors.length ? { unchanged: true, at: cursors } : { unchanged: true };
@@ -444,6 +478,7 @@ export class RoomObject extends DurableObject {
 			entries[`blob:${id}:${i}`] = file.bytes.slice(i * CHUNK, (i + 1) * CHUNK);
 		// One put, so a speech and its file are saved together or not at all.
 		await this.ctx.storage.put(entries);
+		meta.active = Date.now();
 		await this.bump(meta);
 		return this.state(meta, token, me);
 	}
@@ -465,6 +500,7 @@ export class RoomObject extends DurableObject {
 		const me = meta && (await this.member(token));
 		if (!meta || !me) return denied();
 		if (!me.team) return { error: 'A partner code is required.', status: 401 };
+		await this.touch(meta);
 		const members = await this.ctx.storage.list<Member>({ prefix: 'member:' });
 		if (![...members.values()].some((m) => m.team && m.id === to && m.id !== me.id))
 			return { error: 'That partner has left.', status: 409 };
@@ -489,6 +525,7 @@ export class RoomObject extends DurableObject {
 		const held = (await this.ctx.storage.get<string>('notes')) ?? '';
 		const next = merge(base, text, held).slice(0, 20_000);
 		if (next !== held) {
+			meta.active = Date.now();
 			await this.ctx.storage.put('notes', next);
 			await this.bump(meta);
 		}
@@ -507,6 +544,8 @@ export class RoomObject extends DurableObject {
 		const me = meta && (await this.member(token));
 		if (!meta || !me) return denied();
 		if (!me.team) return { error: 'A partner code is required.', status: 401 };
+		// only a changed flow counts; a partner merely confirming an edit does not
+		if (JSON.stringify([me.flow, me.boards]) !== JSON.stringify([flow, boards])) await this.touch(meta);
 		const rev = me.rev ?? 0;
 		// Kept only while small, so a seat's record stays well under the storage limit.
 		const change = me.flow && flow ? diff(me, { flow, boards }) : undefined;
@@ -564,12 +603,20 @@ export class RoomObject extends DurableObject {
 		for (const ws of this.ctx.getWebSockets())
 			if (ws.deserializeAttachment()?.id === me.id) ws.close(1000);
 		await this.ctx.storage.delete(`member:${token}`);
-		await this.bump(meta);
+		// The last one out ends the round. Seats not heard from in a while don't count.
+		const left = await this.ctx.storage.list<Member>({ prefix: 'member:' });
+		const free = this.after('SEAT_FREE_MS', FREE_AFTER);
+		if (![...left.values()].some((m) => Date.now() - (m.seen ?? Date.now()) < free))
+			await this.close();
+		else await this.bump(meta);
 		return { ok: true };
 	}
 
 	async alarm() {
-		for (const ws of this.ctx.getWebSockets()) ws.close(1000);
-		await this.ctx.storage.deleteAll();
+		const meta = await this.meta();
+		if (meta) {
+			const next = Math.min(meta.expires, (meta.active ?? Date.now()) + this.idle());
+			await this.ctx.storage.setAlarm(next);
+		} else await this.close();
 	}
 }
