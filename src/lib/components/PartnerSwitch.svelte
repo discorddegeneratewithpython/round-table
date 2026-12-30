@@ -42,6 +42,7 @@
 				>
 			{/each}
 			{#if !$partners.some((p) => p.boards)}<span class="waiting">Waiting for your partner</span>{/if}
+			{#if !$partners.some((p) => p.boards)}<span class="loader" aria-hidden="true"></span>{/if}
 			{#if $lost}<span class="lost" role="status">Reconnecting…</span>{/if}
 		</div>
 	</div>
@@ -114,39 +115,72 @@
 			min-width: 56px;
 		}
 	}
-	/* phones: a small bar floating at the bottom, out of the top row's way */
+	.loader {
+		display: none;
+	}
+	/* phones: a thin strip docked along the bottom. The flow ends above it, so nothing is covered */
 	@media (max-width: 700px) {
+		:global(body.app .grid:has(.sides)) {
+			padding-bottom: calc(40px + env(safe-area-inset-bottom)) !important;
+		}
+		/* the flow's own scroller stops at the strip too */
+		:global(body.app .grid:has(.sides) > .flow > *) {
+			height: 100% !important;
+		}
 		.sides {
 			position: fixed;
-			left: 50%;
-			bottom: calc(8px + env(safe-area-inset-bottom));
-			transform: translateX(-50%);
+			left: 0;
+			right: 0;
+			bottom: 0;
 			z-index: 20;
-			width: max-content;
-			max-width: calc(100vw - 24px);
+			height: calc(40px + env(safe-area-inset-bottom));
 			box-sizing: border-box;
-			padding: 4px;
-			border: 1px solid var(--background-active);
-			border-radius: 999px;
+			padding: 3px 6px env(safe-area-inset-bottom);
+			border-top: 1px solid var(--background-active);
 			background: var(--background);
-			box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+			overflow: hidden;
 		}
 		.choices {
 			flex-wrap: nowrap;
+			justify-content: center;
 		}
-		button {
-			border-radius: 999px;
+		.choices button {
+			flex: 1 1 0;
+			height: 33px !important;
+			min-height: 33px !important;
+			padding-top: 0;
+			padding-bottom: 0;
 		}
 		.waiting {
-			padding: 4px 12px;
+			padding-bottom: 3px;
 		}
-		/* out of the way while the keyboard is up */
-		:global(body:has(textarea:focus)) .sides,
-		:global(body:has(input:focus)) .sides {
-			display: none;
+		/* sweeps left to right, picking up speed, again and again */
+		.loader {
+			display: block;
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: env(safe-area-inset-bottom);
+			height: 3px;
 		}
-		:global(.grid:has(.sides) .side-doc textarea) {
-			padding-bottom: 60px;
+		.loader::after {
+			content: '';
+			position: absolute;
+			top: 0;
+			bottom: 0;
+			left: 0;
+			width: 40%;
+			border-radius: 3px;
+			background: linear-gradient(90deg, transparent, var(--brand));
+			animation: sweep 1.5s cubic-bezier(0.55, 0.05, 0.85, 0.4) infinite;
+		}
+		@keyframes sweep {
+			from {
+				transform: translateX(-100%);
+			}
+			to {
+				transform: translateX(250%);
+			}
 		}
 	}
 </style>
