@@ -261,12 +261,19 @@
 				<a href="/revolution" data-sveltekit-reload>take a peek</a>
 			</p>
 		{/if}
-		{#each track === 'revolution' && beta ? newHere : beta ? extras : groups as group}
+		{#each track === 'revolution' && beta ? [...newHere, ...extras.map((g) => ({ ...g, title: 'also in here' }))] : beta ? extras : groups as group}
 			<h2 use:reveal>{group.title}</h2>
 			{#each group.features as feature}
 				<Benefit {...feature} />
 			{/each}
 		{/each}
+		{#if !beta}<section class="core" use:reveal>
+			<h2>Desktop apps</h2>
+			<p>
+				for Windows and Mac. they're not paid-signed, so your computer will warn you the first time.
+			</p>
+			<a class="button" href="https://github.com/discorddegeneratewithpython/round-table/releases/latest">Download the desktop app</a>
+		</section>{/if}
 		{#if beta}
 			<p class="fine" use:reveal>
 				it's {track === 'revolution' ? 'an early build' : 'a beta'}, so things can break. flows you make here are saved apart from the
