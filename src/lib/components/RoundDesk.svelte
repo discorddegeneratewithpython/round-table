@@ -2195,14 +2195,13 @@
 	@media (max-width: 700px) {
 		/* Bottom sheet with the tabs under the thumb. */
 		dialog {
-			width: 100vw;
-			max-width: 100vw;
+			width: calc(100vw - 16px);
+			max-width: calc(100vw - 16px);
 			height: fit-content;
-			max-height: calc(100dvh - env(safe-area-inset-top));
-			margin: auto 0 0;
-			border-radius: 18px 18px 0 0;
-			border: 0;
-			border-top: 1px solid var(--background-active);
+			max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+			margin: auto;
+			border-radius: 18px;
+			border: 1px solid var(--background-active);
 		}
 		header {
 			padding-top: 12px;
@@ -2225,7 +2224,7 @@
 		}
 		nav {
 			order: 3;
-			margin: 6px 10px calc(8px + env(safe-area-inset-bottom));
+			margin: 6px 10px 10px;
 		}
 		nav button {
 			min-height: 40px;
@@ -2322,5 +2321,9 @@
 		margin: 0 20px 10px;
 		font-size: 0.86rem;
 		text-align: right;
+	}
+	/* the hint clears on tap, so the cursor never cuts through it */
+	.seat input:focus::placeholder {
+		color: transparent;
 	}
 </style>

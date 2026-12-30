@@ -1,5 +1,4 @@
 <script lang="ts">
-	import TableMark from './TableMark.svelte';
 	import { inTeam, myName, partners, viewing, partnerKey, type Board } from '$lib/models/partnerView';
 	import { lost, peers } from '$lib/models/presence';
 	import { nodes } from '$lib/models/store';
@@ -31,9 +30,9 @@
 {#if $inTeam}
 	<div class="sides">
 		<div class="choices" role="group" aria-label="Whose flow">
-			<button type="button" aria-pressed={!$viewing} on:click={() => ($viewing = null)}
+			{#if $partners.some((p) => p.boards)}<button type="button" aria-pressed={!$viewing} on:click={() => ($viewing = null)}
 				>{$myName || 'Mine'}</button
-			>
+			>{/if}
 			{#each $partners.filter((p) => p.boards) as p (partnerKey(p))}
 				<button
 					type="button"
@@ -42,9 +41,7 @@
 					>{p.name}{#if where[partnerKey(p)]}<small>{` in ${where[partnerKey(p)]}`}</small>{/if}</button
 				>
 			{/each}
-			{#if !$partners.some((p) => p.boards)}<span class="waiting"
-					><TableMark size={18} /> Waiting for your partner to pull up a chair</span
-				>{/if}
+			{#if !$partners.some((p) => p.boards)}<span class="waiting">Waiting for your partner</span>{/if}
 			{#if $lost}<span class="lost" role="status">Reconnecting…</span>{/if}
 		</div>
 	</div>
@@ -115,6 +112,41 @@
 			flex: 0 1 auto;
 			min-height: 34px;
 			min-width: 56px;
+		}
+	}
+	/* phones: a small bar floating at the bottom, out of the top row's way */
+	@media (max-width: 700px) {
+		.sides {
+			position: fixed;
+			left: 50%;
+			bottom: calc(8px + env(safe-area-inset-bottom));
+			transform: translateX(-50%);
+			z-index: 20;
+			width: max-content;
+			max-width: calc(100vw - 24px);
+			box-sizing: border-box;
+			padding: 4px;
+			border: 1px solid var(--background-active);
+			border-radius: 999px;
+			background: var(--background);
+			box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+		}
+		.choices {
+			flex-wrap: nowrap;
+		}
+		button {
+			border-radius: 999px;
+		}
+		.waiting {
+			padding: 4px 12px;
+		}
+		/* out of the way while the keyboard is up */
+		:global(body:has(textarea:focus)) .sides,
+		:global(body:has(input:focus)) .sides {
+			display: none;
+		}
+		:global(.grid:has(.sides) .side-doc textarea) {
+			padding-bottom: 60px;
 		}
 	}
 </style>
