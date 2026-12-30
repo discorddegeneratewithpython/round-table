@@ -2,6 +2,10 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 30, 2026: a safety fix
+
+- The main site no longer goes blank if this browser has a format saved that it does not know, such as one picked on the beta. It uses the default format instead.
+
 ## December 30, 2026: less empty space
 
 - Smoother loading bar while you wait, and quieter name buttons in the partner strip
