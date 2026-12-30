@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base } from '$app/paths';
 	import { openPopup } from '$lib/models/popup';
 	import { isChangelogVersionCurrent } from '$lib/models/version';
 	import Shortcuts from './Shortcuts.svelte';
@@ -6,6 +7,10 @@
 	import Changelog from './Changelog.svelte';
 
 	export let closePopup: () => void;
+
+	// /beta and /revolution have more than the main site does
+	const early = base !== '';
+	const revolution = base === '/revolution';
 
 	// Plain words, short answers. **Double stars** mark the names of things on screen.
 	const questions: [string, string[]][] = [
@@ -44,7 +49,7 @@
 		[
 			'How do I join or start a round?',
 			[
-				'Press the **Round Table** button. Type your name and **Create round**, then send people the round code. They type it in and **Join round**.',
+				'Press the **Round Table** button. Type your name and **Start a new table**, then send people the round code. They enter it with their name and **Join the table**.',
 				'Rooms close after 4 hours and hold up to 12 people. No signal means no room, but the rest of the app keeps working.'
 			]
 		],
@@ -75,7 +80,7 @@
 		[
 			'How do the timers work?',
 			[
-				'Open the clock at the bottom left for the speech timer and both prep timers. A running timer stays visible after you close it.',
+				'Tap **timer** (the clock: at the top on a phone, bottom left on a computer) for the speech timer and both prep timers. A running timer stays visible after you close it.',
 				'Turn on **Annoying beep** if you want noise when time is up. **Pop out timer** floats it over other apps (Chrome and Edge).'
 			]
 		],
@@ -83,7 +88,10 @@
 			'Where are my flows saved? Can I lose them?',
 			[
 				'They save by themselves in this browser, on this device. Clearing your browser data erases them.',
-				'Open **File** to download your flows, open a saved file, or keep a backup folder (Chrome and Edge).'
+				'Open **File** to download your flows, open a saved file, or keep a backup folder (Chrome and Edge).',
+				...(early
+					? ['**Cloud backup**, also under **File**, keeps a locked copy with no account. Keep your recovery key: it brings your flows to another device.']
+					: [])
 			]
 		],
 		[
@@ -111,14 +119,48 @@
 		],
 		['Is there AI?', ['Not right now. It is switched off.']]
 	];
+	const app: [string, string[]] = [
+		'Is there a desktop app?',
+		[
+			'Yes, for Windows and Mac. Get it from the **Releases** page on GitHub (the **code** button below). It opens the main site in its own window.',
+			'The apps are not paid-signed, so the first launch warns you. Windows: **More info**, then **Run anyway**. Mac: **Privacy & Security**, then **Open Anyway**.'
+		]
+	];
+	const extras: [string, string[]][] = [
+		...(revolution
+			? ([
+					[
+						'What is new in revolution?',
+						[
+							'The **Speech** tab lays out your speech in flow order, with cards under each answer. **R2R** shows only the words you say.',
+							'You can tick cards, place them in your partner’s speech and send them. They tap the notice, then **Add**.'
+						]
+					]
+			  ] as [string, string[]][])
+			: []),
+		...(early
+			? ([
+					[
+						'Can my partner and I type at the same time?',
+						[
+							'Yes. In a round with the partner code you see each other type. One person holds a card at a time.'
+						]
+					],
+					['What are team notes?', ['One notes page for you and your partner, in **Partner flow**. Opponents never see it.']]
+			  ] as [string, string[]][])
+			: [])
+	];
+	// with the other questions about rounds, and the app ones at the end
+	questions.splice(7, 0, ...extras);
+	questions.splice(questions.length - 2, 0, app);
 	const parts = (line: string) => line.split('**');
 
 	// where each group starts in the list above
 	const groups = [
 		{ name: 'The basics', from: 0, to: 4 },
-		{ name: 'Rounds with other people', from: 4, to: 7 },
-		{ name: 'Speeches and timers', from: 7, to: 9 },
-		{ name: 'Your flows and the app', from: 9, to: questions.length }
+		{ name: 'Rounds with other people', from: 4, to: 7 + extras.length },
+		{ name: 'Speeches and timers', from: 7 + extras.length, to: 9 + extras.length },
+		{ name: 'Your flows and the app', from: 9 + extras.length, to: questions.length }
 	];
 	let search = '';
 	$: wanted = search.trim().toLowerCase();

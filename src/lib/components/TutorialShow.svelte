@@ -4,19 +4,34 @@
 	// with Reduce Motion on each scene is simply already done.
 	import { createEventDispatcher } from 'svelte';
 	import { fly } from 'svelte/transition';
+	import { base } from '$app/paths';
 	import TableMark from './TableMark.svelte';
 
 	const dispatch = createEventDispatcher<{ done: void }>();
+	// each site's tour only says what that site does
+	const early = base !== '';
+	const revolution = base === '/revolution';
 	const scenes = [
 		{ id: 'flow', title: 'Flow it', text: 'Type a card. The answer goes in the next column.' },
 		{ id: 'table', title: 'Pull up a chair', text: 'The purple table: your name and one code.' },
-		{ id: 'partner', title: 'Flow together', text: 'Your partner types live. One person per card at a time.' },
+		{
+			id: 'partner',
+			title: 'Flow together',
+			text: early
+				? 'Your partner types live. One person per card at a time.'
+				: 'Give your partner the partner code. See each other’s flows and fix them.'
+		},
 		{
 			id: 'speech',
 			title: 'Build the speech',
-			text: 'Mark answers, add your block file (.docx), copy your speech. No AI writes it.'
+			text: revolution
+				? 'Press and hold an answer to mark it. Read it in the Speech tab, send cards to your partner. No AI writes it.'
+				: 'Mark answers, add your block file (.docx), copy your speech. No AI writes it.'
 		},
-		{ id: 'saved', title: 'Keep every round', text: 'Rounds tuck into tournaments, saved in this browser.' },
+		{ id: 'saved', title: 'Keep every round', text: early
+				? 'Rounds tuck into tournaments, saved on this device. Cloud backup is under File.'
+				: 'Rounds tuck into tournaments, saved on this device.'
+		},
 		{ id: 'offline', title: 'Wifi gave up?', text: 'Keep flowing. A small orange mark lets you know.' }
 	];
 	let at = 0;
@@ -87,7 +102,7 @@
 						<div class="col neg">
 							<b>NR</b>
 							<p class="card theirs rise">
-								<span class="who">Alex is editing</span>
+								{#if early}<span class="who">Alex is editing</span>{/if}
 								<span class="type later">Too slow to matter</span>
 							</p>
 						</div>
@@ -104,7 +119,7 @@
 						<p class="row folder"><strong>Winter Invitational</strong><small class="bump">Tournament</small></p>
 						<p class="row tuck"><strong>Round 1</strong><small>aff</small></p>
 						<p class="row"><strong>Practice flow</strong><small>neg</small></p>
-						<p class="foot"><span>Saved only in this browser</span><span>3 KB of 5 MB used</span></p>
+						<p class="foot"><span>Saved only on this device</span><span>3 KB of 5 MB used</span></p>
 					</div>
 				{:else}
 					<div class="bar">
