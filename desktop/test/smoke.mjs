@@ -18,6 +18,8 @@ note('the page knows it is in the desktop app');
 
 if (step === 'write') {
 	await page.getByRole('button', { name: 'aff', exact: true }).first().click();
+	// a fresh install is asked what it debates before its first flow
+	await page.getByRole('button', { name: 'Public Forum' }).click();
 	const box = page.locator('.flow textarea').first();
 	const add = async (keys, text) => {
 		await page.keyboard.press(keys);
