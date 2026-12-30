@@ -100,6 +100,8 @@ export function restoreOpenWork() {
 }
 
 export const openKey = () => flowKey;
+// an undone delete goes back to the saved copy it came from
+export const setOpenKey = (key: NodeKey) => (flowKey = key);
 
 // Saves what is open before something else takes its place. False means it
 // couldn't be saved, so don't swap it out.
