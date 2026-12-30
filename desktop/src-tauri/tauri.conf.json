@@ -7,6 +7,17 @@
   "bundle": {
     "active": true,
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
-    "macOS": { "signingIdentity": "-" }
+    "macOS": {
+      "signingIdentity": "-",
+      "dmg": {
+        "background": "art/dmg.png",
+        "windowSize": { "width": 660, "height": 400 },
+        "appPosition": { "x": 180, "y": 200 },
+        "applicationFolderPosition": { "x": 480, "y": 200 }
+      }
+    },
+    "windows": {
+      "nsis": { "installerIcon": "icons/icon.ico", "headerImage": "art/header.bmp", "sidebarImage": "art/sidebar.bmp" }
+    }
   }
 }
