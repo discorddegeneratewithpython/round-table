@@ -7,6 +7,8 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 The first steps toward an all in one app. It is its own copy of the beta with its own saves, so it can't disturb your flows elsewhere.
 
 - Fixes: one very long flow name no longer squeezes the tab row to a single name; a line you're typing and the speech timer survive a reload; a card that can't send now says to check your connection; a reload right after tapping Add no longer loses the card; a damaged block file now says so plainly and leaves your loaded one alone.
+- On main, beta and Revolution: a phone held sideways keeps + aff and + neg on screen; deleting your only flow moves it to Trash instead of leaving it saved; the Speech builder no longer tells phones to right-click; AI buttons stay hidden while AI is off.
+- Opening a flow and switching tabs does a little less layout work.
 - Press and hold an argument on your flow to mark it to be read; hold again to unmark. No copy bubble on a box with words in it. Holding a block in the Speech builder ticks it.
 - Main and beta got three of these fixes too: a very long flow name is cut short with dots, flipping a new flow keeps its tab in place, and a damaged block file says so plainly and leaves your loaded one alone.
 - "first" (who speaks first) stays on through a reload, for that round only, and sits just left of + aff and + neg, pointing at them. It says "first" while the flow names leave room, and is just the arrow when they don't.
