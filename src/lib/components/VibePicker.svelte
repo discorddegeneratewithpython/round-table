@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { revolution } from '$lib/beta/track';
 	import { onDestroy } from 'svelte';
 	import { settings } from '$lib/models/settings';
 	import Icon from './Icon.svelte';
@@ -63,6 +64,7 @@
 		on:click={toggleDark}
 	>
 		<Icon name={dark ? 'sun' : 'moon'} size="1.15rem" />
+		{#if revolution}<small class="caption">theme</small>{/if}
 	</button>
 	<button
 		type="button"
@@ -71,6 +73,7 @@
 		on:click={() => (open = !open)}
 	>
 		<span class="dot" />
+		{#if revolution}<small class="caption">colors</small>{/if}
 	</button>
 	{#if open}
 		<div class="panel" role="group" aria-label="Aff and neg color choices">
@@ -135,6 +138,21 @@
 </div>
 
 <style>
+	.caption {
+		display: none;
+	}
+	@media (max-width: 700px) {
+		.caption {
+			display: block;
+			font-size: 10px;
+			line-height: 11px;
+			opacity: 0.75;
+		}
+		.vibe > button {
+			flex-direction: column;
+			justify-content: center;
+		}
+	}
 	.vibe {
 		display: flex;
 		gap: 2px;

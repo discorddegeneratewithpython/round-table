@@ -1080,16 +1080,19 @@
 		aria-label="Speech prep options"
 		on:close={closePrep}
 	>
-		<strong>Speech prep</strong>
-		<button type="button" aria-pressed={box?.prep === 'extend'} on:click={() => markPrep('extend')}
-			>{box?.prep === 'extend' ? '✓ ' : ''}Extend in speech</button
+		<strong>{revolution ? 'This argument' : 'Speech prep'}</strong>
+		{#if revolution}<small class="group">In your speech</small>{/if}
+		<div class:segment={revolution}>
+		<button type="button" aria-pressed={box?.prep === 'extend'} aria-label="Extend in speech" on:click={() => markPrep('extend')}
+			>{box?.prep === 'extend' ? '✓ ' : ''}{revolution ? 'Extend' : 'Extend in speech'}</button
 		>
-		<button type="button" aria-pressed={box?.prep === 'read'} on:click={() => markPrep('read')}
-			>{box?.prep === 'read' ? '✓ ' : ''}Read in speech</button
+		<button type="button" aria-pressed={box?.prep === 'read'} aria-label="Read in speech" on:click={() => markPrep('read')}
+			>{box?.prep === 'read' ? '✓ ' : ''}{revolution ? 'Read' : 'Read in speech'}</button
 		>
-		<button type="button" aria-pressed={box?.prep === 'drop'} on:click={() => markPrep('drop')}
-			>{box?.prep === 'drop' ? '✓ ' : ''}Drop from speech</button
+		<button type="button" aria-pressed={box?.prep === 'drop'} aria-label="Drop from speech" on:click={() => markPrep('drop')}
+			>{box?.prep === 'drop' ? '✓ ' : ''}{revolution ? 'Drop' : 'Drop from speech'}</button
 		>
+		</div>
 		<label>
 			Note
 			<textarea
@@ -1102,6 +1105,9 @@
 			/>
 		</label>
 		{#if engine}
+			{#if revolution && (node.level < columnCount || node.level + 2 <= columnCount)}<small
+					class="group">Answers</small
+				>{/if}
 			{#if node.level + 2 <= columnCount}<button type="button" on:click={skipAnswer}
 					>Answer two columns over</button
 				>{/if}
@@ -1112,6 +1118,7 @@
 				>{/if}
 		{/if}
 		{#if revolution && content?.trim()}
+			{#if $partners.some((p) => p.id && $cardBox.here.includes(p.id))}<small class="group">Partner</small>{/if}
 			{#each $partners.filter((p) => p.id && $cardBox.here.includes(p.id)) as p (p.id)}
 				<button type="button" on:click={() => sendBox(p.id ?? '')}>Send to {p.name}</button>
 			{/each}
@@ -1229,6 +1236,21 @@
 		border: 1px solid var(--background-active);
 		border-radius: 12px;
 		min-width: 215px;
+	}
+	.prep-menu .group {
+		display: block;
+		margin: 8px 0 4px;
+		font-size: 0.75rem;
+		opacity: 0.7;
+	}
+	.prep-menu .segment {
+		display: flex;
+		gap: 4px;
+	}
+	.prep-menu .segment button {
+		flex: 1;
+		text-align: center;
+		white-space: nowrap;
 	}
 	.prep-menu::backdrop {
 		background: #12132a55;

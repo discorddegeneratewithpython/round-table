@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { revolution } from '$lib/beta/track';
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
 	import {
@@ -60,8 +61,9 @@
 	<strong>Cloud backup</strong>
 	{#if !$cloud.on}
 		<p>
-			Keeps your flows safe if this browser gets cleared, and brings them to your other devices. No
-			account. They're locked on your device before they leave, so we can't read them.
+			{#if revolution}Safe if this browser is cleared, and on your other devices. No account. Locked
+			on your device first, so we can't read them.{:else}Keeps your flows safe if this browser gets cleared, and brings them to your other devices. No
+			account. They're locked on your device before they leave, so we can't read them.{/if}
 		</p>
 		<div class="row">
 			<button
@@ -144,8 +146,9 @@
 		<p class="problem" role="alert">{problem || $cloud.error}</p>
 	{/if}
 	<p class="small">
-		We store only the locked copy. A backup nobody uses for a year is deleted. Speech builder files
-		and settings stay on this device.
+		{#if revolution}Unused backups are deleted after a year. Block files and settings stay on this
+		device.{:else}We store only the locked copy. A backup nobody uses for a year is deleted. Speech builder files
+		and settings stay on this device.{/if}
 	</p>
 </section>
 

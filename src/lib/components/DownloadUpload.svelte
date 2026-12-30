@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { revolution } from '$lib/beta/track';
 	import Button from './Button.svelte';
 	import { downloadJson, downloadXlsx } from '$lib/models/file';
 	import { nodes, sideDocText } from '$lib/models/store';
@@ -22,11 +23,12 @@
 	}
 </script>
 
-<div class="top">
+<div class="top" class:tidy={revolution}>
 	<section class="download">
+		{#if revolution}<strong>This flow</strong>{/if}
 		<Button
 			icon="download"
-			text={engine ? 'Download a flow to reopen' : 'download as JSON'}
+			text={revolution ? 'Download (reopens here)' : engine ? 'Download a flow to reopen' : 'download as JSON'}
 			tooltip="saves JSON file on your computer"
 			tooltipLayout="top"
 			on:click={() => {
@@ -38,17 +40,17 @@
 			disabledReason={'nothing to download'}
 			palette="accent"
 		/>
-		<ul>
+		{#if !revolution}<ul>
 			{#if engine}
 				<li>Opens back here exactly as you left it (JSON file)</li>
 			{:else}
 				<li>Can reopen file in this editor</li>
 				<li>More data is saved (last focused cell etc.)</li>
 			{/if}
-		</ul>
+		</ul>{/if}
 		<Button
 			icon="download"
-			text={engine ? 'Export to spreadsheet' : 'download as XLSX'}
+			text={revolution ? 'Spreadsheet (anyone can view)' : engine ? 'Export to spreadsheet' : 'download as XLSX'}
 			tooltip="saves XLSX file on your computer"
 			tooltipLayout="top"
 			on:click={() => {
@@ -60,9 +62,9 @@
 			disabledReason={'nothing to download'}
 			palette="accent-secondary"
 		/>
-		<ul>
+		{#if !revolution}<ul>
 			<li>{engine ? 'Anyone can view it (XLSX file)' : 'Anyone can view it'}</li>
-		</ul>
+		</ul>{/if}
 	</section>
 	<section class="upload">
 		<Button
@@ -73,17 +75,17 @@
 			on:click={openUploadDialog}
 			palette="accent"
 		/>
-		<p>{engine ? 'Or drag the file anywhere in this window' : 'Or drag and drop a JSON file anywhere in this window'}</p>
+		{#if !revolution}<p>{engine ? 'Or drag the file anywhere in this window' : 'Or drag and drop a JSON file anywhere in this window'}</p>{/if}
 	</section>
 	{#if engine}<div class="cloud"><CloudBackup /></div>{/if}
 	<section class="backup">
-		<strong>Backup</strong>
+		<strong>{revolution ? 'All your flows' : 'Backup'}</strong>
 		{#if folders}
 			{#if $backupStatus.state === 'off'}
 				<button type="button" on:click={chooseFolder}>Back up to a folder...</button>
-				<p>
+				{#if !revolution}<p>
 					Saves the flow you are working on into a folder you pick, a few seconds after each change.
-				</p>
+				</p>{/if}
 			{:else}
 				<p>
 					Backing up to "{$backupStatus.folder}"{$backupStatus.at
@@ -94,12 +96,12 @@
 				<button type="button" on:click={stopBackup}>Stop</button>
 			{/if}
 		{:else}
-			<p>
+			{#if !revolution}<p>
 				This browser does not let websites save into a folder. Use the button below after a round.
-			</p>
+			</p>{/if}
 		{/if}
 		<button type="button" on:click={downloadEverything}>Download all saved flows</button>
-		<p>One file with everything. Open it here to bring the flows back.</p>
+		{#if !revolution}<p>One file with everything. Open it here to bring the flows back.</p>{/if}
 	</section>
 </div>
 
@@ -151,6 +153,20 @@
 	}
 	.cloud {
 		grid-column: 1 / -1;
+	}
+	.tidy section,
+	.tidy .cloud :global(.cloud) {
+		padding-top: var(--padding);
+		padding-bottom: var(--padding);
+	}
+	.tidy .download,
+	.tidy .upload {
+		grid-column: 1 / -1;
+		background: none;
+	}
+	/* room for the popup's title and close button */
+	.tidy .download {
+		padding-top: calc(var(--button-size) + var(--padding) * 2);
 	}
 	.cloud :global(.cloud) {
 		padding-top: var(--padding-big);

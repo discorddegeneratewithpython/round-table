@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { revolution } from '$lib/beta/track';
 	import Timer from './Timer.svelte';
 	import SpeechTimer from './SpeechTimer.svelte';
 	import Button from './Button.svelte';
@@ -241,23 +242,31 @@
 <div class="top" on:pointerdown={() => beep && unlock()}>
 	{#key update}
 		{#if showTimers}
-			<div class="timer" transition:timer>
+			<div class="timer" class:compact={revolution} transition:timer>
+				<div class="preps" class:side={revolution}>
 				{#if states.prep}
+					<div class="clock">
+						{#if revolution}<small>{debateStyle.flows[0]?.name ?? ''} prep</small>{/if}
 					<Timer
 						resetTime={states.prep.resetTime}
 						bind:time={states.prep.time}
 						bind:state={states.prep.state}
 						palette={'accent'}
 					/>
+					</div>
 				{/if}
 				{#if states.prepSecondary}
+					<div class="clock">
+						{#if revolution}<small>{debateStyle.flows[1]?.name ?? ''} prep</small>{/if}
 					<Timer
 						resetTime={states.prepSecondary.resetTime}
 						bind:time={states.prepSecondary.time}
 						bind:state={states.prepSecondary.state}
 						palette={'accent-secondary'}
 					/>
+					</div>
 				{/if}
+				</div>
 				<SpeechTimer
 					speeches={debateStyle.timerSpeeches}
 					bind:resetTimeIndex={states.speech.resetTimeIndex}
@@ -270,10 +279,10 @@
 	{#if showTimers && canPop}
 		<button type="button" class="popout" on:click={popOut}>Pop out timer</button>
 	{/if}
-	<div class="buttons">
-		<Button icon={showTimers ? 'delete' : 'clock'} on:click={() => (showTimers = !showTimers)} />
+	<div class="buttons" class:short={revolution && showTimers}>
+		<Button caption={revolution && !showTimers ? 'timer' : null} icon={showTimers ? 'delete' : 'clock'} on:click={() => (showTimers = !showTimers)} />
 		{#if showTimers}
-			<button type="button" class="beep" aria-pressed={beep} on:click={toggleBeep}>
+			<button type="button" class="beep" class:short={revolution} aria-pressed={beep} on:click={toggleBeep}>
 				Annoying beep <span class="switch" aria-hidden="true" />
 			</button>
 		{:else}
@@ -307,6 +316,57 @@
 		gap: var(--padding);
 		width: 100%;
 		height: auto;
+	}
+	.preps {
+		display: flex;
+		flex-direction: column;
+		gap: var(--padding);
+	}
+	.clock {
+		min-width: 0;
+		width: 100%;
+	}
+	.clock small {
+		display: block;
+		font-size: 11px;
+		line-height: 13px;
+		opacity: 0.7;
+		text-align: center;
+	}
+	@media (max-width: 700px) {
+		.preps.side {
+			flex-direction: row;
+		}
+		.compact {
+			gap: 2px;
+		}
+		/* short rows, so the flow stays on screen with the clocks open */
+		.compact :global(button.top) {
+			height: 34px !important;
+			min-height: 34px !important;
+			padding-top: 0;
+			padding-bottom: 0;
+		}
+		.compact :global(button.speech) {
+			height: 32px !important;
+			min-height: 32px !important;
+			padding: 0 6px;
+		}
+		.beep.short {
+			min-height: 26px;
+			padding-top: 0;
+			padding-bottom: 0;
+		}
+		.buttons.short :global(button.top) {
+			height: 30px !important;
+			min-height: 30px !important;
+			padding-top: 0;
+			padding-bottom: 0;
+		}
+		.side :global(button.top) {
+			padding-left: 4px;
+			padding-right: 4px;
+		}
 	}
 	.buttons {
 		display: flex;

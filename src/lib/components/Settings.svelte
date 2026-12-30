@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { revolution } from '$lib/beta/track';
 	import Setting from './Setting.svelte';
 	import CustomFormat from './CustomFormat.svelte';
 	import { engine } from '$lib/beta/engine';
@@ -96,7 +97,7 @@
 			</ul>
 		</div>
 	</div>
-	<div class="content" class:customScrollbar={settings.data.customScrollbar.value}>
+	<div class="content" class:late={revolution} class:customScrollbar={settings.data.customScrollbar.value}>
 		<section class="controls">
 			<Button
 				icon="arrowRoundLeft"
@@ -159,6 +160,17 @@
 </div>
 
 <style>
+	/* the settings first; reset, randomize and files at the end */
+	.content.late {
+		display: flex;
+		flex-direction: column;
+	}
+	.late > :global(*) {
+		flex: 0 0 auto;
+	}
+	.late > .controls {
+		order: 1;
+	}
 	.top {
 		width: min(calc(100vw - var(--padding) * 2), 1100px);
 		height: min(calc(100vh - var(--padding) * 2), 700px);

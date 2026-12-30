@@ -24,6 +24,8 @@
 	export let inline: boolean = false;
 
 	export let preventBlur: boolean = true;
+	// a word under the icon, on phones
+	export let caption: string | null = null;
 	function handleMouseDown(e: MouseEvent) {
 		if (preventBlur) {
 			e.preventDefault();
@@ -57,12 +59,31 @@
 				{#if text != null}
 					{text}
 				{/if}
+				{#if caption}<small class="caption">{caption}</small>{/if}
 			</button>
 		</Link>
 	</Tooltip>
 </TutorialHighlight>
 
 <style>
+	.caption {
+		display: none;
+	}
+	@media (max-width: 700px) {
+		.caption {
+			display: block;
+			font-size: 10px;
+			line-height: 11px;
+			opacity: 0.75;
+		}
+		.top:has(> .caption) {
+			flex-direction: column;
+			justify-content: center;
+			gap: 1px;
+			padding-top: 2px;
+			padding-bottom: 2px;
+		}
+	}
 	.top {
 		display: flex;
 		flex-direction: row;

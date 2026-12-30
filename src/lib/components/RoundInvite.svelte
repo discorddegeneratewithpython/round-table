@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { revolution } from '$lib/beta/track';
 	import { base } from '$app/paths';
 	import { tick } from 'svelte';
 
@@ -59,7 +60,7 @@
 <section class="invite" aria-label={title}>
 	<h4>{title}</h4>
 	<p>{kind === 'round' ? 'For opponents. See dropped speeches only.' : 'For your teammate only. See and edit each other’s flows.'}</p>
-	<button class="raw" type="button" aria-label={`Copy ${kind} code`} title="Copy code only" on:click={() => copy(true)}><code>{code}</code>{#if rawCopied}<small role="status">Copied</small>{/if}</button>
+	<button class="raw" type="button" aria-label={`Copy ${kind} code`} title="Copy code only" on:click={() => copy(true)}><code class:fours={revolution}>{#if revolution}{#each code.match(/.{1,4}/g) ?? [] as four}<span>{four}</span>{/each}{:else}{code}{/if}</code>{#if rawCopied}<small role="status">Copied</small>{/if}</button>
 	<div class="ways">
 		<button type="button" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} ${kind} QR code`}
 			disabled={!ready} on:click={reveal}>{open ? 'Hide QR code' : 'Show QR code'}</button>
@@ -74,6 +75,9 @@
 </section>
 
 <style>
+	.fours span:not(:last-child) {
+		margin-right: 0.55em;
+	}
 	.invite { padding: 12px 0; }
 	h4, p { margin: 0 0 4px; }
 	p { color: var(--text-weak); font-size: .9rem; }
