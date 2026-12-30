@@ -7,12 +7,6 @@ import type { Board } from './partnerView';
 import { shift } from './marks';
 import { splice } from './merge';
 
-// The flow both partners type in has its own line (see cards.ts). Card locks for it
-// travel there.
-export const SHARED = '00000000-0000-0000-0000-000000000000';
-let sharedSend: ((message: object) => void) | undefined;
-let sharedDrop = () => {};
-
 type Typing = Record<string, { t: string; when: number }>;
 // What each partner has typed that the room's copy may not show yet.
 export const liveText = writable<Record<string, Typing>>({});
@@ -39,7 +33,6 @@ let sendTimer: ReturnType<typeof setTimeout> | undefined;
 let at = '';
 
 function push(message: object) {
-	if ((message as { owner?: string }).owner === SHARED) return void sharedSend?.(message);
 	if (open && socket?.readyState === 1 && socket.bufferedAmount < 32_000)
 		socket.send(JSON.stringify(message));
 }
@@ -68,7 +61,7 @@ export function watchCard(box: string, to: string, fn: (view?: CardView) => void
 
 export function requestCard(box: string, to = ''): 'off' | 'held' | 'pending' | { name: string } {
 	const owner = to || ownSeat;
-	if (owner === SHARED ? !sharedSend : !open || !ownSeat || (legacySeats.get(owner) ?? 0) > Date.now()) return 'off';
+	if (!open || !ownSeat || (legacySeats.get(owner) ?? 0) > Date.now()) return 'off';
 	const view = cardViews.get(cardKey(owner, box));
 	if (view && view.until > Date.now()) return { name: view.name };
 	if (claim?.owner === owner && claim.box === box) {
@@ -80,7 +73,7 @@ export function requestCard(box: string, to = ''): 'off' | 'held' | 'pending' | 
 	claim = next;
 	next.pending = setTimeout(() => {
 		// socket.close() alone can sit for 20s on a dead line, holding the typed letters
-		if (claim === next && !next.until) (owner === SHARED ? sharedDrop : giveUp)();
+		if (claim === next && !next.until) giveUp();
 	}, 1400);
 	push({ t: 'cardClaim', owner, box });
 	return 'pending';
@@ -180,7 +173,7 @@ function enqueue(key: string, value: object) {
 // Send just the changed words, never the whole card. The saved edit still goes
 // through the ordinary outbox, including when this hint is blocked or dropped.
 export function sendDraft(to: string, box: string, base: string, draft: string) {
-	if (!canPreview || to === SHARED) return;
+	if (!canPreview) return;
 	const { from, to: end, ins } = splice(base, draft);
 	const cut = end > from;
 	enqueue(`draft:${to}:${box}`, { t: 'draft', to, box, text: ins.slice(0, 160), cut });
@@ -249,8 +242,23 @@ function place(id: string, name: string, box: string) {
 	peers.set(box ? [...rest, { id, name, at: box }] : rest);
 }
 
-function hearCard(m: any) {
-	if (m.t === 'cardHeld' || m.t === 'cardLegacy' || m.t === 'cardExpired' || m.t === 'cardDenied') {
+function hear(data: string) {
+	heard = Date.now();
+	if (data === 'pong') return;
+	let m;
+	try {
+		m = JSON.parse(data);
+	} catch {
+		return;
+	}
+	if (m.t === 'ready') {
+		open = true;
+		canPreview = m.preview === true;
+		ownSeat = m.lock === true ? m.self : '';
+		wait = 1000;
+		liveOpen.set(true);
+		if (at) push({ t: 'at', box: at });
+	} else if (m.t === 'cardHeld' || m.t === 'cardLegacy' || m.t === 'cardExpired' || m.t === 'cardDenied') {
 		if (claim && claim.owner === m.owner && claim.box === m.box) {
 			clearTimeout(claim.pending);
 			claim.pending = undefined;
@@ -280,51 +288,6 @@ function hearCard(m: any) {
 				liveText.update((all) => ({ ...all, [m.owner]: { ...all[m.owner], [m.box]: { t: m.text, when: Date.now() } } }));
 			}
 		}
-	}
-}
-
-// The shared line is up (send) or gone (nothing).
-export function sharedLine(send?: (message: object) => void, drop: () => void = () => {}) {
-	const lost = !send;
-	sharedSend = send;
-	sharedDrop = drop;
-	if (!lost) return;
-	const keys = claim?.owner === SHARED ? claim.firstKeys : undefined;
-	if (claim?.owner === SHARED) {
-		clearTimeout(claim.pending);
-		claim = undefined;
-	}
-	for (const key of [...cardViews.keys()])
-		if (key.startsWith(SHARED)) showCard(SHARED, key.slice(SHARED.length + 1));
-	playFirstKeys(keys);
-}
-export function hearShared(data: string) {
-	try {
-		const m = JSON.parse(data);
-		if (String(m.t).startsWith('card')) hearCard(m);
-	} catch {
-		/* not ours */
-	}
-}
-
-function hear(data: string) {
-	heard = Date.now();
-	if (data === 'pong') return;
-	let m;
-	try {
-		m = JSON.parse(data);
-	} catch {
-		return;
-	}
-	if (m.t === 'ready') {
-		open = true;
-		canPreview = m.preview === true;
-		ownSeat = m.lock === true ? m.self : '';
-		wait = 1000;
-		liveOpen.set(true);
-		if (at) push({ t: 'at', box: at });
-	} else if (String(m.t).startsWith('card')) {
-		hearCard(m);
 	} else if (m.t === 'changed') changed(Number(m.v));
 	else if (m.t === 'text') {
 		liveText.update((all) => ({
@@ -369,18 +332,16 @@ export function withLive(board: Board, typing?: Typing): Board {
 }
 
 function close(recoverInput = false) {
-	const mineShared = claim?.owner === SHARED;
-	const keys = mineShared ? undefined : claim?.firstKeys;
+	const keys = claim?.firstKeys;
 	open = false;
 	canPreview = false;
 	ownSeat = '';
-	if (!mineShared) {
-		clearTimeout(claim?.pending);
-		claim = undefined;
-	}
+	clearTimeout(claim?.pending);
+	claim = undefined;
 	legacySeats.clear();
-	for (const [key, timer] of cardTimers) if (!key.startsWith(SHARED)) clearTimeout(timer), cardTimers.delete(key);
-	for (const key of [...cardViews.keys()]) if (!key.startsWith(SHARED)) cardViews.delete(key);
+	for (const timer of cardTimers.values()) clearTimeout(timer);
+	cardTimers.clear();
+	cardViews.clear();
 	for (const box of cardListeners.keys()) updateCard(box);
 	if (recoverInput) playFirstKeys(keys);
 	clearTimeout(sendTimer);
