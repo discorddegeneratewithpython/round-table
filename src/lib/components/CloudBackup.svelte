@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { revolution } from '$lib/beta/track';
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
 	import {
@@ -60,23 +59,20 @@
 <section class="cloud">
 	<strong>Cloud backup</strong>
 	{#if !$cloud.on}
-		<p>
-			{#if revolution}Safe if this browser is cleared, and on your other devices. No account. Locked
-			on your device first, so we can't read them.{:else}Keeps your flows safe if this browser gets cleared, and brings them to your other devices. No
-			account. They're locked on your device before they leave, so we can't read them.{/if}
-		</p>
-		<div class="row">
-			<button
-				type="button"
-				disabled={working}
-				on:click={() =>
-					act(async () => {
-						await turnOn();
-						await reveal();
-					})}>Turn on</button
-			>
-			<button type="button" on:click={() => (adding = !adding)}>I have a recovery key</button>
-		</div>
+		<p>Don't lose your flows. Get them on your phone and laptop too. No account.</p>
+		<button
+			type="button"
+			class="main"
+			disabled={working}
+			on:click={() =>
+				act(async () => {
+					await turnOn();
+					await reveal();
+				})}>Turn on</button
+		>
+		<button type="button" class="link" on:click={() => (adding = !adding)}
+			>I have a recovery key</button
+		>
 		{#if adding}
 			<form
 				on:submit|preventDefault={() =>
@@ -97,43 +93,52 @@
 				<button type="submit" disabled={working || !typed.trim()}>Add this device</button>
 			</form>
 		{/if}
+		<p class="small">Locked on your device first, so we can't read them.</p>
 	{:else}
-		<p aria-live="polite">
+		<p class="status" aria-live="polite">
 			{$cloud.busy
 				? 'Backing up...'
 				: $cloud.at
-				? `Backed up ${ago($cloud.at, Math.max(now, $cloud.at))}`
+				? `\u2713 Backed up ${ago($cloud.at, Math.max(now, $cloud.at))}`
 				: 'On, not backed up yet'}
 		</p>
 		<div class="row">
-			<button type="button" disabled={$cloud.busy} on:click={() => act(syncNow)}>Back up now</button
+			<button
+				type="button"
+				class="main"
+				aria-expanded={shown}
+				on:click={() => (shown ? (shown = false) : reveal())}
+				>{shown ? 'Hide key' : 'Add another device'}</button
 			>
-			<button type="button" on:click={() => (shown ? (shown = false) : reveal())}
-				>{shown ? 'Hide' : 'Show'} recovery key</button
+			<button type="button" disabled={$cloud.busy} on:click={() => act(syncNow)}>Back up now</button
 			>
 		</div>
 		{#if shown}
-			<code>{key}</code>
-			<button
-				type="button"
-				on:click={async () => {
-					await navigator.clipboard.writeText(key);
-					copied = true;
-					setTimeout(() => (copied = false), 2000);
-				}}>{copied ? 'Copied' : 'Copy key'}</button
-			>
-			<!-- made right here from the key, nothing from outside -->
-			<div class="qr">{@html qr}</div>
-			<p>
-				<b>Save this key somewhere.</b> Scan the code or paste the key to add a phone or laptop. If you
-				lose the key and every device, the backup can't be recovered. Anyone who has it can read and
-				delete your backup, so keep it to yourself.
-			</p>
+			<div class="key">
+				<p><b>Scan this with your other device</b></p>
+				<!-- made right here from the key, nothing from outside -->
+				<div class="qr">{@html qr}</div>
+				<p>or paste this key there, under File, "I have a recovery key":</p>
+				<code>{key}</code>
+				<button
+					type="button"
+					on:click={async () => {
+						await navigator.clipboard.writeText(key);
+						copied = true;
+						setTimeout(() => (copied = false), 2000);
+					}}>{copied ? 'Copied' : 'Copy key'}</button
+				>
+				<p>
+					<b>Save this key somewhere safe.</b> Lose it and all your devices, and the backup is gone.
+					Anyone who has it can read or delete your flows.
+				</p>
+			</div>
 		{/if}
 		<div class="row">
-			<button type="button" on:click={turnOff}>Turn off on this device</button>
+			<button type="button" class="link" on:click={turnOff}>Turn off on this device</button>
 			<button
 				type="button"
+				class="link"
 				disabled={working}
 				on:click={() =>
 					confirm(
@@ -145,11 +150,11 @@
 	{#if problem || $cloud.error}
 		<p class="problem" role="alert">{problem || $cloud.error}</p>
 	{/if}
-	<p class="small">
-		{#if revolution}Unused backups are deleted after a year. Block files and settings stay on this
-		device.{:else}We store only the locked copy. A backup nobody uses for a year is deleted. Speech builder files
-		and settings stay on this device.{/if}
-	</p>
+	{#if $cloud.on}
+		<p class="small">
+			Unused backups are deleted after a year. Block files and settings stay on this device.
+		</p>
+	{/if}
 </section>
 
 <style>
@@ -177,6 +182,40 @@
 	.problem {
 		color: var(--text);
 		font-weight: bold;
+	}
+	strong {
+		font-size: 1.05rem;
+	}
+	.status {
+		color: var(--text);
+		font-size: 1rem;
+	}
+	.key {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--padding);
+		width: min(22rem, 100%);
+		box-sizing: border-box;
+		padding: var(--padding-big);
+		border: 1px solid var(--background-active);
+		border-radius: var(--border-radius);
+	}
+	.cloud button.main {
+		min-height: 40px;
+		padding: 8px 20px;
+		background: var(--background-active);
+		font-weight: bold;
+	}
+	.cloud button.link {
+		border: 0;
+		background: none;
+		color: var(--color-subtle);
+		text-decoration: underline;
+		font-size: 0.85rem;
+	}
+	.cloud {
+		border-bottom: 1px solid var(--background-active);
 	}
 	.row,
 	form {
