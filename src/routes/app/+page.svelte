@@ -8,11 +8,12 @@
 		unsetFlowKey,
 		saveOpenWork,
 		openKey,
+		setOpenKey,
 		saveNodes,
 		refreshSaved,
 		importFlow
 	} from '$lib/models/autoSave';
-	import { openFolder, fileFlow, renameFlow, refreshLibrary } from '$lib/models/library';
+	import { openFolder, fileFlow, renameFlow, trashItems, restoreItems, refreshLibrary } from '$lib/models/library';
 	import { resolvePendingAction } from '$lib/models/nodePendingAction';
 	import Flow from '$lib/components/Flow.svelte';
 	import Insights from '$lib/beta/Insights.svelte';
@@ -242,6 +243,15 @@
 	}
 	$: atHome = !$viewing && !($selectedFlowId && $nodes[$selectedFlowId]);
 
+	// Sideways, the names scroll inside a short list: keep the open one in view.
+	$: if ($selectedFlowId && typeof window !== 'undefined') void showSideways();
+	async function showSideways() {
+		if (!matchMedia('(min-width: 701px) and (max-height: 500px)').matches) return;
+		// after the list has taken in the new tab
+		await new Promise((done) => setTimeout(done, 150));
+		document.querySelector('.tabScroll button.selected')?.scrollIntoView({ block: 'nearest' });
+	}
+
 	// On phones only the flow names scroll. When they don't all fit, give each the same
 	// width so the strip shows whole names, never a slice of one.
 	let hasSwitch = false;
@@ -342,14 +352,18 @@
 	}
 
 	// The last deleted flow, offered back until the list of flows changes again.
-	let deleted: { id: FlowId; after: string } | null = null;
+	let deleted: { id: FlowId; after: string; binned: string | null } | null = null;
 	$: if (deleted && $nodes.root.children.join() !== deleted.after) deleted = null;
 	function undoDelete() {
 		if (!deleted) return;
-		const { id } = deleted;
+		const { id, binned } = deleted;
 		deleted = null;
 		blurFlow();
 		history.undo('root', $pendingAction);
+		if (binned && $nodes[id]) {
+			restoreItems([binned]);
+			setOpenKey(binned);
+		}
 		if ($nodes[id]) {
 			$selectedFlowId = id;
 			focusFlow();
@@ -376,9 +390,18 @@
 
 		blurFlow();
 
+		// The last flow leaves nothing to save, so the saved copy would keep it. Bin that copy.
+		const last = $nodes.root.children.length === 1;
+		if (last && hasWork) saveOpenWork();
+
 		let oldIndex = $nodes.root.children.indexOf($selectedFlowId);
 		deleteFlow($selectedFlowId);
-		if (hasWork) deleted = { id, after: $nodes.root.children.join() };
+		const binned = last ? openKey() : null;
+		if (binned) {
+			trashItems([binned]);
+			unsetFlowKey();
+		}
+		if (hasWork) deleted = { id, after: $nodes.root.children.join(), binned };
 
 		let nextIndex;
 		if (oldIndex == 0) {
@@ -1747,10 +1770,74 @@
 			overflow-y: auto;
 			grid-row: 1 / -1;
 		}
-		.tabs {
+		/* shorter rows of buttons, so there is room for a few flow names */
+		.sidebar :global(.header button),
+		.sidebar :global(.tools button),
+		.sidebar :global(.timer button),
+		.sidebar .home,
+		.tabScroll .speech-open {
+			height: 34px !important;
+			min-height: 34px !important;
+		}
+		.sidebar > .header,
+		.sidebar > .tools,
+		.sidebar > .home,
+		.sidebar > .timer {
+			flex: 0 0 auto;
 			height: auto;
 			min-height: 0;
+			margin-top: 0;
+			margin-bottom: 0;
+			padding-top: 0;
+			padding-bottom: 0;
+		}
+		.tabScroll :global(.addTab button) {
+			height: 40px !important;
+			min-height: 40px !important;
+		}
+		.tabScroll :global(ul .top) {
+			padding-bottom: 2px;
+		}
+		.tabScroll :global(ul .top button) {
+			min-height: 34px !important;
+			height: 34px !important;
+		}
+		/* the fold arrow is for upright phones */
+		.sidebar > :global(.bar-toggle) {
+			display: none !important;
+		}
+		/* + aff and + neg stay on screen side by side; only the flow names scroll */
+		.tabs {
+			height: auto;
+			min-height: 88px;
 			flex: 1;
+			overflow: hidden;
+			display: flex;
+			flex-direction: column;
+		}
+		.tabScroll {
+			flex: 1;
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+			padding: 0;
+		}
+		.tabScroll > :global(*) {
+			flex: 0 0 auto;
+		}
+		.tabScroll > :global(div:not(.addTab)) {
+			display: block;
+			flex: 0 1 auto;
+			min-height: 0;
+			overflow-y: auto;
+		}
+		.tabScroll :global(.addTab .buttons) {
+			flex-direction: row;
+			gap: 2px;
+		}
+		.tabScroll :global(.addTab button) {
+			padding-left: 3px;
+			padding-right: 3px;
 		}
 		.title,
 		.box-control,
