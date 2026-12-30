@@ -280,18 +280,15 @@
 		const names = Array.from(strip.querySelectorAll<HTMLElement>('li'));
 		if (!names.length || !room) return;
 		const widths = names.map((el) => el.querySelector('button')!.getBoundingClientRect().width);
-		const first = strip.querySelector<HTMLElement>('.first-tab');
-		const firstWidth = first?.offsetWidth ?? 0;
 		const total = widths.reduce((sum, w) => sum + w + gap, -gap);
 		if (total > room + 1) {
 			// one long name is cut short with dots; it must not make every name page-wide
-			const widest = Math.min(room, 72, Math.ceil(Math.max(...widths)));
+			const widest = Math.min(room, 68, Math.ceil(Math.max(...widths)));
 			const perView = Math.max(1, Math.floor((room + gap) / (widest + gap)));
 			const cell = (room - (perView - 1) * gap) / perView;
 			strip.style.setProperty('--cell', `${cell}px`);
-			strip.style.setProperty('--first', `${cell >= firstWidth ? cell : cell * 2 + gap}px`);
 			strip.classList.add('paged');
-		} else if (total + gap + firstWidth > room) {
+		} else if (total > room) {
 			strip.classList.add('names-fill');
 		}
 		showOpenName();
@@ -954,17 +951,6 @@
 								selected={$selectedFlowId == $nodes.root.children[index]}
 							/>
 						</SortableList>
-						{#if revolution && hasSwitch}
-							<div class="first-tab">
-								<Button
-									text="first"
-									icon="arrowLeft"
-									palette={switchSpeakers ? 'accent-secondary' : 'accent'}
-									tooltip="switch who speaks first"
-									onclick={() => (switchSpeakers = !switchSpeakers)}
-								/>
-							</div>
-						{/if}
 					{/if}
 					</div>
 					{#if !$viewing}
@@ -1085,9 +1071,6 @@
 	}
 	.names {
 		display: contents;
-	}
-	.first-tab {
-		display: none;
 	}
 	.speech-open svg {
 		width: 0.95rem;
@@ -1608,12 +1591,6 @@
 			text-overflow: ellipsis;
 			display: block;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .names > .first-tab) {
-			display: flex;
-			justify-content: center;
-			flex: 0 0 auto;
-			scroll-snap-align: start;
-		}
 		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.names-fill > ul) {
 			flex: 1 0 100%;
 		}
@@ -1623,9 +1600,6 @@
 		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.paged > ul > li) {
 			flex: 0 0 auto;
 			width: var(--cell);
-		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .names.paged > .first-tab) {
-			width: var(--first);
 		}
 		:global(.grid .sidebar .tabScroll:has(> .speech-open) > .addTab) {
 			flex: 0 0 auto;
@@ -1642,9 +1616,26 @@
 			margin-left: 0;
 			margin-right: 0;
 		}
-		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab > .switch),
-		:global(.grid .sidebar.barFolded .tabScroll:has(> .speech-open) > .names > .first-tab) {
-			display: none !important;
+		/* "first" stays put beside + aff and + neg, as its arrow alone, lit while it's on */
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab > .switch) {
+			order: -1;
+			display: flex;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab > .switch button) {
+			justify-content: center;
+			min-width: 26px !important;
+			width: 26px;
+			height: 36px;
+			padding: 0 !important;
+			font-size: 0;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab > .switch button svg) {
+			width: 18px;
+			height: 18px;
+		}
+		:global(.grid .sidebar .tabScroll:has(> .speech-open):has(> .names > ul) > .addTab.switch > .switch button) {
+			background: var(--brand, #7340bf);
+			color: #fff;
 		}
 		/* no flows yet: spread + aff, + neg and first evenly over the row */
 		:global(.grid .sidebar .tabScroll:has(> .speech-open):not(:has(> .names > ul)):not(:has(.their-tab)) > .names) {
