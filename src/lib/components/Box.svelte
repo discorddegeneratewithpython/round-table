@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hold, tapInto } from '$lib/models/hold';
 	import DraftHint from './DraftHint.svelte';
 	import { inTeam, mergeText, myName, partners } from '$lib/models/partnerView';
 	import { cardBox, placeCards, standing } from '$lib/models/cards';
@@ -762,6 +763,33 @@
 		if (!current || note === current.note) return;
 		doActionBundle(newUpdateAction(boxId, { ...current, note }), current.flowId);
 	}
+	// press and hold marks an argument to be read; holding again takes it off
+	const readable = () =>
+		!locked && !!box && !box.isExtension && !box.empty && !!content?.trim();
+	function tapBox(event: MouseEvent) {
+		const text = event.currentTarget as HTMLElement;
+		const field = text.querySelector('textarea');
+		if (!field || !text.classList.contains('holdable') || (event.target as Element).closest('button'))
+			return;
+		if (matchMedia('(pointer: coarse)').matches) tapInto(field, event.clientX, event.clientY);
+	}
+	// tapping the box already being typed in mustn't drop the keyboard on the way
+	function keepCursor(event: MouseEvent) {
+		const text = event.currentTarget as HTMLElement;
+		if (text.classList.contains('holdable') && text.contains(document.activeElement) && matchMedia('(pointer: coarse)').matches && !(event.target as Element).closest('textarea, button'))
+			event.preventDefault();
+	}
+	function holdRead() {
+		const boxId = checkIdBox($nodes, id);
+		if (!boxId || !readable()) return;
+		resolvePendingAction($nodes);
+		const current = $nodes[boxId]?.value;
+		if (!current) return;
+		doActionBundle(
+			newUpdateAction(boxId, { ...current, prep: current.prep === 'read' ? undefined : 'read' }),
+			current.flowId
+		);
+	}
 	function markPrep(value: NonNullable<Box['prep']>) {
 		const boxId = checkIdBox($nodes, id);
 		if (!boxId) return;
@@ -895,6 +923,15 @@
 					class:crossed={box?.crossed}
 					class:bold={box?.bold}
 					class:pointed={point}
+					class:toRead={box && !box.isExtension && box.prep === 'read' && !!content?.trim()}
+					class:holdable={!locked && !!box && !box.isExtension && !!content?.trim()}
+					use:hold={{
+						// a finger marks any box with words; a mouse in the box being typed in is selecting
+						can: (touch) => readable() && (touch || $focusId != id),
+						run: holdRead
+					}}
+					on:click={tapBox}
+					on:mousedown={keepCursor}
 					on:contextmenu={openPrep}
 				>
 					{#if point}<span class="point" aria-label={`Point ${point}`}>{point}</span>{/if}
@@ -1159,6 +1196,31 @@
 	.prep-button:focus-visible,
 	.prep-button.marked {
 		border-color: currentColor;
+	}
+	/* marked to be read: a solid edge and a filled R */
+	.text.toRead {
+		box-shadow: inset 4px 0 0 var(--this-text, var(--text));
+		background: color-mix(in srgb, var(--this-text, var(--text)) 16%, transparent);
+	}
+	.toRead .prep-button {
+		background: var(--brand, #7340bf);
+		border-color: transparent;
+		color: #fff;
+		font-weight: 800;
+	}
+	/* on a touch screen, holding a box you aren't typing in selects nothing */
+	@media (pointer: coarse) {
+		.text:not(:focus-within),
+		.text:not(:focus-within) :global(textarea),
+		.text.holdable {
+			-webkit-touch-callout: none;
+			-webkit-user-select: none;
+			user-select: none;
+		}
+		/* the finger never reaches the words' own field, so no copy bubble; taps are passed on */
+		.text.holdable :global(textarea) {
+			pointer-events: none;
+		}
 	}
 	.prep-menu {
 		color: var(--text);

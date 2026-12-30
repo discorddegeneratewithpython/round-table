@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hold } from '$lib/models/hold';
 	import { onMount, tick } from 'svelte';
 	import { nodes } from '$lib/models/store';
 	import { selectedFlowId, focusId } from '$lib/models/focus';
@@ -1594,7 +1595,7 @@
 					>
 				{/if}
 				{#each shown as i (i)}
-					<label class="check block"
+					<label class="check block" use:hold={{ can: () => true, run: () => toggleBlock(i) }}
 						><input type="checkbox" checked={selected.has(i)} on:change={() => toggleBlock(i)} />
 						<span
 							>{#if cardInfo[i]}<small
@@ -2237,6 +2238,14 @@
 	@media (prefers-reduced-motion: reduce) {
 		dialog[open] {
 			animation: none;
+		}
+	}
+	/* holding a block ticks it; it shouldn't select its words */
+	@media (pointer: coarse) {
+		label.block {
+			-webkit-touch-callout: none;
+			-webkit-user-select: none;
+			user-select: none;
 		}
 	}
 </style>

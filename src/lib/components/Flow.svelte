@@ -245,4 +245,16 @@
 		overflow-y: auto;
 		box-sizing: border-box;
 	}
+	/* holding marks a card, so a finger on the flow selects nothing around it either */
+	@media (pointer: coarse) {
+		.top {
+			-webkit-touch-callout: none;
+			-webkit-user-select: none;
+			user-select: none;
+		}
+		.top :global(.text:not(.holdable) textarea) {
+			-webkit-user-select: text;
+			user-select: text;
+		}
+	}
 </style>
