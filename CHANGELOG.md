@@ -4,6 +4,8 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 ## December 31, 2026: a roomier top bar on phones
 
+- On the main site and beta, on phones you can drag the bar between the flow and the notes to resize them
+- New download page for the Mac and Windows apps: roundtabledebate.com/download
 - On the main site and beta, the partner sweep shows one line at a time
 - On the main site and beta, with a partner, the notes panel is just team notes. Your own notes stay saved
 - On the main site and beta, on phones the flow screen stays put. Only the flow and the notes scroll
