@@ -30,7 +30,7 @@
 </script>
 
 <svelte:window on:keydown={() => !revolution && go()} />
-<svelte:head><title>Welcome to Round Table {base === '/revolution' ? 'revolution' : 'beta'}</title></svelte:head>
+<svelte:head><title>Welcome to Round Table early beta</title></svelte:head>
 
 {#if revolution}
 	<RevolutionOpening on:skip={() => go()} />
