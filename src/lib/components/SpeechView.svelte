@@ -25,6 +25,24 @@
 		document.querySelector<HTMLTextAreaElement>('.speech textarea')?.focus();
 	}
 
+	// what Remove took out can be put back for a little while, newest first
+	let removals: (() => void)[] = [],
+		forgetting: ReturnType<typeof setTimeout> | undefined;
+	function holdRemovals() {
+		clearTimeout(forgetting);
+		forgetting = setTimeout(() => (removals = []), 10000);
+	}
+	export function offerUndo(undo: (() => void) | null) {
+		if (!undo) return;
+		removals = [...removals, undo];
+		holdRemovals();
+	}
+	function undoRemove() {
+		removals[removals.length - 1]?.();
+		removals = removals.slice(0, -1);
+		holdRemovals();
+	}
+
 	// one block at a time: its words, or its highlighting
 	let editing = '',
 		marking = '',
@@ -89,6 +107,7 @@
 		return () => {
 			gone = true;
 			finishEdit();
+			clearTimeout(forgetting);
 			clearInterval(beat);
 			document.removeEventListener('visibilitychange', wake);
 			void lock?.release();
@@ -284,7 +303,10 @@
 								disabled={i === $speechBlocks.length - 1}
 								on:click|stopPropagation={() => out('move', { key: block.key, step: 1 })}>↓</button
 							>
-							<button type="button" on:click|stopPropagation={() => out('remove', block.key)}
+							<button type="button" on:click|stopPropagation={() => {
+									picked = '';
+									out('remove', block.key);
+								}}
 								>Remove</button
 							>
 							<button type="button" on:click|stopPropagation={() => startEdit(block)}>Edit</button>
@@ -325,6 +347,13 @@
 			{/if}
 		</article>
 	</div>
+
+	{#if removals.length}
+		<div class="removed" role="status">
+			<span>Removed</span>
+			<button type="button" on:click={undoRemove}>Undo</button>
+		</div>
+	{/if}
 </section>
 
 <style>
@@ -532,6 +561,27 @@
 	.hint {
 		font-size: 0.8rem;
 		opacity: 0.6;
+	}
+	.removed {
+		position: absolute;
+		left: 50%;
+		transform: translateX(-50%);
+		bottom: calc(16px + env(safe-area-inset-bottom));
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 6px 6px 6px 16px;
+		background: var(--background-indent);
+		border: 1px solid var(--background-active);
+		border-radius: 12px;
+		box-shadow: 0 6px 24px rgb(0 0 0 / 0.3);
+		white-space: nowrap;
+	}
+	.removed button {
+		background: var(--background-active);
+		font-weight: 600;
+		min-height: 40px;
+		padding: 0 16px;
 	}
 	.empty {
 		text-align: center;

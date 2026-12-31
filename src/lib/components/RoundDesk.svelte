@@ -335,9 +335,25 @@
 		blocks = blocks;
 		draft = '';
 	}
+	/** Removes a block, and hands back a way to put it where it was. */
 	export function speechRemove(key: string) {
-		const item = speech.find((i) => i.key === key);
-		if (item) removeItem(item);
+		const at = speech.findIndex((i) => i.key === key);
+		const item = speech[at];
+		if (!item) return null;
+		const got = received.find((r) => `r:${r.cid}` === key);
+		const file = blockName;
+		removeItem(item);
+		if (!item.text.trim()) return null;
+		return () => {
+			// a different block file since then means its card numbers mean something else
+			if (speech.some((i) => i.key === key) || (key.startsWith('b:') && blockName !== file)) return;
+			if (got) received = [...received, got];
+			else if (item.kind === 'card' && item.index !== undefined)
+				selected = new Set([...selected, item.index]);
+			removed = new Set([...removed].filter((k) => k !== key));
+			speech = [...speech.slice(0, at), item, ...speech.slice(at)];
+			draft = '';
+		};
 	}
 	export function showBuilder() {
 		tab = 'prep';
