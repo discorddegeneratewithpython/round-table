@@ -4,6 +4,7 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 ## December 31, 2026: Round Table 2: Core
 
+- On beta, removing something from your speech now shows an Undo
 - Fixed: moving the open flow to the trash no longer leaves a second copy of it behind
 - Fixed: opening a saved flow can no longer write the previous flow over it for a moment
 - Fixed: "Download all saved flows" now includes the flow you have open, with your latest changes
