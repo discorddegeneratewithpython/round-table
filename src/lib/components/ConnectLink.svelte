@@ -13,7 +13,7 @@
 	import CopyBox from './CopyBox.svelte';
 
 	function copyText(text: string) {
-		navigator.clipboard.writeText(text);
+		navigator.clipboard.writeText(text).catch(() => {});
 	}
 
 	export let connection: Host | Guest;

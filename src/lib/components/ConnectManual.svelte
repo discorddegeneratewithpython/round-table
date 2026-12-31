@@ -42,7 +42,7 @@
 	}
 
 	function copyText(text: string) {
-		navigator.clipboard.writeText(text);
+		navigator.clipboard.writeText(text).catch(() => {});
 	}
 
 	let hostKey: string = '';

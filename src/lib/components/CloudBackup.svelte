@@ -123,7 +123,11 @@
 				<button
 					type="button"
 					on:click={async () => {
-						await navigator.clipboard.writeText(key);
+						try {
+							await navigator.clipboard.writeText(key);
+						} catch {
+							return; // the key is on screen to copy by hand
+						}
 						copied = true;
 						setTimeout(() => (copied = false), 2000);
 					}}>{copied ? 'Copied' : 'Copy key'}</button

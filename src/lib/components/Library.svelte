@@ -1776,6 +1776,9 @@
 			border-bottom: 1px solid var(--background-active);
 			border-radius: 0;
 		}
+		.menu > label {
+			box-sizing: border-box;
+		}
 		.menu > label select {
 			max-width: 60%;
 			font-size: 1rem;
