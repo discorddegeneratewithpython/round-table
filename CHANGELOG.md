@@ -2,6 +2,11 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 31, 2026: a roomier top bar on phones
+
+- On the main site and beta, "aff first" / "neg first" moved into the flow's "..." menu on a phone
+- Theme, colors and the table line up with the other buttons
+
 ## December 30, 2026: 1.8 Foolproof
 
 - Easier to start with: your first flow asks what you are debating, the tools and menus say what they do, and a wrong code tells you once
