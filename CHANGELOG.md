@@ -4,6 +4,10 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 ## December 31, 2026: a roomier top bar on phones
 
+- On the main site and beta, the "first" button on a phone is tighter, with bigger text and arrows. Spare room goes to the flow names
+- On the main site and beta, the "first" button now sits at the right end of the tab row on a phone
+- On the main site and beta, when the tab row is full, the "first" button on a phone is just the two arrows
+- On the main site and beta, the "first" button no longer names a side. Its color shows who goes first
 - On the main site and beta, the trash button now deletes an argument in the first column (it did nothing unless the argument had two or more replies)
 - On the main site and beta, "aff first" / "neg first" fills the tab row's spare room on a phone, and shrinks when names need it
 - Theme, colors and the table line up with the other buttons
