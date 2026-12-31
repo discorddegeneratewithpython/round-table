@@ -51,6 +51,7 @@
 	import Shortcuts from '$lib/components/Shortcuts.svelte';
 	import { settings } from '$lib/models/settings';
 	import SideDoc from '$lib/components/SideDoc.svelte';
+	import SplitHandle from '$lib/components/SplitHandle.svelte';
 	import type RoundDesk from '$lib/components/RoundDesk.svelte';
 	import type SpeechView from '$lib/components/SpeechView.svelte';
 	import { revolution } from '$lib/beta/track';
@@ -260,9 +261,9 @@
 	$: atHome = !$viewing && !($selectedFlowId && $nodes[$selectedFlowId]);
 
 	// Sideways, the names scroll inside a short list: keep the open one in view.
-	$: if ($selectedFlowId && typeof window !== 'undefined') void showSideways();
+	$: if (barFolded !== null && $selectedFlowId && typeof window !== 'undefined') void showSideways();
 	async function showSideways() {
-		if (!matchMedia('(min-width: 701px) and (max-height: 500px)').matches) return;
+		if (!matchMedia('(max-width: 700px), (min-width: 701px) and (max-height: 500px)').matches) return;
 		// after the list has taken in the new tab
 		await new Promise((done) => setTimeout(done, 150));
 		document.querySelector('.tabScroll button.selected')?.scrollIntoView({ block: 'nearest' });
@@ -1104,7 +1105,10 @@
 			{#if $selectedFlowId != null && $nodes[$selectedFlowId]}
 				{#key $selectedFlowId}
 					<div class="title" class:picking={untouched}>
-						<Title flowId={$selectedFlowId} deleteSelf={() => deleteFlowAndFocus()} />
+						<Title
+							flowId={$selectedFlowId}
+							deleteSelf={() => deleteFlowAndFocus()}
+						/>
 						{#if untouched}
 							<div class="side-pick" role="group" aria-label="Side">
 								{#each sides as s}
@@ -1134,6 +1138,7 @@
 				<div class="side-doc">
 					<SideDoc />
 				</div>
+				<SplitHandle />
 			{/if}
 		{:else}
 			<div class="prelude">
@@ -1486,7 +1491,9 @@
 		}
 		.grid:has(.side-doc) {
 			grid-template-areas: 'sidebar' 'title' 'box-control' 'flow' 'side-doc';
-			grid-template-rows: auto auto auto minmax(0, 1fr) 35dvh;
+			grid-template-rows:
+				auto auto auto minmax(0, 1fr)
+				clamp(96px, var(--notes-height, 35dvh), calc(100dvh - 360px));
 		}
 		.flow,
 		.prelude {
@@ -1992,6 +1999,33 @@
 			height: 100%;
 		}
 	}
+	/* phones: the screen stays put like an app. Only the flow and the notes scroll, each in its own box */
+	@media (max-width: 700px) {
+		:global(html:has(.grid:not(.showPrelude) > .flow)),
+		:global(html:has(.grid:not(.showPrelude) > .flow) body) {
+			overflow: hidden;
+			overscroll-behavior: none;
+		}
+		.side-doc {
+			min-height: 0;
+			overflow: hidden;
+		}
+		:global(.grid > .side-doc .document .text) {
+			padding-bottom: 48px !important;
+			overscroll-behavior: contain;
+		}
+		/* with notes open the flow is shorter, so size its scroller to the box it really has */
+		:global(body.app .grid:has(> .side-doc) > .flow) {
+			container-type: size;
+		}
+		:global(body.app .grid:has(> .side-doc) > .flow > *) {
+			height: 100% !important;
+			--view-height: 100cqh;
+		}
+		:global(.grid > .flow *) {
+			overscroll-behavior: contain;
+		}
+	}
 	.backup-note {
 		position: fixed;
 		right: 16px;
@@ -2041,6 +2075,7 @@
 	}
 	.presenting .sidebar,
 	.presenting .box-control,
+	.presenting :global(.split),
 	.presenting .side-doc {
 		display: none;
 	}
@@ -2334,6 +2369,161 @@
 			width: 14px;
 			height: 14px;
 		}
+	}
+	/* the top row on a phone: theme, colors and the table sit level with the other four */
+	@media (max-width: 700px) and (min-height: 521px) {
+		:global(.grid .sidebar:not(.barFolded) > .tools > .round-desk),
+		:global(.grid .sidebar:not(.barFolded) > .tools .vibe > button) {
+			display: flex !important;
+			flex-direction: column !important;
+			justify-content: flex-start !important;
+			align-items: center !important;
+			gap: 0 !important;
+			padding: 6px 0 0 !important;
+			height: 44px !important;
+			min-height: 44px !important;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .tools .vibe > button svg) {
+			flex: none;
+			width: 20px !important;
+			height: 20px !important;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .tools .vibe > button .dot) {
+			flex: none;
+			margin: 2px 0;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .tools > .round-desk img) {
+			flex: none;
+			width: 22px !important;
+			height: 22px !important;
+			margin: -1px 0;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .tools .caption),
+		:global(.grid .sidebar:not(.barFolded) > .tools .desk-caption) {
+			margin-top: 7px;
+		}
+	}
+	@media (max-width: 700px), (min-width: 701px) and (max-height: 500px) {
+	:global(.grid .sidebar .tabScroll > .addTab > .switch button) {
+		width: 44px !important;
+		min-width: 44px !important;
+		height: 44px !important;
+		min-height: 44px !important;
+		padding: 0 !important;
+		display: flex;
+		flex-direction: row !important;
+		align-items: center;
+		justify-content: center !important;
+		gap: 6px;
+		font-size: 0 !important;
+		font-weight: 700;
+		background: color-mix(in srgb, currentColor 13%, transparent) !important;
+	}
+	:global(.grid .sidebar .tabScroll > .addTab > .switch button svg) {
+		display: none;
+	}
+	/* two arrows drawn as a shape, so they sit dead centre on every phone */
+	:global(.grid .sidebar .tabScroll > .addTab > .switch button::after) {
+		content: '' !important;
+		flex: none;
+		width: 20px;
+		height: 20px;
+		background: currentColor;
+		-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16'/%3E%3C/svg%3E") center / contain no-repeat;
+		mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16'/%3E%3C/svg%3E") center / contain no-repeat;
+	}
+	}
+	/* upright phone: "first" stays just before + aff and is only as big as it needs; spare room goes to the flow names */
+	@media (max-width: 700px) and (min-height: 521px) {
+	:global(.grid .sidebar .tabScroll) {
+		min-width: 100%;
+		align-items: center;
+	}
+	:global(.grid .sidebar .tabScroll > .addTab) {
+		display: contents !important;
+	}
+	:global(.grid .sidebar .tabScroll > ul) {
+		display: flex;
+		flex: 1 1 auto;
+	}
+	:global(.grid .sidebar .tabScroll > ul > li) {
+		flex: 1 0 auto;
+		display: flex;
+	}
+	:global(.grid .sidebar .tabScroll > ul > li .top button) {
+		min-width: 100% !important;
+		text-align: center;
+	}
+	:global(.grid .sidebar .tabScroll > .addTab > .buttons) {
+		order: 2;
+		flex: 0 0 auto;
+	}
+	/* one box height along the row: home, names, first, + aff, + neg */
+	:global(.grid .sidebar .tabScroll > .addTab > .buttons button) {
+		box-sizing: border-box !important;
+		height: 44px !important;
+		min-height: 44px !important;
+	}
+	:global(.grid .sidebar .tabScroll > .addTab > .switch) {
+		order: 1;
+		flex: 100 0 44px !important;
+		width: 44px;
+		max-width: 72px;
+		/* the + buttons have their own inner space, so this evens out the gap on both sides */
+		margin: 0 -4px 0 5px !important;
+		container-type: inline-size;
+	}
+	:global(.grid .sidebar .tabScroll:not(:has(> ul > li)) > .addTab > .switch) {
+		margin-left: auto !important;
+	}
+	:global(.grid .sidebar .tabScroll > .addTab > .switch > *) {
+		width: 100%;
+	}
+	:global(.grid .sidebar .tabScroll > .addTab > .switch button) {
+		width: 100% !important;
+		gap: 0 !important;
+	}
+	:global(.grid .sidebar .tabScroll > .addTab > .buttons button) {
+		padding-top: 0 !important;
+		padding-bottom: 0 !important;
+		margin: 0 !important;
+		align-items: center !important;
+	}
+	:global(.grid .sidebar .tabScroll > .addTab > .buttons button svg) {
+		margin-top: 0 !important;
+		margin-bottom: 0 !important;
+	}
+	@container (min-width: 66px) {
+		:global(.grid .sidebar .tabScroll > .addTab > .switch button::before) {
+			content: 'first';
+			margin-right: 6px;
+			font-size: 13.6px;
+			line-height: 1;
+		}
+	}
+	}
+	/* collapsed: one calm row, everything on the same centre line */
+	@media (max-width: 700px) and (min-height: 521px) {
+	:global(.grid .sidebar.barFolded > .home) { margin-right: 8px !important; }
+	:global(.grid .sidebar.barFolded > .tabs .tabScroll) { gap: 2px !important; }
+	:global(.grid .sidebar.barFolded > .tabs .addTab .buttons button) { padding-left: 3px !important; padding-right: 3px !important; min-width: 0 !important; }
+	:global(.grid .sidebar.barFolded > .tabs .addTab .buttons button svg) { width: 16px !important; height: 16px !important; margin-left: 0 !important; margin-right: 0 !important; }
+	:global(.grid .sidebar.barFolded > .tools) { margin: 0 !important; padding: 0 !important; display: flex; align-items: center; }
+	:global(.grid .sidebar.barFolded > .tools .desk-caption) { display: none !important; }
+	:global(.grid .sidebar.barFolded > .tools .round-desk) { width: 34px !important; min-width: 34px !important; height: 44px !important; justify-content: center; }
+	:global(.grid .sidebar.barFolded > .bar-toggle) { width: 34px !important; height: 44px !important; margin: 0 !important; align-self: center; }
+	}
+	@media (max-width: 700px) and (min-height: 521px) {
+	:global(.grid .sidebar.barFolded > .tabs .addTab .buttons button) { padding-top: 0 !important; padding-bottom: 0 !important; margin: 0 !important; align-items: center !important; }
+	:global(.grid .sidebar.barFolded > .tabs .addTab .buttons button svg) { margin-top: 0 !important; margin-bottom: 0 !important; }
+	/* whole names only: two share the space (one on a narrow phone) and swiping lands on a name */
+	:global(.grid .sidebar.barFolded > .tabs .tabScroll > ul) { flex: 1 1 0 !important; min-width: 0; gap: 6px; scroll-snap-type: x mandatory; }
+	:global(.grid .sidebar.barFolded > .tabs .tabScroll > ul > li) { flex: 1 0 calc(50% - 3px) !important; min-width: 0; max-width: 100%; scroll-snap-align: start; }
+	:global(.grid .sidebar.barFolded > .tabs .tabScroll > ul > li .top) { min-width: 0; width: 100%; }
+	:global(.grid .sidebar.barFolded > .tabs .tabScroll > ul > li .top button) { width: 100% !important; min-width: 0 !important; max-width: none !important; padding-left: 6px !important; padding-right: 6px !important; }
+	}
+	@media (max-width: 400px) and (min-height: 521px) {
+	:global(.grid .sidebar.barFolded > .tabs .tabScroll > ul > li) { flex-basis: 100% !important; }
 	}
 	/* the top row on a phone: theme, colors and the table sit level with the other four */
 	@media (max-width: 700px) and (min-height: 521px) {
