@@ -5,12 +5,12 @@
 	import { createEventDispatcher } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { base } from '$app/paths';
+	import { revolution } from '$lib/beta/track';
 	import TableMark from './TableMark.svelte';
 
 	const dispatch = createEventDispatcher<{ done: void }>();
 	// each site's tour only says what that site does
 	const early = base !== '';
-	const revolution = base === '/revolution';
 	const scenes = [
 		{ id: 'flow', title: 'Flow it', text: 'Type a card. The answer goes in the next column.' },
 		{ id: 'table', title: 'Pull up a chair', text: 'The purple table: your name and one code.' },
