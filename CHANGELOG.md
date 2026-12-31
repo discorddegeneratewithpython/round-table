@@ -4,6 +4,15 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 ## December 31, 2026: a roomier top bar on phones
 
+- On the main site and beta, the partner sweep shows one line at a time
+- On the main site and beta, with a partner, the notes panel is just team notes. Your own notes stay saved
+- On the main site and beta, on phones the flow screen stays put. Only the flow and the notes scroll
+- On the main site and beta, the block file upload says it needs Verbatim formatting
+- On the main site and beta, team notes have a close button
+- On the main site and beta, the "waiting for your partner" sweep is slower
+- On beta, the view with the toolbar hidden is tidier and keeps the open flow in sight
+- On the main site and beta, the small switch button on a phone is centred, with even space on both sides
+- On the main site and beta, the "first" button is back just before + aff on a phone, sized like the buttons around it
 - On the main site and beta, the "first" button on a phone is tighter, with bigger text and arrows. Spare room goes to the flow names
 - On the main site and beta, the "first" button now sits at the right end of the tab row on a phone
 - On the main site and beta, when the tab row is full, the "first" button on a phone is just the two arrows
