@@ -2335,4 +2335,37 @@
 			height: 14px;
 		}
 	}
+	/* the top row on a phone: theme, colors and the table sit level with the other four */
+	@media (max-width: 700px) and (min-height: 521px) {
+		:global(.grid .sidebar:not(.barFolded) > .tools > .round-desk),
+		:global(.grid .sidebar:not(.barFolded) > .tools .vibe > button) {
+			display: flex !important;
+			flex-direction: column !important;
+			justify-content: flex-start !important;
+			align-items: center !important;
+			gap: 0 !important;
+			padding: 6px 0 0 !important;
+			height: 44px !important;
+			min-height: 44px !important;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .tools .vibe > button svg) {
+			flex: none;
+			width: 20px !important;
+			height: 20px !important;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .tools .vibe > button .dot) {
+			flex: none;
+			margin: 2px 0;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .tools > .round-desk img) {
+			flex: none;
+			width: 22px !important;
+			height: 22px !important;
+			margin: -1px 0;
+		}
+		:global(.grid .sidebar:not(.barFolded) > .tools .caption),
+		:global(.grid .sidebar:not(.barFolded) > .tools .desk-caption) {
+			margin-top: 7px;
+		}
+	}
 </style>
