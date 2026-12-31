@@ -4,7 +4,7 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 ## December 31, 2026: a roomier top bar on phones
 
-- On the main site and beta, "aff first" / "neg first" moved into the flow's "..." menu on a phone
+- On the main site and beta, "aff first" / "neg first" fills the tab row's spare room on a phone, and shrinks when names need it
 - Theme, colors and the table line up with the other buttons
 
 ## December 30, 2026: 1.8 Foolproof
