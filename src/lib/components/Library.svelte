@@ -264,11 +264,11 @@
 		search = '';
 		reset();
 	}
-	function enter() {
+	function enter(type = true) {
 		const first = get(nodes).root.children[0] ?? null;
 		selectedFlowId.set(first);
 		// the title is where typing should go
-		focusId.set(first);
+		focusId.set(type ? first : null);
 	}
 	const lastOpened = (f: { key: string; data: SavedNodesData }) =>
 		opened[f.key] ?? new Date(f.data.modified).getTime();
@@ -279,7 +279,8 @@
 		if (key !== openKey() || !get(nodes).root.children.length)
 			if (!loadSavedNodes(key, true)) return refreshSaved();
 		markOpened(key);
-		enter();
+		// reading comes first on a phone: opening a saved flow doesn't raise the keyboard
+		enter(!matchMedia('(pointer: coarse)').matches);
 	}
 	function create(which: DebateTemplateKey) {
 		const style = getDebateStyleFlow(which);
