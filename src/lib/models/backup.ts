@@ -4,7 +4,7 @@ import { readLibrary, mergeLibrary, type Library } from './library';
 // best we can do is one download holding every saved flow.
 import { get, writable } from 'svelte/store';
 import { downloadString, getJson } from './file';
-import { fileName as safeName } from './autoSave';
+import { fileName as safeName, saveOpenWork } from './autoSave';
 import { isNodesWorthSaving } from './node';
 import { nodes, sideDocText, subscribeFlowsChange } from './store';
 
@@ -148,6 +148,8 @@ export function downloadSelection(keys: string[], folders: string[], name: strin
 
 // Everything saved in this browser, as one file that Open can read back.
 export function downloadEverything() {
+	// the open flow may hold changes that aren't saved yet
+	saveOpenWork();
 	const flows: { [key: string]: string } = {};
 	const index = JSON.parse(localStorage.getItem('savedFlows') || '{}');
 	for (const key of Object.keys(index)) {

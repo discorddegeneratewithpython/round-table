@@ -66,6 +66,10 @@ export function maybeSaveNodes() {
 	saveNodes($nodes, $sideDocText);
 }
 
+// A save is asked for just before a change lands. While one flow is being swapped for
+// another, that would write the outgoing one under the wrong name, so hold off.
+const holdAutoSave = () => (lastSaveTime = Date.now());
+
 // Keeps the open work in this tab across a reload, which phones do on their own.
 const OPEN_KEY = 'flower-open';
 const OPEN_DATA_KEY = 'flower-open-data';
@@ -132,6 +136,7 @@ export function copySaved(key: NodeKey) {
 // used to indicate that a new flow was created, it's should be put in different save
 export function unsetFlowKey() {
 	flowKey = null;
+	holdAutoSave();
 }
 
 subscribeFlowsChange(maybeSaveNodes);
@@ -195,6 +200,7 @@ export function loadSavedNodes(key: NodeKey, modifyOriginal = false) {
 	const newNodes: Nodes = loaded.nodes;
 	// set before replacing, so a save can't land on the flow that was open
 	flowKey = modifyOriginal ? key : null;
+	holdAutoSave();
 	sideDocText.set(loaded.sideDocText);
 	replaceNodes(newNodes);
 	return true;
