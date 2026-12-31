@@ -4,6 +4,7 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 ## December 31, 2026: Round Table 2: Core
 
+- On a phone, opening a saved flow no longer pops up the keyboard
 - Core, the faster engine from the beta, is now the main site: live typing, bold and highlight, your own format, skips and numbers
 - Flows first made in the beta or Revolution are copied over the first time you open the app. A main flow you changed later in the beta shows up as a second copy
 - Revolution, where your flow turns into your speech, is now the early beta at /beta. Old /revolution links go there
