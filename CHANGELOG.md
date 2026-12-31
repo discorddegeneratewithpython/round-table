@@ -4,6 +4,7 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 ## December 31, 2026: a roomier top bar on phones
 
+- On the main site and beta, the speech builder is cleaner, like the join screen
 - On the main site and beta, on phones you can drag the bar between the flow and the notes to resize them
 - New download page for the Mac and Windows apps: roundtabledebate.com/download
 - On the main site and beta, the partner sweep shows one line at a time
