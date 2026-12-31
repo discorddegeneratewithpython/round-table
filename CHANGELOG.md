@@ -2,6 +2,14 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## December 31, 2026: Round Table 2: Core
+
+- Core, the faster engine from the beta, is now the main site: live typing, bold and highlight, your own format, skips and numbers
+- Flows first made in the beta or Revolution are copied over the first time you open the app. A main flow you changed later in the beta shows up as a second copy
+- Revolution, where your flow turns into your speech, is now the early beta at /beta. Old /revolution links go there
+- On phones you can drag the bar between the flow and the notes, the screen stays put, and with a partner the notes panel is team notes
+- The speech builder is cleaner, and there is a download page for the Mac and Windows apps
+
 ## December 31, 2026: a roomier top bar on phones
 
 - On the main site and beta, the speech builder is cleaner, like the join screen
