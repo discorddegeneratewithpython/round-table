@@ -50,7 +50,7 @@
 
 	// /beta has its own front page: the same table, and only what you get early here
 	const beta = early;
-	const track = base === '/revolution' ? 'revolution' : 'beta';
+	const track = 'early beta';
 	const app = `${base}/app`;
 	const extras = [
 		{
@@ -230,7 +230,7 @@
 		</div>
 		<p class="name">Round Table{beta ? ` ${track}` : ''}</p>
 		{#if beta}
-			<h1>flow the<br /><em>{track === 'revolution' ? 'revolution.' : 'future.'}</em></h1>
+			<h1>flow the<br /><em>{'revolution.'}</em></h1>
 		{:else}
 			<h1>debate flow,<br /><em>upgraded.</em></h1>
 		{/if}
@@ -261,7 +261,7 @@
 				<a href="/revolution" data-sveltekit-reload>take a peek</a>
 			</p>
 		{/if}
-		{#each track === 'revolution' && beta ? [...newHere, ...extras.map((g) => ({ ...g, title: 'also in here' }))] : beta ? extras : groups as group}
+		{#each beta ? [...newHere, ...extras.map((g) => ({ ...g, title: 'also in here' }))] : groups as group}
 			<h2 use:reveal>{group.title}</h2>
 			{#each group.features as feature}
 				<Benefit {...feature} />
@@ -276,7 +276,7 @@
 		</section>{/if}
 		{#if beta}
 			<p class="fine" use:reveal>
-				it's {track === 'revolution' ? 'an early build' : 'a beta'}, so things can break. flows you make here are saved apart from the
+				it's an early build, so things can break. flows you make here are saved apart from the
 				<a href="/" data-sveltekit-reload>regular Round Table</a>, so download anything you care about.
 			</p>
 		{/if}
