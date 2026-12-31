@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { base } from '$app/paths';
+	import { revolution } from '$lib/beta/track';
 	import { openPopup } from '$lib/models/popup';
 	import { isChangelogVersionCurrent } from '$lib/models/version';
 	import Shortcuts from './Shortcuts.svelte';
@@ -10,7 +11,6 @@
 
 	// /beta and /revolution have more than the main site does
 	const early = base !== '';
-	const revolution = base === '/revolution';
 
 	// Plain words, short answers. **Double stars** mark the names of things on screen.
 	const questions: [string, string[]][] = [
@@ -130,7 +130,7 @@
 		...(revolution
 			? ([
 					[
-						'What is new in revolution?',
+						'What is new in the early beta?',
 						[
 							'The **Speech** tab lays out your speech in flow order, with cards under each answer. **R2R** shows only the words you say.',
 							'You can tick cards, place them in your partner’s speech and send them. They tap the notice, then **Add**.'

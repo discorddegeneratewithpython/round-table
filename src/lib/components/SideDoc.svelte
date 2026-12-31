@@ -21,6 +21,10 @@
 		area.value = text;
 		if (document.activeElement === area) area.setSelectionRange(start, end);
 	}
+	function close() {
+		settings.setValue('showSideDoc', false);
+		settings.saveToLocalStorage();
+	}
 	function keep() {
 		const join = $sideDocText && !$sideDocText.endsWith('\n') ? '\n' : '';
 		$sideDocText += join + $teamNotes.text;
@@ -29,26 +33,31 @@
 </script>
 
 <div class="document">
-	{#if offered}
+	{#if offered && !$teamNotes.live}
 		<div class="pages" role="tablist" aria-label="Which notes">
 			<button
 				type="button"
 				role="tab"
 				aria-selected={page === 'mine'}
-				on:click={() => (page = 'mine')}>Mine</button
+				on:click={() => (page = 'mine')}>My notes</button
 			>
 			<button
 				type="button"
 				role="tab"
 				aria-selected={page === 'team'}
 				on:click={() => (page = 'team')}
-				>Team{#if page !== 'team' && seen !== $teamNotes.text}<i
+				>Last team notes{#if page !== 'team' && seen !== $teamNotes.text}<i
 						aria-label="new changes"
 					/>{/if}</button
 			>
 			{#if page === 'team' && !$teamNotes.live}<button type="button" class="keep" on:click={keep}
 					>Add to mine</button
 				>{/if}
+		</div>
+	{:else}
+		<div class="pages">
+			<span class="name">{$teamNotes.live ? 'Team notes' : 'Notes'}</span>
+			<button type="button" class="close" aria-label="Close notes" on:click={close}>✕</button>
 		</div>
 	{/if}
 	{#if page === 'team'}
@@ -116,6 +125,20 @@
 	.pages .keep {
 		margin-left: auto;
 		color: var(--table-text);
+	}
+	.pages .name {
+		align-self: center;
+		padding: 0 8px;
+		font-size: 0.85rem;
+		font-weight: 600;
+	}
+	.pages .close {
+		margin-left: auto;
+		min-width: 44px;
+		font-size: 1.1rem;
+	}
+	.pages .keep + .close {
+		margin-left: 0;
 	}
 	.text {
 		flex: 1;

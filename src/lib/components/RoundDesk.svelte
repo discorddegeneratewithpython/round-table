@@ -1553,30 +1553,39 @@
 				{/each}
 			{/if}
 		{:else if tab === 'prep'}
-			<p>
-				Press and hold an argument on your flow to mark it <strong>Read</strong>. Tap its ⋯ (or
-				right-click it) for <strong>Extend</strong> and <strong>Drop</strong>. Unmarked and dropped
-				notes stay out of the draft.
-			</p>
-			<div class="card">
-				<strong>{scoped.length} flow note{scoped.length === 1 ? '' : 's'} selected</strong><label
-					class="check"
-					><input type="checkbox" bind:checked={verbatim} on:change={setVerbatim} /> Verbatim formatting
-					(.docx): use its cards and highlighting</label
-				>{#if revolution}<label class="check"
-						><input type="checkbox" bind:checked={$r2r} /> R2R (ready to read): bring in only the
-						highlighted words</label
-					>{/if}<label
-					>Upload a block file (.docx, .txt or .md)<input
+			<div class="seat builder">
+				{#if !blockName && !speech.length}<div class="welcome">
+						<TableMark size={72} />
+						<h3>build your speech.</h3>
+						<p class="hint">your flow and your blocks, in speaking order.</p>
+					</div>{/if}
+				<label class="upload" class:again={blockName}
+					><span>{blockName ? 'Choose another file' : 'Upload a block file'}</span><input
 						type="file"
 						accept=".pdf,.docx,.txt,.md"
 						on:change={(e) => loadFile(e, 'blocks')}
 					/></label
 				>
-				{#if blockName}<small
-						>{blockName}.{#if !cardInfo.length}
-							Blank lines or lines of three dashes separate blocks.{/if}</small
+				<p class="fine">Needs a .docx with Verbatim formatting (headings and highlighting). Without it, cards and highlighting won't work: the file is only split at blank lines. PDFs don't work at all.</p>
+				{#if blockName}<p class="fine">
+						<strong>{blockName}</strong>{#if !cardInfo.length}<br />Blank lines or lines of three dashes
+							separate blocks.{/if}
+					</p>{/if}
+				<label class="check toggle"
+					><input type="checkbox" bind:checked={verbatim} on:change={setVerbatim} /> Use Verbatim cards
+					and highlighting</label
+				>
+				{#if revolution}<label class="check toggle"
+						><input type="checkbox" bind:checked={$r2r} /> R2R (ready to read): bring in only the highlighted
+						words</label
 					>{/if}
+				<p class="fine">
+					{#if scoped.length}<strong>{scoped.length} flow note{scoped.length === 1 ? '' : 's'}</strong> in
+						your draft.{:else}To add flow notes, press and hold an argument to mark it <strong>Read</strong>, or tap its ⋯ for
+						<strong>Extend</strong>.{/if}
+				</p>
+			</div>
+			<div class:card={blocks.length > 0 || reading || blockNote}>
 				{#if blockNote}<p class="muted" role="status">{blockNote}</p>{/if}
 				{#if blocks.length && answers.length}<label
 						>Put the next ticked card under
@@ -2331,5 +2340,58 @@
 	/* the hint clears on tap, so the cursor never cuts through it */
 	.seat input:focus::placeholder {
 		color: transparent;
+	}
+	/* the speech builder opens like the join screen: centred, one big button */
+	.seat.builder {
+		min-height: 0;
+	}
+	.seat .upload {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 54px;
+		margin: 0;
+		border-radius: 14px;
+		background: var(--brand);
+		color: white;
+		font-size: 1rem;
+		font-weight: 700;
+		cursor: pointer;
+	}
+	.seat .upload.again {
+		background: transparent;
+		color: var(--text);
+		border: 1px solid var(--brand);
+	}
+	.upload:focus-within {
+		outline: 3px solid var(--table-text);
+		outline-offset: 2px;
+	}
+	.upload input[type='file'] {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		min-height: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		opacity: 0;
+	}
+	.fine {
+		margin: 0;
+		text-align: center;
+		font-size: 0.82rem;
+		line-height: 1.45;
+		opacity: 0.75;
+		overflow-wrap: anywhere;
+	}
+	.seat .toggle {
+		justify-content: center;
+		align-items: center;
+		margin: 0;
+	}
+	.builder ~ .card {
+		border-radius: 14px;
 	}
 </style>

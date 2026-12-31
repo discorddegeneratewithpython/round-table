@@ -84,7 +84,7 @@
 	{#if primaryFlow != null && secondaryFlow != null && hasSwitch}
 		<div class="switch">
 			<Button
-				text={`${switchSpeakers ? secondaryFlow.name : primaryFlow.name} first ⇄`}
+				text="first ⇄"
 				icon=""
 				palette={switchSpeakers ? 'accent-secondary' : 'accent'}
 				tooltip={switchSpeakers

@@ -188,10 +188,11 @@
 			inset: 0;
 			transform: translateX(-100%);
 			will-change: transform;
-			animation: sweep 1.8s cubic-bezier(0.45, 0.05, 0.75, 0.6) infinite;
+			animation: sweep 3.6s cubic-bezier(0.45, 0.05, 0.75, 0.6) infinite;
 		}
+		/* one line at a time */
 		.loader::after {
-			animation-delay: 0.9s;
+			display: none;
 		}
 		/* the streak is the middle of a full-width layer, soft at both ends */
 		@keyframes sweep {

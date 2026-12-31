@@ -163,6 +163,7 @@
 			}}
 		/>
 	</label>
+	<small>Needs a .docx with Verbatim formatting (headings and highlighting). Without it, cards and highlighting won't work: the file is only split at blank lines. PDFs don't work at all.</small>
 	<fieldset>
 		<legend>I want</legend>
 		<label><input type="checkbox" bind:checked={preflow} /> Preflow</label>

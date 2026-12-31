@@ -53,7 +53,7 @@
 		let parent = $nodes[target.parent];
 		if (parent == null) return;
 		// if target isn't only child of first level
-		if (target.children.length > 1 || parent.level >= 1) {
+		if (parent.children.length > 1 || parent.level >= 1) {
 			// unfocus target
 			$focusId = null;
 
@@ -63,7 +63,7 @@
 			// delete target
 			deleteBox(targetId);
 			// focus parent when empty
-			if (target.children.length <= 0) {
+			if (target.children.length <= 0 && parent.level >= 1) {
 				$focusId = target.parent;
 			}
 			// focus last child when last child deleted
