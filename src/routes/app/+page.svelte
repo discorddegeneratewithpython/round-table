@@ -1160,7 +1160,7 @@
 		on:close={() => (speaking = false)}
 		on:build={() => roundDesk.showBuilder()}
 		on:move={(e) => roundDesk.speechMove(e.detail.key, e.detail.step)}
-		on:remove={(e) => roundDesk.speechRemove(e.detail)}
+		on:remove={(e) => speechPage?.offerUndo(roundDesk.speechRemove(e.detail))}
 		on:send={(e) => roundDesk.speechSend(e.detail.to, e.detail.keys)}
 	/>
 {/if}
