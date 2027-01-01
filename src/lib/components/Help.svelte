@@ -24,11 +24,13 @@
 		[
 			'What are its features?',
 			[
-				'**Flowing:** columns for each speech, responses that line up, undo, and multiple flows.',
+				'**Flowing:** columns for each speech, responses that line up, bold and highlight, skips and numbered stacks, undo, and your own format.',
 				'**Speech drop:** share your speech file with everyone in the round.',
-				'**Partner flow:** see your partner’s flow and edit it together.',
+				'**Partner flow:** see your partner type as it happens and edit together, with a page of team notes.',
 				'**Speech builder:** turn your answers and your block file into one speech.',
-				'Plus speech and prep timers, dark mode, presentation mode and backups.'
+				'**Your drive:** folders, tournaments, search, trash and older versions.',
+				'Plus speech and prep timers, dark mode, presentation mode, cloud backup and apps for Windows and Mac.',
+				'**Early beta** (roundtabledebate.com/beta): a speech tab to read from, and cards you can send your partner.',
 			]
 		],
 		[
@@ -122,7 +124,7 @@
 	const app: [string, string[]] = [
 		'Is there a desktop app?',
 		[
-			'Yes, for Windows and Mac. Get it from the **Releases** page on GitHub (the **code** button below). It opens the main site in its own window.',
+			'Yes, for Windows and Mac. Get it at roundtabledebate.com/download. It opens the main site in its own window.',
 			'The apps are not paid-signed, so the first launch warns you. Windows: **More info**, then **Run anyway**. Mac: **Privacy & Security**, then **Open Anyway**.'
 		]
 	];
