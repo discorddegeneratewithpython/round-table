@@ -1,10 +1,12 @@
 <script lang="ts">
-	import log from '../../../CHANGELOG.md?raw';
 	import { setLastChangelogVersion } from '$lib/models/version';
 	import { onMount } from 'svelte';
 
-	// Read from CHANGELOG.md, so this list can't fall behind the real one.
-	const sections = log
+	// Read from CHANGELOG.md, so this list can't fall behind the real one. The text is only
+	// fetched when this opens, so it doesn't weigh down every first visit.
+	let log = '';
+	onMount(async () => (log = (await import('../../../CHANGELOG.md?raw')).default));
+	$: sections = log
 		.split(/^## /m)
 		.slice(1)
 		.map((part) => {
