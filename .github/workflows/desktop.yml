@@ -195,35 +195,35 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag=v1.8.0
+          tag=v2.0.0
           state=$(gh release view $tag --json isDraft --jq .isDraft 2>/dev/null || echo none)
           if [ "$state" = false ]; then echo "$tag is already published, leaving it alone"; exit 0; fi
           if [ "$state" = true ]; then gh release delete $tag --yes; fi
           cat > notes.md <<'NOTES'
-          this one is for the first time you sit down at it. fewer ways to get lost, and your partner gets in faster.
+          new year, new engine. Core is what the beta was cooking, and now it's just Round Table.
 
-          **getting your partner in**
-          - show a QR code or copy a ready-to-send invite. scanning it asks only their name, then puts them at the table
-          - starting a round shows both codes, one marked for your partner and one for opponents
-          - while you wait, your partner gets a thin strip along the bottom with a loading bar
-          - a wrong code tells you once, clearly. so does a round that can't be made or joined
+          **what's different**
+          - it's faster
+          - you watch your partner type as it happens, one person per card at a time
+          - bold and highlight on your arguments
+          - build your own format
+          - skip an answer over, and number your stacks
 
-          **first time through**
-          - your first flow asks what you're debating, so the columns are right
-          - "aff first" and "neg first" say who speaks first
-          - words under the card tools, and a bigger card menu
-          - plainer names in the file menu: save a copy, export spreadsheet, open a saved copy
-          - deleting a whole flow moved into the "..." menu
-          - clearer help and tutorial, a calmer invite card, less empty space
+          **on your phone**
+          - drag the bar between your flow and your notes to resize them
+          - the screen stays put. only the flow and the notes scroll
+          - opening a saved flow doesn't throw the keyboard at you anymore
 
-          **your stuff**
-          - team notes: with your partner code, the notes panel has a team page you both type on. mine stays private
-          - cloud backup: no account, just a recovery key. your flows are locked on your device before they leave
-          - End round: tap it twice. last one out closes the round, and 10 quiet minutes ends it on its own
+          **your old flows**
+          they come with you. anything you started in the beta or Revolution gets copied over the first time you open the app. if you changed one of your main flows over in the beta, you'll see it twice, so keep the one you want.
 
           **fixed**
-          - the site no longer goes blank if your browser saved a format it doesn't know
-          - editing a card no longer shifts highlight or bold made on the beta
+          - trashing the flow you had open doesn't leave a copy behind
+          - opening a saved flow can't write the last one over it
+          - "download all saved flows" grabs the one you're on too
+
+          **still cooking**
+          Revolution, where your flow turns into your speech, is the early beta at roundtabledebate.com/beta
 
           **installing**
           your computer is going to be suspicious the first time. that's expected, the apps aren't paid-signed.
@@ -234,4 +234,4 @@ jobs:
 
           yes it's still purple: roundtabledebate.com
           NOTES
-          gh release create $tag out/* --draft --target "$GITHUB_SHA" --title "1.8 Foolproof" --notes-file notes.md
+          gh release create $tag out/* --draft --target "$GITHUB_SHA" --title "Round Table 2: Core" --notes-file notes.md
