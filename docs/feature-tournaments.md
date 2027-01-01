@@ -2,7 +2,7 @@
 
 You know how after a tournament everything is just... everywhere? The round 3 flow is somewhere in the pile, the RFD is a screenshot in your camera roll, the other team's case is in some random doc.
 
-So now one tournament gets one place. Hit "+ Tournament" next to "+ Folder" in the drive.
+So now one tournament gets one place. Hit "+ New tournament" in the drive (on a phone it's under "Add folder or file").
 
 - "+ New round" makes Round 1, 2, 3... each with its flow ready to go
 - Every round has an "RFD for this round" spot: paste it straight from Tabroom, or upload a PDF, .docx or text file
