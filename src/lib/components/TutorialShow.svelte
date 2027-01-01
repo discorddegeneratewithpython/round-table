@@ -12,13 +12,13 @@
 	// each site's tour only says what that site does
 	const early = base !== '';
 	const scenes = [
-		{ id: 'flow', title: 'Flow it', text: 'Type a card. The answer goes in the next column.' },
-		{ id: 'table', title: 'Pull up a chair', text: 'The purple table: your name and one code.' },
+		{ id: 'flow', title: 'Flow it', text: 'Type a card. The answer goes in the next column. Bold or highlight the big ones.' },
+		{ id: 'table', title: 'Pull up a chair', text: 'The purple table: your name and one code. Drop speeches there for the whole room.' },
 		{
 			id: 'partner',
 			title: 'Flow together',
 			text: early
-				? 'Your partner types live. One person per card at a time.'
+				? 'Your partner types live, one person per card at a time. Team notes are just for you two.'
 				: 'Give your partner the partner code. See each other’s flows and fix them.'
 		},
 		{
