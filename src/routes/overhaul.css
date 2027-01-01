@@ -345,6 +345,16 @@ body.app .partner-board {
 		--title-height: 56px !important;
 	}
 }
+/* The flow's name sits in the middle of its bar: the same space under it as over it. */
+@media (pointer: coarse) {
+	body.app .grid .title,
+	body.app .grid .title .top {
+		height: 48px;
+	}
+	body.app .grid .title .button {
+		padding: 0;
+	}
+}
 @media (pointer: coarse) and (max-width: 376px) {
 	body.app .sidebar button {
 		min-width: 40px !important;
