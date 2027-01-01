@@ -2,6 +2,12 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## January 1, 2027: small touches
+
+- The tutorial now covers bold and highlight, speech drop and team notes
+- The front page arrow no longer leaves #features in the address
+- Feature lists caught up with Core
+
 ## December 31, 2026: Round Table 2: Core
 
 - On beta, removing something from your speech now shows an Undo
