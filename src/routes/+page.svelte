@@ -136,6 +136,12 @@
 					title: 'Optimal Organization',
 					detail: 'color-coded tabs you can rename and shuffle. PF, LD, policy, congress and worlds.',
 					component: TabScene
+				},
+				{
+					title: 'Bold and Highlight',
+					detail: "mark the argument you can't drop, so you find it mid speech.",
+					component: ListScene,
+					props: { rows: ['bold', 'highlight', 'cross out', 'extend'] }
 				}
 			]
 		},
@@ -243,7 +249,13 @@
 			on:focus={() => (hover = true)}
 			on:blur={() => (hover = false)}>{beta ? `Try the ${track}` : 'Try it'}</a
 		>
-		<a href="#features" class="more" aria-label="Scroll for more"><Icon name="arrowDown" size="2rem" /></a>
+		<!-- scrolls without putting #features in the address, and only this tap glides, so a reload doesn't replay it -->
+		<a
+			href="#features"
+			class="more"
+			aria-label="Scroll for more"
+			on:click|preventDefault={() => document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' })}
+			><Icon name="arrowDown" size="2rem" /></a>
 	</header>
 
 	<div class="benefits" id="features">
@@ -313,9 +325,6 @@
 </svelte:head>
 
 <style>
-	:global(html) {
-		scroll-behavior: smooth;
-	}
 	:global(body) {
 		width: 100vw;
 		height: 100vh;
