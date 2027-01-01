@@ -12,9 +12,12 @@ const sw = self as unknown as ServiceWorkerGlobalScope;
 // /beta shares the address with the main site: each only ever clears its own
 const FAMILY = base === '/revolution' ? 'rt-rev-app-' : base ? 'rt-beta-app-' : 'round-table-';
 const CACHE = FAMILY + version;
+// Only what the app needs with no signal is downloaded ahead. Old-format fonts, front-page and
+// link-preview pictures and the download page would only slow a weak connection.
+const EXTRA = ['/splash/', '/_', '/landing/', '/og.png', '/download.html', '/sitemap.xml', '/robots.txt'];
 const ASSETS = [
-	...build,
-	...files.filter((f) => !f.startsWith(`${base}/splash/`) && !f.startsWith(`${base}/_`))
+	...build.filter((f) => !f.endsWith('.woff')),
+	...files.filter((f) => !EXTRA.some((x) => f.startsWith(base + x)))
 ];
 const PAGES = prerendered;
 
@@ -46,7 +49,7 @@ async function page(request: Request, path: string) {
 	const network = fetch(request);
 	if (!saved) return network;
 	// Tournament wifi often says "connected" and then never answers.
-	const slow = new Promise<Response>((resolve) => setTimeout(() => resolve(saved.clone()), 4000));
+	const slow = new Promise<Response>((resolve) => setTimeout(() => resolve(saved.clone()), 1500));
 	return Promise.race([network.catch(() => saved.clone()), slow]);
 }
 
