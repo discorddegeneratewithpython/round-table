@@ -2,6 +2,12 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## January 2, 2027: lighter on bad wifi
+
+- The app opens from your saved copy after 1.5 seconds on a weak connection, instead of 4
+- Less is downloaded in the background for offline use
+- The first open is a bit smaller
+
 ## January 1, 2027: small touches
 
 - On phones and tablets, the flow name sits in the middle of its bar, with less space under it
