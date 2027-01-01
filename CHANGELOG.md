@@ -4,6 +4,7 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 
 ## January 1, 2027: small touches
 
+- On phones and tablets, the flow name sits in the middle of its bar, with less space under it
 - The tutorial now covers bold and highlight, speech drop and team notes
 - The front page arrow no longer leaves #features in the address
 - Feature lists caught up with Core
