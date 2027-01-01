@@ -22,6 +22,8 @@ take the tour, one seat at a time.
 
 **during the round**
 
+- **Live typing**: in a round, watch your partner's words land as they type, one person per card at a time
+- **Bold and highlight**, skips, numbered stacks and your own format
 - [**Speech drop**](docs/feature-speech-drop.md): for every "wait, can you send me that?"
 - [**Partner flow**](docs/feature-partner-flow.md): peek at your partner's flow (and fix it) while they're still writing. invite them with a QR code or a text
 - **Team notes**: one notes page for you and your partner
@@ -40,6 +42,10 @@ take the tour, one seat at a time.
 - [**Offline and desktop apps**](docs/feature-offline-and-desktop.md): for when the school wifi gives up, plus apps for Windows and Mac
 
 ![A tournament workspace with the RFD saved under Round 1](docs/tournament.png)
+
+**early beta**
+
+[Revolution](https://roundtabledebate.com/beta) turns your flow into your speech: a speech tab to read from, a ready-to-read switch with your read time, and cards you can send straight to your partner. It's early, so don't debut it in finals.
 
 ## yes, it works on your phone
 
