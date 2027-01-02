@@ -12,6 +12,7 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 - Timers are out by default, and the toolbar buttons have names on wide screens
 - Bigger text on computers, and the column you are typing in widens
 - Settings list each thing once, in two columns on wide screens
+- The tutorial has its own computer layout and fits without scrolling
 
 ## January 2, 2027: lighter on bad wifi
 
