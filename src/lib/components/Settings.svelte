@@ -308,4 +308,20 @@
 			flex-direction: column;
 		}
 	}
+	@media (min-width: 1000px) {
+		.content > .settings > ul {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			column-gap: 28px;
+			align-items: start;
+			justify-items: center;
+			padding-left: 16px;
+			padding-right: 16px;
+			box-sizing: border-box;
+		}
+		.content > .settings > ul > .title {
+			grid-column: 1 / -1;
+			max-width: none;
+		}
+	}
 </style>

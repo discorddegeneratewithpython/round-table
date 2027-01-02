@@ -495,7 +495,20 @@
 	);
 
 	export function open() {
-		if (!dialog.open) dialog.showModal();
+		if (dialog.open) return;
+		// computers get it as a side panel next to the flow
+		const side = matchMedia('(min-width: 1200px) and (min-height: 640px) and (pointer: fine)').matches;
+		dialog.classList.toggle('docked', side);
+		if (side) {
+			dialog.show();
+			document.documentElement.classList.add('rt-docked');
+		} else dialog.showModal();
+	}
+	function undock() {
+		document.documentElement.classList.remove('rt-docked');
+	}
+	function escapeDock(e: KeyboardEvent) {
+		if (e.key === 'Escape' && dialog.classList.contains('docked')) dialog.close();
 	}
 	export function generateFor(text: string) {
 		analyticsTarget = text;
@@ -1247,7 +1260,8 @@
 	}
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="round-title">
+<!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
+<dialog bind:this={dialog} aria-labelledby="round-title" on:close={undock} on:keydown={escapeDock}>
 	<header>
 		<h2 id="round-title"><TableMark size={26} /> Round Table</h2>
 		<div class="head-buttons">
@@ -2409,5 +2423,23 @@
 	}
 	.builder ~ .card {
 		border-radius: 14px;
+	}
+	:global(html body dialog.docked.docked.docked) {
+		position: fixed;
+		inset: var(--main-margin) var(--main-margin) var(--main-margin) auto;
+		margin: 0;
+		width: min(440px, 36vw);
+		height: calc(100dvh - var(--main-margin) * 2);
+		max-height: none;
+		overflow-y: auto;
+		z-index: 50;
+	}
+	/* notes step aside while the panel is open, there is only room for one */
+	:global(html.rt-docked main .grid.grid.grid > .side-doc),
+	:global(html.rt-docked main .grid.grid.grid > [role='separator']) {
+		display: none;
+	}
+	:global(html.rt-docked main .grid.grid.grid) {
+		padding-right: calc(min(440px, 36vw) + var(--main-margin) * 2);
 	}
 </style>

@@ -425,4 +425,32 @@
 			display: block;
 		}
 	}
+	@media (min-width: 1300px) and (min-height: 640px) and (pointer: fine) {
+		.top :global(.showButtons .top:has(> .caption)) {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 1px;
+			height: auto;
+			min-width: 34px;
+			padding: 2px 1px;
+		}
+		.top :global(.showButtons .caption) {
+			display: block;
+			font-size: 10px;
+			line-height: 11px;
+			opacity: 0.75;
+			white-space: nowrap;
+		}
+	}
+	/* no room for the names while the round panel is open */
+	@media (max-width: 1799px) {
+		:global(html.rt-docked) .top :global(.showButtons .caption) {
+			display: none;
+		}
+		:global(html.rt-docked) .top :global(.showButtons .top:has(> .caption)) {
+			min-width: 0;
+		}
+	}
 </style>

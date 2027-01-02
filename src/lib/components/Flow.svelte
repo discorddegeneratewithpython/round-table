@@ -3,7 +3,7 @@
 	import Header from './Header.svelte';
 	import type { FlowId, Node, Flow } from '../models/node';
 
-	import { setContext, onDestroy } from 'svelte';
+	import { setContext, onDestroy, tick } from 'svelte';
 	import { focusId } from '$lib/models/focus';
 	import { nodes } from '$lib/models/store';
 	import { addNewEmpty } from '$lib/models/nodeDecorateAction';
@@ -37,6 +37,17 @@
 		)
 	);
 	$: stretch = autoWidth && !mine.some(Boolean);
+	// on a computer the column being typed in gets more room
+	const desk = typeof matchMedia == 'undefined' ? null : matchMedia('(min-width: 1000px) and (min-height: 640px) and (pointer: fine)');
+	let at = -1;
+	$: {
+		const focused = $focusId ? ($nodes[$focusId] as any) : null;
+		if (focused?.value?.flowId === flowId) at = focused.level - 1;
+	}
+	$: focusing = !!desk?.matches && stretch && at >= 0 && flow.columns.length > 1;
+	$: wide = focusing ? `--w${at}: var(--wide);` : '';
+	$: wide, tick().then(() => window.dispatchEvent(new Event('rt-reflow')));
+
 	let top: HTMLElement;
 	onMount(() => {
 		// cards measure their own height, so tell them when the screen changes their width
@@ -100,8 +111,9 @@
 	bind:this={top}
 	on:scroll={fixScroll}
 	class:stretch
+	class:focusing
 	class:invert={flow.invert}
-	style={`--column-count: ${flow.columns.length}; ${vars} --total: calc(${total});`}
+	style={`--column-count: ${flow.columns.length}; ${vars} ${wide} --total: calc(${total});`}
 >
 	<div class="viewer">
 		<div
@@ -255,6 +267,16 @@
 		.top :global(.text:not(.holdable) textarea) {
 			-webkit-user-select: text;
 			user-select: text;
+		}
+	}
+	@media (min-width: 1000px) and (pointer: fine) {
+		.top.stretch.focusing {
+			--wide: clamp(290px, calc(100cqw / var(--column-count) * 1.5), 460px);
+			--base-width: clamp(
+				150px,
+				calc((100cqw - 2px - var(--wide)) / (var(--column-count) - 1)),
+				340px
+			);
 		}
 	}
 </style>

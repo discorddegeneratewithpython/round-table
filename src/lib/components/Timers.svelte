@@ -211,6 +211,11 @@
 			beep = localStorage.getItem(BEEP) === 'on';
 		} catch {}
 		titled = document.title;
+		// computers have the room, so the clocks start out showing
+		try {
+			if (matchMedia('(min-width: 1000px) and (min-height: 640px) and (pointer: fine)').matches && localStorage.getItem('rt-timers') !== 'closed')
+				showTimers = true;
+		} catch {}
 		canPop = matchMedia('(hover: hover) and (pointer: fine)').matches;
 		const every = setInterval(check, 200);
 		return () => {
@@ -220,6 +225,13 @@
 			document.title = titled;
 		};
 	});
+
+	function toggleTimers() {
+		showTimers = !showTimers;
+		try {
+			localStorage.setItem('rt-timers', showTimers ? 'open' : 'closed');
+		} catch {}
+	}
 
 	function toggleBeep() {
 		beep = !beep;
@@ -291,7 +303,7 @@
 		<button type="button" class="popout" on:click={popOut}>Pop out timer</button>
 	{/if}
 	<div class="buttons" class:short={revolution && showTimers}>
-		<Button caption={revolution && !showTimers ? 'timer' : null} icon={showTimers ? 'delete' : 'clock'} on:click={() => (showTimers = !showTimers)} />
+		<Button caption={revolution && !showTimers ? 'timer' : null} icon={showTimers ? 'delete' : 'clock'} on:click={toggleTimers} />
 		{#if showTimers}
 			<button type="button" class="beep" class:short={revolution} aria-pressed={beep} on:click={toggleBeep}>
 				Annoying beep <span class="switch" aria-hidden="true" />
