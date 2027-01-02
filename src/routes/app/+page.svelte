@@ -1384,6 +1384,10 @@
 		padding-top: 0;
 		padding-bottom: calc(var(--view-height) * 0.6);
 	}
+	/* on computers the list only scrolls once the names really don't fit */
+	.sidebar.deskbar .tabScroll {
+		padding-bottom: 0;
+	}
 
 	.their-title {
 		grid-column: 2 / -1;
