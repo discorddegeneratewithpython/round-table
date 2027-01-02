@@ -2434,6 +2434,9 @@
 		overflow-y: auto;
 		z-index: 50;
 	}
+	:global(html.rt-docked main .grid.grid.grid > .prelude) {
+		width: 100%;
+	}
 	/* notes step aside while the panel is open, there is only room for one */
 	:global(html.rt-docked main .grid.grid.grid > .side-doc),
 	:global(html.rt-docked main .grid.grid.grid > [role='separator']) {
@@ -2441,5 +2444,17 @@
 	}
 	:global(html.rt-docked main .grid.grid.grid) {
 		padding-right: calc(min(440px, 36vw) + var(--main-margin) * 2);
+	}
+	/* short computer screens: drop the big table so joining fits without scrolling */
+	@media (min-width: 701px) and (max-height: 760px) {
+		.welcome > :global(:first-child) {
+			display: none;
+		}
+		.seat.seat.seat {
+			gap: 6px;
+		}
+		.welcome.welcome h3 {
+			margin: 0;
+		}
 	}
 </style>

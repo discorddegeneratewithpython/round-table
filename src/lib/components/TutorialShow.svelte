@@ -68,6 +68,14 @@
 	<!-- the picture is a shortcut for Next; the buttons below do the same -->
 	<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 	<div class="stage" on:click={() => go(at + 1)}>
+		<div class="mock" aria-hidden="true">
+			<div class="mock-tools"><i /><i /><i /><i /><TableMark size={16} /><i /><i /><i /></div>
+			<span class="mock-tab on">Trade</span>
+			<span class="mock-add aff">+ aff</span>
+			<span class="mock-add neg">+ neg</span>
+			<span class="mock-time aff">3:00</span>
+			<span class="mock-time neg">3:00</span>
+		</div>
 		{#key at}
 			<div
 				class={`scene ${scenes[at].id}`}
@@ -85,8 +93,14 @@
 							<b>NC</b>
 							<p class="card from-left late"><span class="type later">Tariffs stay anyway</span></p>
 						</div>
+						<div class="col aff wide-only"><b>AR</b></div>
+						<div class="col neg wide-only"><b>NR</b></div>
 					</div>
 				{:else if scenes[at].id === 'table'}
+					<div class="cols wide-only">
+						<div class="col aff"><b>AC</b><p class="card">Trade lowers prices</p></div>
+						<div class="col neg"><b>NC</b></div>
+					</div>
 					<div class="form">
 						<div class="mark pop"><TableMark size={56} /></div>
 						<p class="field"><span class="type soon">Sam</span></p>
@@ -95,6 +109,8 @@
 					</div>
 				{:else if scenes[at].id === 'partner'}
 					<div class="cols">
+						<div class="col aff wide-only"><b>AC</b><p class="card">Trade lowers prices</p></div>
+						<div class="col neg wide-only"><b>NC</b><p class="card">Tariffs stay anyway</p></div>
 						<div class="col aff">
 							<b>AR</b>
 							<p class="card">Bill cuts them in year one</p>
@@ -137,6 +153,8 @@
 							<p class="card"><span class="type later">Allies trust us more</span></p>
 						</div>
 						<div class="col neg"><b>NC</b></div>
+						<div class="col aff wide-only"><b>AR</b></div>
+						<div class="col neg wide-only"><b>NR</b></div>
 					</div>
 					<p class="say fade late">keep flowing</p>
 				{/if}
@@ -543,20 +561,161 @@
 			display: grid;
 		}
 	}
-	/* a computer has room for a much bigger tour */
-	@media (min-width: 900px) and (min-height: 640px) {
-		.tour {
-			zoom: 1.2;
-		}
+	.mock,
+	.col.wide-only,
+	.cols.wide-only {
+		display: none;
 	}
-	@media (min-width: 900px) and (min-height: 790px) {
-		.tour {
-			zoom: 1.45;
-		}
-	}
-	@media (min-width: 1200px) and (min-height: 940px) {
-		.tour {
-			zoom: 1.8;
+	/* a computer gets its own layout: words on the left, the app on the right */
+	@media (min-height: 500px) {
+		@container tourbox (min-width: 760px) {
+			.tour {
+				max-width: 1240px;
+				display: grid;
+				grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+				grid-template-rows: 1fr repeat(5, auto) 1fr;
+				grid-template-areas:
+					'. stage'
+					'count stage'
+					'dots stage'
+					'words stage'
+					'moves stage'
+					'keys stage'
+					'. stage';
+				column-gap: 32px;
+				row-gap: 14px;
+				padding: 0 16px;
+				box-sizing: border-box;
+			}
+			.count {
+				grid-area: count;
+				font-size: 0.9rem;
+			}
+			.dots {
+				grid-area: dots;
+			}
+			.words {
+				grid-area: words;
+				min-height: 9em;
+			}
+			h2 {
+				font-size: 1.9rem;
+				margin: 8px 0 12px;
+			}
+			.words p {
+				font-size: 1.05rem;
+				line-height: 1.5;
+			}
+			.moves {
+				grid-area: moves;
+			}
+			.keys {
+				grid-area: keys;
+				display: grid;
+				grid-template-columns: 1fr;
+				min-height: 6.5em;
+			}
+			.stage {
+				grid-area: stage;
+				align-self: center;
+				height: min(560px, calc(var(--main-height) - 48px));
+				grid-template-columns: 112px minmax(0, 1fr);
+				grid-template-rows: minmax(0, 1fr);
+				border: 1px solid var(--background-active);
+				background: var(--background-secondary);
+			}
+			.mock {
+				display: flex;
+				flex-direction: column;
+				gap: 8px;
+				grid-area: 1 / 1;
+				padding: 10px 8px;
+				min-height: 0;
+				overflow: hidden;
+				background: var(--background);
+				border-right: 1px solid var(--background-active);
+				font-size: 0.8rem;
+			}
+			.mock-tools {
+				display: grid;
+				grid-template-columns: repeat(4, 1fr);
+				place-items: center;
+				gap: 9px 4px;
+				padding: 9px 4px;
+				border-radius: 8px;
+				background: var(--background-indent);
+			}
+			.mock-tools i {
+				width: 10px;
+				height: 10px;
+				border-radius: 3px;
+				background: var(--text-weak);
+				opacity: 0.6;
+			}
+			.mock-tab {
+				padding: 5px 8px;
+				border-radius: 6px;
+				background: var(--background-active);
+			}
+			.mock-add.aff,
+			.mock-time.aff {
+				color: var(--text-accent);
+			}
+			.mock-add.neg,
+			.mock-time.neg {
+				color: var(--text-accent-secondary);
+			}
+			.mock-add {
+				padding: 0 8px;
+			}
+			.mock-time {
+				text-align: center;
+				font-size: 1.1rem;
+				font-variant-numeric: tabular-nums;
+			}
+			.mock-time.aff {
+				margin-top: auto;
+			}
+			.scene {
+				grid-area: 1 / 2;
+				font-size: 0.95rem;
+				min-height: 0;
+			}
+			.col.wide-only {
+				display: flex;
+			}
+			.cols.wide-only {
+				display: flex;
+			}
+			/* the round window is a side panel on a computer, so draw it as one */
+			.scene.table {
+				flex-direction: row;
+				align-items: stretch;
+			}
+			.scene.table .form {
+				flex: 0 0 min(250px, 46%);
+				margin: 0;
+				justify-content: center;
+				padding: 12px;
+				box-sizing: border-box;
+				border-radius: 10px;
+				background: var(--background);
+				border: 1px solid var(--background-active);
+			}
+			.scene.speech {
+				flex-direction: row;
+				align-items: stretch;
+			}
+			.scene.speech .answer {
+				flex: 1;
+				align-self: flex-start;
+			}
+			.scene.speech .sheet {
+				flex: 1.3;
+			}
+			.scene.saved {
+				padding: 20px;
+			}
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

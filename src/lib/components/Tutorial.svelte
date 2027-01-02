@@ -49,6 +49,7 @@
 		flex-direction: column;
 		overflow-y: auto;
 		overflow-x: hidden;
+		container: tourbox / inline-size;
 	}
 	button {
 		font: inherit;
