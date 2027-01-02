@@ -942,6 +942,7 @@
 	<div class="grid" class:showPrelude={atHome} class:grid-folded={barFolded}>
 		<div
 			class="sidebar"
+			class:deskbar={!phone}
 			class:canFold
 			class:barFolded
 			class:has-speech={revolution}
@@ -951,13 +952,16 @@
 			<div class="header">
 				<ButtonBar
 					resize
-					keepAll={phone}
+					keepAll
 					buttons={[
+						...(phone
+							? []
+							: [{ icon: 'home', onclick: goHome, tooltip: 'home', caption: 'home', toggled: atHome }]),
 						{
 							icon: 'question',
 							onclick: () => openPopup(Help, 'Help'),
 							tooltip: $isChangelogVersionCurrent ? 'help' : 'new updates',
-							caption: revolution ? 'help' : null,
+							caption: revolution || !phone ? 'help' : null,
 							tutorialHighlight: 1,
 							notification: !$isChangelogVersionCurrent
 						},
@@ -965,29 +969,19 @@
 							icon: 'gear',
 							onclick: () => openPopup(Settings, 'Settings'),
 							tooltip: 'settings',
-							caption: revolution ? 'settings' : null,
+							caption: revolution || !phone ? 'settings' : null,
 							tutorialHighlight: 2
 						},
 						{
 							icon: 'file',
 							onclick: () => openPopup(DownloadUpload, 'File'),
 							tooltip: 'file',
-							caption: revolution ? 'file' : null,
+							caption: revolution || !phone ? 'file' : null,
 							tutorialHighlight: 3
 						}
 					]}
 				/>
 			</div>
-			{#if !phone && (!atHome || $viewing)}
-				<button
-					type="button"
-					class="lock"
-					aria-label="Lock in"
-					aria-pressed={lockedIn}
-					title={lockedIn ? 'Show everything' : 'Lock in: hide what the round does not need'}
-					on:click={toggleLock}><Icon name={lockedIn ? 'arrowUp' : 'arrowDown'} /></button
-				>
-			{/if}
 			<div class="tools">
 				{#if cutOff}<button
 						type="button"
@@ -1001,9 +995,19 @@
 						></button
 					>{#if offlineWhy}<p class="offline-why" role="status">{offlineWhy}</p>{/if}{/if}
 				<button class="round-desk" type="button" on:click={openDesk} aria-label="Round Table"
-					><img src="{base}/favicon.png?v=3" alt="" width="34" height="34" />{#if revolution}<small class="desk-caption">round</small>{/if}</button
+					><img src="{base}/favicon.png?v=3" alt="" width="34" height="34" />{#if revolution || !phone}<small class="desk-caption">round</small>{/if}</button
 				>
-				{#if !barFolded}<VibePicker />{/if}
+				{#if !barFolded}<VibePicker captions={!phone} />{/if}
+				{#if !phone && (!atHome || $viewing)}
+					<button
+						type="button"
+						class="lock"
+						aria-label="Lock in"
+						aria-pressed={lockedIn}
+						title={lockedIn ? 'Show everything' : 'Lock in: hide what the round does not need'}
+						on:click={toggleLock}><Icon name={lockedIn ? 'arrowUp' : 'arrowDown'} /><small>{lockedIn ? 'unlock' : 'lock in'}</small></button
+					>
+				{/if}
 			</div>
 			{#if canFold}
 				<button
@@ -1352,21 +1356,6 @@
 		height: auto;
 		padding-bottom: var(--padding);
 	}
-	.lock {
-		position: absolute;
-		right: var(--padding);
-		top: calc(var(--padding) + 4px);
-		height: var(--button-size);
-		width: 24px;
-		display: grid;
-		place-items: center;
-		padding: 0;
-		border: 0;
-		border-radius: var(--border-radius);
-		background: none;
-		color: var(--text-weak);
-		cursor: pointer;
-	}
 	.lock:hover,
 	.lock[aria-pressed='true'] {
 		color: var(--text-accent);
@@ -1375,7 +1364,7 @@
 	/* locked in: clocks, flows, the board and Round Table stay; everything else steps out */
 	.locked .header :global(.top),
 	.locked .home,
-	.locked .tools > :global(:not(.round-desk):not(.no-wifi):not(.offline-why)),
+	.locked .tools > :global(:not(.round-desk):not(.lock):not(.no-wifi):not(.offline-why)),
 	.locked .tabs :global(.addTab .switch),
 	.locked .title :global(.button) {
 		display: none;
@@ -2557,5 +2546,95 @@
 		:global(.grid .sidebar:not(.barFolded) > .tools .desk-caption) {
 			margin-top: 7px;
 		}
+	}
+	/* computers and tablets: the top of the sidebar is one panel of labelled buttons, home included */
+	:global(.grid .sidebar.deskbar > .home) {
+		display: none;
+	}
+	:global(.grid .sidebar.deskbar > .header),
+	:global(.grid .sidebar.deskbar > .tools) {
+		background: var(--background-indent);
+		border-radius: var(--border-radius);
+		margin: 0;
+		padding: 4px 4px 0;
+	}
+	:global(.grid .sidebar.deskbar > .header) {
+		border-radius: var(--border-radius) var(--border-radius) 0 0;
+	}
+	:global(.grid .sidebar.deskbar > .tools) {
+		position: relative;
+		gap: 2px;
+		margin-bottom: 8px;
+		padding: 2px 4px 4px;
+		border-radius: 0 0 var(--border-radius) var(--border-radius);
+	}
+	:global(.grid .sidebar.deskbar > .header .buttons),
+	:global(.grid .sidebar.deskbar > .header .showButtons) {
+		width: 100%;
+		gap: 2px;
+	}
+	:global(.grid .sidebar.deskbar > .header .showButtons > *) {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+	:global(.grid .sidebar.deskbar > .tools .vibe) {
+		display: contents;
+	}
+	:global(.grid .sidebar.deskbar > .header button),
+	:global(.grid .sidebar.deskbar > .tools > button),
+	:global(.grid .sidebar.deskbar > .tools .vibe > button) {
+		box-sizing: border-box;
+		/* icon over word, both on the same two lines in every slot */
+		display: grid;
+		grid-template-rows: 24px 11px;
+		place-items: center;
+		justify-content: center;
+		align-content: center;
+		gap: 3px;
+		border: 0;
+		background-color: transparent;
+		font-family: inherit;
+		cursor: pointer;
+		width: 100% !important;
+		min-width: 0 !important;
+		height: 48px !important;
+		margin: 0;
+		padding: 0 !important;
+		border-radius: var(--border-radius);
+		color: var(--text);
+	}
+	:global(.grid .sidebar.deskbar > .tools > button),
+	:global(.grid .sidebar.deskbar > .tools .vibe > button) {
+		flex: 1 1 0;
+	}
+	:global(.grid .sidebar.deskbar > .header button .dot) {
+		position: absolute;
+	}
+	:global(.grid .sidebar.deskbar > .header button:hover),
+	:global(.grid .sidebar.deskbar > .header button.toggled),
+	:global(.grid .sidebar.deskbar > .tools > button:hover),
+	:global(.grid .sidebar.deskbar > .tools > button[aria-pressed='true']),
+	:global(.grid .sidebar.deskbar > .tools .vibe > button:hover),
+	:global(.grid .sidebar.deskbar > .tools .vibe > button[aria-expanded='true']) {
+		background: var(--background-active);
+	}
+	:global(.grid .sidebar.deskbar > .header .caption),
+	:global(.grid .sidebar.deskbar > .tools .caption),
+	:global(.grid .sidebar.deskbar > .tools .desk-caption),
+	:global(.grid .sidebar.deskbar > .tools small) {
+		display: block;
+		font-size: 10px;
+		line-height: 11px;
+		opacity: 0.75;
+		white-space: nowrap;
+	}
+	:global(.grid .sidebar.deskbar > .tools .vibe .panel) {
+		top: 56px;
+	}
+	:global(.locked .grid .sidebar.deskbar > .header) {
+		display: none;
+	}
+	:global(.locked .grid .sidebar.deskbar > .tools) {
+		border-radius: var(--border-radius);
 	}
 </style>
