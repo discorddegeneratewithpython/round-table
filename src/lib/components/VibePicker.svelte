@@ -15,6 +15,7 @@
 		{ name: 'Violet / Gold', aff: 265, neg: 40 },
 		{ name: 'Purple / Green', aff: 266, neg: 140 }
 	];
+	export let captions = false;
 	let open = false;
 	let dark = false;
 	let aff = settings.data.accentHue.value as number;
@@ -64,7 +65,7 @@
 		on:click={toggleDark}
 	>
 		<Icon name={dark ? 'sun' : 'moon'} size="1.15rem" />
-		{#if revolution}<small class="caption">theme</small>{/if}
+		{#if revolution || captions}<small class="caption">theme</small>{/if}
 	</button>
 	<button
 		type="button"
@@ -73,7 +74,7 @@
 		on:click={() => (open = !open)}
 	>
 		<span class="dot" />
-		{#if revolution}<small class="caption">colors</small>{/if}
+		{#if revolution || captions}<small class="caption">colors</small>{/if}
 	</button>
 	{#if open}
 		<div class="panel" role="group" aria-label="Aff and neg color choices">

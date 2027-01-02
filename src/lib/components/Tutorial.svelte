@@ -84,6 +84,11 @@
 	.welcome span {
 		opacity: 0.8;
 	}
+	@media (min-width: 900px) and (min-height: 640px) {
+		.welcome {
+			zoom: 1.35;
+		}
+	}
 	.keys-hint {
 		display: none;
 		font-size: 0.8rem;

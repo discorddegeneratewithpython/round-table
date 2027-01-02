@@ -543,6 +543,22 @@
 			display: grid;
 		}
 	}
+	/* a computer has room for a much bigger tour */
+	@media (min-width: 900px) and (min-height: 640px) {
+		.tour {
+			zoom: 1.2;
+		}
+	}
+	@media (min-width: 900px) and (min-height: 790px) {
+		.tour {
+			zoom: 1.45;
+		}
+	}
+	@media (min-width: 1200px) and (min-height: 940px) {
+		.tour {
+			zoom: 1.8;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.scene :global(*) {
 			animation: none !important;
