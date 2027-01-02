@@ -7,6 +7,11 @@ Everything I've changed, newest stuff on top. The bigger ones also get a post in
 - The buttons at the top of the sidebar are one labelled panel now, with home in it
 - Drag the bar between your flow and the notes to size them
 - The tutorial is much bigger on a computer screen
+- The Round window opens as a side panel on computers, so your flow stays in view
+- A card's menu opens next to the card
+- Timers are out by default, and the toolbar buttons have names on wide screens
+- Bigger text on computers, and the column you are typing in widens
+- Settings list each thing once, in two columns on wide screens
 
 ## January 2, 2027: lighter on bad wifi
 
