@@ -567,8 +567,9 @@ export const settings: Settings = new Settings({
 	fontSize: {
 		name: 'Font size',
 		type: 'slider',
-		value: 0.9,
-		auto: 0.9,
+		// computers sit further away than phones
+		value: typeof matchMedia != 'undefined' && matchMedia('(min-width: 1000px) and (min-height: 640px) and (pointer: fine)').matches ? 1.02 : 0.9,
+		auto: typeof matchMedia != 'undefined' && matchMedia('(min-width: 1000px) and (min-height: 640px) and (pointer: fine)').matches ? 1.02 : 0.9,
 		detail: {
 			min: 0.2,
 			max: 2,
@@ -762,16 +763,13 @@ export const settingsGroups: SettingsGroup[] = [
 			'debateStyle',
 			'LDSubstyle',
 			'colorTheme',
-			'columnWidth',
-			'transitionSpeed',
-			'useTooltips',
 			'showSideDoc',
 			'droppedMarks'
 		]
 	},
 	{
 		name: 'Colors',
-		settings: ['colorTheme', 'accentHue', 'accentSecondaryHue', 'pastel', 'cardGray']
+		settings: ['accentHue', 'accentSecondaryHue', 'pastel', 'cardGray']
 	},
 	{
 		name: 'Background Colors',
