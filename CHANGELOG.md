@@ -2,6 +2,12 @@
 
 Everything I've changed, newest stuff on top. The bigger ones also get a post in [Releases](https://github.com/discorddegeneratewithpython/round-table/releases).
 
+## January 2, 2027: room to breathe on computers
+
+- The buttons at the top of the sidebar are one labelled panel now, with home in it
+- Drag the bar between your flow and the notes to size them
+- The tutorial is much bigger on a computer screen
+
 ## January 2, 2027: lighter on bad wifi
 
 - The app opens from your saved copy after 1.5 seconds on a weak connection, instead of 4
